@@ -46,7 +46,7 @@ jobs:
           else
             echo "::warning::app/libs/libv2ray.aar is missing; debug checks will compile against stub Libv2ray."
           fi
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:bundlePlay cyclonedxBom --no-daemon
+      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest :app:bundlePlay cyclonedxBom --no-daemon
       - name: Verify debug APK is signed
         shell: bash
         run: |
