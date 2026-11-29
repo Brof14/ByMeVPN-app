@@ -157,7 +157,7 @@ fun HomeScreen(
     var notificationPermissionPrompted by remember {
         mutableStateOf(secureStorage.isNotificationPermissionPrompted())
     }
-    var showNotificationPermissionRationale by remember { mutableStateOf(false) }
+    var showPermissionRationale by remember { mutableStateOf(false) }
     val updateInfo by AppUpdateManager.updateInfo.collectAsState()
     var isInstallingUpdate by remember { mutableStateOf(false) }
 
@@ -312,7 +312,7 @@ fun HomeScreen(
             !notificationPermissionPrompted &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            showNotificationPermissionRationale = true
+            showPermissionRationale = true
         } else {
             launchVpnPrepareOrStart()
         }
@@ -335,10 +335,10 @@ fun HomeScreen(
         }
     }
 
-    if (showNotificationPermissionRationale) {
+    if (showPermissionRationale) {
         AlertDialog(
             onDismissRequest = {
-                showNotificationPermissionRationale = false
+                showPermissionRationale = false
                 notificationPermissionPrompted = true
                 secureStorage.setNotificationPermissionPrompted(true)
                 launchVpnPrepareOrStart()
@@ -356,7 +356,7 @@ fun HomeScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    showNotificationPermissionRationale = false
+                    showPermissionRationale = false
                     notificationPermissionPrompted = true
                     secureStorage.setNotificationPermissionPrompted(true)
                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -366,7 +366,7 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    showNotificationPermissionRationale = false
+                    showPermissionRationale = false
                     notificationPermissionPrompted = true
                     secureStorage.setNotificationPermissionPrompted(true)
                     launchVpnPrepareOrStart()
