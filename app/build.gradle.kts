@@ -104,7 +104,8 @@ android {
         release {
             buildConfigField("boolean", "EXTERNAL_CHECKOUT_ENABLED", "true")
             buildConfigField("boolean", "DIRECT_APK_UPDATES_ENABLED", "true")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

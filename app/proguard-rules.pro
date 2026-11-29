@@ -23,6 +23,3 @@
 # 5. VPN Service & Core Engine
 -keep class com.example.bymevpn.vpn.** { *; }
 -keep class com.example.bymevpn.vpn.xray.** { *; }
-
-# 6. Compose Runtime & UI
--keep class androidx.compose.** { *; }
