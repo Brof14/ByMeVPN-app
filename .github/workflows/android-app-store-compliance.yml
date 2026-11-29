@@ -1,0 +1,35 @@
+name: Android app store compliance audit
+
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "metadata.json"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compliance:
+    name: Google Play / Android policy scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch compliance playbook
+        run: git clone --depth 1 https://github.com/mjmirza/app-store-compliance.git "$RUNNER_TEMP/app-store-compliance"
+      - name: Run Android compliance guard
+        shell: bash
+        run: |
+          set -uo pipefail
+          bash "$RUNNER_TEMP/app-store-compliance/agent-os/hooks/app-store-compliance-guard.sh" "$GITHUB_WORKSPACE" 2>&1 | tee app-store-compliance-report.txt
+      - name: Upload compliance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-app-store-compliance-report
+          path: app-store-compliance-report.txt
+          if-no-files-found: warn
+          retention-days: 30
