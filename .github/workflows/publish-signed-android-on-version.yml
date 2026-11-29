@@ -113,7 +113,11 @@ jobs:
         run: |
           set -euo pipefail
           test -s app/libs/libv2ray.aar
-          gradle :app:assembleRelease :app:bundlePlay cyclonedxBom -PrequireNativeLibv2ray=true --no-daemon
+          # Keep the APK and Play bundle variant task graphs isolated. Running both
+          # in one Gradle invocation makes AGP's Play pre-bundle selector ambiguous.
+          gradle :app:assembleRelease -PrequireNativeLibv2ray=true --no-daemon --stacktrace
+          gradle :app:bundlePlay -PrequireNativeLibv2ray=true --no-daemon --stacktrace
+          gradle cyclonedxBom --no-daemon
 
       - name: Verify APK signature and fingerprint
         if: steps.version_change.outputs.changed == 'true'
