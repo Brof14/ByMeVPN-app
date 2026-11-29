@@ -362,7 +362,7 @@ fun HomeScreen(
                 onMoreClick = null
             )
 
-            if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED && updateInfo != null) {
+            if (BuildConfig.DIRECT_APK_UPDATES_ENABLED && updateInfo != null) {
                 Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                     Row(
                         modifier = Modifier

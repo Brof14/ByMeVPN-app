@@ -2,9 +2,9 @@
 <resources>
     <!-- ByMeVPN Sapphire Obsidian Theme for Activity Window and Launch -->
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#030A1C</item>
-        <item name="android:statusBarColor">#030A1C</item>
-        <item name="android:navigationBarColor">#030A1C</item>
+        <item name="android:windowBackground">#0A0F16</item>
+        <item name="android:statusBarColor">#0A0F16</item>
+        <item name="android:navigationBarColor">#0A0F16</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 

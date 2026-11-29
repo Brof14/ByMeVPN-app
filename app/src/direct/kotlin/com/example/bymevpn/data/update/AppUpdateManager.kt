@@ -62,14 +62,16 @@ object AppUpdateManager {
         val lastAttempt = preferences.getLong(KEY_LAST_ATTEMPT, 0L)
         val freshSuccess = lastSuccess > 0L && now >= lastSuccess && now - lastSuccess < UPDATE_CHECK_INTERVAL_MS
         val recentFailure = lastAttempt > 0L && now >= lastAttempt && now - lastAttempt < FAILED_CHECK_RETRY_MS
-        if (freshSuccess || recentFailure) {
-            val cachedManifest = preferences.getString(KEY_CACHED_MANIFEST, null)
-            val cachedUpdate = cachedManifest?.let {
+        // Keep the last known release visible while a stale cache is being refreshed.
+        // A temporary GitHub/network failure must not make an already discovered update disappear.
+        val cachedManifest = preferences.getString(KEY_CACHED_MANIFEST, null)
+        val cachedUpdate = cachedManifest?.let {
+            runCatching {
                 parseUpdateManifest(it, current.first, current.second, "github.com", Build.SUPPORTED_ABIS.toList())
-            }
-            _updateInfo.value = cachedUpdate
-            return@withContext cachedUpdate
+            }.getOrNull()
         }
+        _updateInfo.value = cachedUpdate
+        if (freshSuccess || recentFailure) return@withContext cachedUpdate
         // Activity resumes can overlap; a slower failed request must not erase a newer result.
         if (!updateCheckMutex.tryLock()) return@withContext _updateInfo.value
         var connection: HttpURLConnection? = null
@@ -93,11 +95,11 @@ object AppUpdateManager {
                 require(bytes.size <= 32_768) { "Update manifest is too large" }
                 bytes.toString(Charsets.UTF_8)
             }
+            val update = parseUpdateManifest(manifestText, current.first, current.second, "github.com", Build.SUPPORTED_ABIS.toList())
             preferences.edit()
                 .putString(KEY_CACHED_MANIFEST, manifestText)
                 .putLong(KEY_LAST_SUCCESS, System.currentTimeMillis())
                 .commit()
-            val update = parseUpdateManifest(manifestText, current.first, current.second, "github.com", Build.SUPPORTED_ABIS.toList())
             _updateInfo.value = update
             update
         } catch (e: CancellationException) {

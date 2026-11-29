@@ -38,8 +38,8 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 59
-        versionName = "1.0.58"
+        versionCode = 60
+        versionName = "1.0.59"
         buildConfigField("String", "SERVER_ES256_PUBLIC_KEY", "\"$escapedEntitlementPublicKey\"")
     }
 
@@ -93,6 +93,7 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "EXTERNAL_CHECKOUT_ENABLED", "true")
+            buildConfigField("boolean", "DIRECT_APK_UPDATES_ENABLED", "false")
             if (providers.gradleProperty("sideBySideDebug").orNull == "true") {
                 applicationIdSuffix = ".${providers.gradleProperty("previewSuffix").orElse("preview").get()}"
             }
@@ -102,6 +103,7 @@ android {
         }
         release {
             buildConfigField("boolean", "EXTERNAL_CHECKOUT_ENABLED", "true")
+            buildConfigField("boolean", "DIRECT_APK_UPDATES_ENABLED", "true")
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(
@@ -111,7 +113,9 @@ android {
         }
         create("play") {
             initWith(getByName("release"))
-            buildConfigField("boolean", "EXTERNAL_CHECKOUT_ENABLED", "true")
+            // Play is consumption-only until Play Billing and purchase verification exist.
+            buildConfigField("boolean", "EXTERNAL_CHECKOUT_ENABLED", "false")
+            buildConfigField("boolean", "DIRECT_APK_UPDATES_ENABLED", "false")
             matchingFallbacks += listOf("release")
         }
     }
