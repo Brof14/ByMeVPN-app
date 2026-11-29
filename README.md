@@ -37,7 +37,7 @@ The side-by-side build uses a separate application ID and app data. Debug builds
 
 Direct releases include architecture-specific APKs and a universal fallback. The in-app updater selects the matching Android ABI to avoid downloading Xray binaries for unrelated CPU architectures.
 
-GitHub Actions runs unit tests and creates debug artifacts. A version change merged to `main` triggers the signed Android release workflow, which checks the release certificate and publishes the APKs, Play-format AAB, checksums, and update manifest to GitHub Releases. The Play build excludes external YooKassa checkout; Google Play Billing is not yet integrated, so this AAB is not ready to sell subscriptions through Play. See [`docs/DIRECT_DISTRIBUTION.md`](docs/DIRECT_DISTRIBUTION.md).
+GitHub Actions runs unit tests, Android emulator smoke tests, debug and Play-variant builds, and dependency SBOM generation. A version change merged to `main` triggers the signed Android release workflow, which verifies the release certificate and publishes ABI APKs, a universal APK, the Play-format AAB, checksums, SBOM, native-runtime provenance, and `update.json` to GitHub Releases. Direct APK builds check GitHub Releases automatically and hand verified updates to Android's package installer; Android requires the user to confirm installation. The Play variant disables external YooKassa checkout and direct APK installation. Google Play Billing and server-side purchase-token verification are not implemented, so this AAB is not ready to sell subscriptions through Play. See [`docs/DIRECT_DISTRIBUTION.md`](docs/DIRECT_DISTRIBUTION.md).
 
 ## Known release blockers
 

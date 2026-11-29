@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -155,6 +157,7 @@ fun HomeScreen(
     var notificationPermissionPrompted by remember {
         mutableStateOf(secureStorage.isNotificationPermissionPrompted())
     }
+    var showPermissionRationale by remember { mutableStateOf(false) }
     val updateInfo by AppUpdateManager.updateInfo.collectAsState()
     var isInstallingUpdate by remember { mutableStateOf(false) }
 
@@ -309,9 +312,7 @@ fun HomeScreen(
             !notificationPermissionPrompted &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            notificationPermissionPrompted = true
-            secureStorage.setNotificationPermissionPrompted(true)
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            showPermissionRationale = true
         } else {
             launchVpnPrepareOrStart()
         }
@@ -332,6 +333,48 @@ fun HomeScreen(
                 else prepareAndStartVpn()
             }
         }
+    }
+
+    if (showPermissionRationale) {
+        AlertDialog(
+            onDismissRequest = {
+                showPermissionRationale = false
+                notificationPermissionPrompted = true
+                secureStorage.setNotificationPermissionPrompted(true)
+                launchVpnPrepareOrStart()
+            },
+            title = {
+                Text(if (isRu) "Разрешить уведомления?" else "Allow notifications?")
+            },
+            text = {
+                Text(
+                    if (isRu)
+                        "ByMeVPN использует уведомление для отображения активного VPN-подключения и его состояния. Разрешение необязательно для запуска VPN."
+                    else
+                        "ByMeVPN uses a notification to show the active VPN connection and its status. This permission is optional for starting the VPN."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showPermissionRationale = false
+                    notificationPermissionPrompted = true
+                    secureStorage.setNotificationPermissionPrompted(true)
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }) {
+                    Text(if (isRu) "Продолжить" else "Continue")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showPermissionRationale = false
+                    notificationPermissionPrompted = true
+                    secureStorage.setNotificationPermissionPrompted(true)
+                    launchVpnPrepareOrStart()
+                }) {
+                    Text(if (isRu) "Не сейчас" else "Not now")
+                }
+            }
+        )
     }
 
     if (showVpnDisclosure) {
@@ -362,7 +405,7 @@ fun HomeScreen(
                 onMoreClick = null
             )
 
-            if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED && updateInfo != null) {
+            if (BuildConfig.DIRECT_APK_UPDATES_ENABLED && updateInfo != null) {
                 Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                     Row(
                         modifier = Modifier

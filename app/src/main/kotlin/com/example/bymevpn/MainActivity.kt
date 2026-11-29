@@ -20,9 +20,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.bymevpn.components.ShieldLogo
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.auth.isTelegramLoginHandoff
 import com.example.bymevpn.data.auth.TelegramAuthPollPolicy
@@ -52,6 +65,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.navigation.NavType
@@ -93,7 +107,7 @@ class MainActivity : ComponentActivity() {
             ByMeVPNTheme {
                 val repoInitialized by AccountRepository.isInitialized.collectAsState()
                 if (!repoInitialized) {
-                    Box(Modifier.fillMaxSize().background(AppColors.BgCanvas))
+                    StartupScreen()
                 } else {
                     Box(Modifier.fillMaxSize()) {
                         MainAppNav(onRestoreViaTelegram = {
@@ -318,6 +332,64 @@ class MainActivity : ComponentActivity() {
                     devices.await()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StartupScreen() {
+    val isRussian = com.example.bymevpn.data.LocaleManager.isRussian()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.BgCanvas),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(144.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x263AC7A8),
+                                Color(0x1249BFCC),
+                                Color.Transparent
+                            )
+                        )
+                    ),
+                contentAlignment = androidx.compose.ui.Alignment.Center
+            ) {
+                ShieldLogo(
+                    modifier = Modifier.size(100.dp),
+                    size = 100.dp,
+                    isActive = true
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "ByMeVPN",
+                color = AppColors.TextPrimary,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.6).sp
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = if (isRussian) "Скорость. Анонимность. Честность." else "Speed. Privacy. Honesty.",
+                color = AppColors.TextSecondary,
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(26.dp))
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                color = AppColors.BrandMint,
+                strokeWidth = 2.dp
+            )
         }
     }
 }
