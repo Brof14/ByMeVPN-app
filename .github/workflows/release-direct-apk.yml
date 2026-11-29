@@ -1,15 +1,18 @@
 name: Publish direct Android APK
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag to rebuild and publish as a fallback
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: direct-apk-release-${{ github.ref }}
+  group: direct-apk-release-${{ inputs.release_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -20,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: refs/tags/${{ inputs.release_tag }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,7 +38,7 @@ jobs:
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Check release version
         env:
-          RELEASE_REF: ${{ github.ref_name }}
+          RELEASE_REF: ${{ inputs.release_tag }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -73,7 +76,7 @@ jobs:
           gradle :app:assembleRelease -PrequireNativeLibv2ray=true --no-daemon
       - name: Verify APK and generate update manifest
         env:
-          RELEASE_REF: ${{ github.ref_name }}
+          RELEASE_REF: ${{ inputs.release_tag }}
           EXPECTED_CERT_SHA256: 0C2160CEDAFAAE98B32AAF83F8B22229A67C98513DF93A8FE759EA910B177222
         run: |
           set -euo pipefail
@@ -122,7 +125,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_REF: ${{ github.ref_name }}
+          RELEASE_REF: ${{ inputs.release_tag }}
         run: |
           gh release create "$RELEASE_REF" dist/*.apk dist/update.json \
             --verify-tag \
@@ -130,7 +133,7 @@ jobs:
             --notes "Android использует совместимый API-контракт проверки подписки. Запрос Google nonce предварительно загружается, подтверждение Telegram проверяется чаще."
       - uses: actions/upload-artifact@v4
         with:
-          name: ByMeVPN-direct-${{ github.ref_name }}
+          name: ByMeVPN-direct-${{ inputs.release_tag }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
