@@ -15,6 +15,9 @@ internal object VpnTunCaptureStore {
     private const val UDP = "udp"
     private const val DNS_TCP = "dns_tcp"
     private const val DNS_UDP = "dns_udp"
+    private const val PROBE_PORT = 42424
+    private const val PROBE_TCP_IPV4 = "probe_tcp_ipv4"
+    private const val PROBE_TCP_IPV6 = "probe_tcp_ipv6"
 
     fun reset(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear()
@@ -90,6 +93,12 @@ internal object VpnTunCaptureStore {
         if (protocol == 6) {
             editor.putInt(TCP, prefs.getInt(TCP, 0) + 1)
             if (destinationPort == 53) editor.putInt(DNS_TCP, prefs.getInt(DNS_TCP, 0) + 1)
+            if (destinationPort == PROBE_PORT && version == 4) {
+                editor.putInt(PROBE_TCP_IPV4, prefs.getInt(PROBE_TCP_IPV4, 0) + 1)
+            }
+            if (destinationPort == PROBE_PORT && version == 6) {
+                editor.putInt(PROBE_TCP_IPV6, prefs.getInt(PROBE_TCP_IPV6, 0) + 1)
+            }
         }
         if (protocol == 17) {
             editor.putInt(UDP, prefs.getInt(UDP, 0) + 1)

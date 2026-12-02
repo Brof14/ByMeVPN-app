@@ -17,6 +17,7 @@ import kotlin.concurrent.thread
  */
 class ProbeActivity : Activity() {
     companion object {
+        private const val UNIQUE_TUN_PROBE_PORT = 42424
         const val ACTION_RESULT = "com.bymevpn.trafficprobe.RESULT"
         const val EXTRA_REPLY_PACKAGE = "reply_package"
         const val EXTRA_NONCE = "nonce"
@@ -48,10 +49,10 @@ class ProbeActivity : Activity() {
     private fun runProbe(nonce: String): ProbeResult {
         val dnsQuery = buildDnsQuery("$nonce.invalid")
         return ProbeResult(
-            ipv4TcpConnected = connect("1.1.1.1", 443),
+            ipv4TcpConnected = connect("192.0.2.1", UNIQUE_TUN_PROBE_PORT),
             ipv4UdpDnsSent = sendUdp("1.1.1.1", 53, dnsQuery),
             ipv4TcpDnsConnected = connect("1.1.1.1", 53),
-            ipv6TcpConnected = connect("2606:4700:4700::1111", 443),
+            ipv6TcpConnected = connect("2001:db8::1", UNIQUE_TUN_PROBE_PORT),
             ipv6UdpDnsSent = sendUdp("2606:4700:4700::1111", 53, dnsQuery)
         )
     }

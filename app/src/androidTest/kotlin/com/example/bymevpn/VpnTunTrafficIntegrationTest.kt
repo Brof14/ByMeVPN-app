@@ -72,7 +72,9 @@ class VpnTunTrafficIntegrationTest {
                     prefs.getInt("tcp", 0) > 0 &&
                     prefs.getInt("udp", 0) > 0 &&
                     prefs.getInt("dns_udp", 0) > 0 &&
-                    prefs.getInt("dns_tcp", 0) > 0
+                    prefs.getInt("dns_tcp", 0) > 0 &&
+                    prefs.getInt("probe_tcp_ipv4", 0) > 0 &&
+                    prefs.getInt("probe_tcp_ipv6", 0) > 0
             }
 
             val prefs = appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
@@ -82,6 +84,10 @@ class VpnTunTrafficIntegrationTest {
             assertTrue("UDP packets were not observed on TUN", prefs.getInt("udp", 0) > 0)
             assertTrue("UDP/53 DNS packets were not observed on TUN", prefs.getInt("dns_udp", 0) > 0)
             assertTrue("TCP/53 DNS packets were not observed on TUN", prefs.getInt("dns_tcp", 0) > 0)
+            assertTrue("Separate-UID IPv4 probe packets were not observed on TUN", prefs.getInt("probe_tcp_ipv4", 0) > 0)
+            assertTrue("Separate-UID IPv6 probe packets were not observed on TUN", prefs.getInt("probe_tcp_ipv6", 0) > 0)
+            assertTrue("IPv4 UDP DNS probe did not send", probeResult.getBoolean("ipv4_udp_dns_sent"))
+            assertTrue("IPv6 UDP DNS probe did not send", probeResult.getBoolean("ipv6_udp_dns_sent"))
             assertFalse(
                 "IPv4 TCP connected while the VPN TUN was intentionally dropping traffic",
                 probeResult.getBoolean("ipv4_tcp_connected")
@@ -205,6 +211,8 @@ class VpnTunTrafficIntegrationTest {
             putInt("udp", prefs.getInt("udp", 0))
             putInt("dns_tcp", prefs.getInt("dns_tcp", 0))
             putInt("dns_udp", prefs.getInt("dns_udp", 0))
+            putInt("probe_tcp_ipv4", prefs.getInt("probe_tcp_ipv4", 0))
+            putInt("probe_tcp_ipv6", prefs.getInt("probe_tcp_ipv6", 0))
             putString("error", prefs.getString("error", null))
         }
     }
@@ -231,6 +239,8 @@ class VpnTunTrafficIntegrationTest {
             put("udpPackets", counters.getInt("udp"))
             put("tcpDnsPackets", counters.getInt("dns_tcp"))
             put("udpDnsPackets", counters.getInt("dns_udp"))
+            put("separateUidIpv4ProbePackets", counters.getInt("probe_tcp_ipv4"))
+            put("separateUidIpv6ProbePackets", counters.getInt("probe_tcp_ipv6"))
             put("ipv4TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv4_tcp_connected"))
             put("ipv6TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv6_tcp_connected"))
             put("ipv4UdpDnsSent", resultWhileConnected.getBoolean("ipv4_udp_dns_sent"))
