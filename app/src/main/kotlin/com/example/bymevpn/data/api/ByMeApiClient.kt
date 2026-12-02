@@ -560,6 +560,8 @@ class ByMeApiClient(private val context: Context) {
         val connection = try {
             (URL(fullUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
+                // Account credentials must never be replayed through an unexpected redirect.
+                instanceFollowRedirects = false
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
                 doInput = true
@@ -701,6 +703,8 @@ class ByMeApiClient(private val context: Context) {
             try {
                 val connection = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
+                    // Refresh tokens are credentials; do not follow redirects on this endpoint.
+                    instanceFollowRedirects = false
                     connectTimeout = 8000
                     readTimeout = 8000
                     doInput = true
