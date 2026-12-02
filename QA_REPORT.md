@@ -175,3 +175,6 @@ A verified source-level defect was fixed on the hardening branch: the foreground
 ### API response safety follow-up
 
 The central account API and refresh-token paths now use a shared bounded response reader (2 MiB maximum). Non-empty malformed successful responses are rejected with a typed API error; documented JSON array responses and empty no-content responses remain supported. Boundary and malformed-response tests were added. Branch CI results are the source of truth for execution status.
+
+
+Authenticated account and refresh-token HTTP requests now disable automatic redirects. Unexpected 3xx responses are rejected; the separate GitHub APK update flow retains its explicit release-asset redirect behavior and validates downloaded artifact hash and signing certificate.

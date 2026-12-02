@@ -59,3 +59,8 @@ The current release-readiness decision and evidence-based blockers are tracked i
 The latest inspected baseline is `main` / `be68398dc428afdf3075b19b64da9481248abb6c` (v1.0.60, versionCode 62). The hardening branch addresses the premature “Connected” notification, adds a mandatory native AAR fingerprint check to CI/release paths, and rejects non-monotonic versionCode changes. End-to-end TUN, DNS/IPv6, signed entitlement, Play Billing, native source provenance and real-device OEM verification remain explicit release gates.
 
 **Disposition: NOT APPROVED for a 100/100 or unconditional production sign-off.**
+
+
+### 2026-12-02 — API request safety follow-up
+
+The central account API and refresh-token paths use a shared 2 MiB bounded response reader and reject malformed non-empty success payloads. Authenticated API and refresh-token requests also disable automatic HTTP redirects so bearer and refresh credentials are not replayed through an unexpected 3xx chain. Dedicated response-reader unit tests cover the response size boundary, malformed payloads, array compatibility and empty no-content behavior.

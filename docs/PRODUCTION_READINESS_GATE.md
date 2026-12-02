@@ -65,7 +65,7 @@ The current workflow defines a Pixel 4 / API 35 x86_64 emulator UI smoke job for
 
 ### P1 — API response handling is now bounded and strict
 
-The account API client previously read both normal and refresh-token responses with unbounded `readText()`, and malformed non-empty successful responses could be converted into a generic JSON object containing raw text. This branch adds a 2 MiB response limit for success and error bodies, keeps the documented JSON-array wrapper behavior, preserves empty-body compatibility for no-content responses, and rejects malformed non-empty successful JSON rather than allowing callers to interpret it as an empty/default response. A dedicated unit-test suite covers size boundaries and parser behavior.
+The account API client previously read both normal and refresh-token responses with unbounded `readText()`, and malformed non-empty successful responses could be converted into a generic JSON object containing raw text. This branch adds a 2 MiB response limit for success and error bodies, keeps the documented JSON-array wrapper behavior, preserves empty-body compatibility for no-content responses, and rejects malformed non-empty successful JSON rather than allowing callers to interpret it as an empty/default response. A dedicated unit-test suite covers size boundaries and parser behavior. Authenticated API and refresh-token requests also disable automatic redirects; unexpected 3xx responses are rejected instead of following a chain while credentials are present.
 
 ## Additional areas requiring dedicated evidence
 
