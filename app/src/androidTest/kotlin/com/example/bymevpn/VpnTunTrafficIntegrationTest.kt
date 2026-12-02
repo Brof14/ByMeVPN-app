@@ -1,0 +1,254 @@
+package com.example.bymevpn
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.VpnService
+import android.os.Bundle
+import androidx.core.content.ContextCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import com.example.bymevpn.vpn.ByMeVpnService
+import com.example.bymevpn.vpn.VpnTunCaptureStore
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Real Android TUN routing test. Traffic originates in a separately installed
+ * application package/UID and uses direct TCP/UDP/DNS sockets, never local SOCKS.
+ *
+ * The production ByMeVpnService establishes the TUN with Xray deliberately
+ * stopped; incoming test packets are counted and dropped. This proves kernel
+ * routing and fail-closed behavior, not successful Xray forwarding or public egress.
+ */
+@RunWith(AndroidJUnit4::class)
+class VpnTunTrafficIntegrationTest {
+    companion object {
+        private const val PROBE_PACKAGE = "com.bymevpn.trafficprobe"
+        private const val PROBE_ACTIVITY = "com.bymevpn.trafficprobe.ProbeActivity"
+        private const val ACTION_RUN_PROBE = "com.bymevpn.trafficprobe.RUN"
+        private const val ACTION_PROBE_RESULT = "com.bymevpn.trafficprobe.RESULT"
+    }
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val appContext = instrumentation.targetContext
+    private val testContext = instrumentation.context
+
+    @Test
+    fun directTcpUdpDnsAndIpv6TrafficFromSeparateUidEntersTunAndDoesNotBypass() {
+        val probeInfo = appContext.packageManager.getApplicationInfo(PROBE_PACKAGE, 0)
+        val probeUid = probeInfo.uid
+        val vpnOwnerUid = appContext.applicationInfo.uid
+        assertNotEquals("Probe app must have an independent Android UID", vpnOwnerUid, probeUid)
+
+        ensureVpnConsent()
+        startCaptureVpn()
+
+        var probeResult = Bundle()
+        var counters = Bundle()
+        var stoppedProbeResult = Bundle()
+        var passed = false
+        var failure: Throwable? = null
+
+        try {
+            probeResult = runSeparateUidProbe()
+            waitUntil(8_000) {
+                val prefs = appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+                prefs.getInt("ipv4", 0) > 0 &&
+                    prefs.getInt("ipv6", 0) > 0 &&
+                    prefs.getInt("tcp", 0) > 0 &&
+                    prefs.getInt("udp", 0) > 0 &&
+                    prefs.getInt("dns_udp", 0) > 0 &&
+                    prefs.getInt("dns_tcp", 0) > 0
+            }
+
+            val prefs = appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+            assertTrue("IPv4 packets were not observed on TUN", prefs.getInt("ipv4", 0) > 0)
+            assertTrue("IPv6 packets were not observed on TUN", prefs.getInt("ipv6", 0) > 0)
+            assertTrue("TCP packets were not observed on TUN", prefs.getInt("tcp", 0) > 0)
+            assertTrue("UDP packets were not observed on TUN", prefs.getInt("udp", 0) > 0)
+            assertTrue("UDP/53 DNS packets were not observed on TUN", prefs.getInt("dns_udp", 0) > 0)
+            assertTrue("TCP/53 DNS packets were not observed on TUN", prefs.getInt("dns_tcp", 0) > 0)
+            assertFalse(
+                "IPv4 TCP connected while the VPN TUN was intentionally dropping traffic",
+                probeResult.getBoolean("ipv4_tcp_connected")
+            )
+            assertFalse(
+                "IPv6 TCP connected while the VPN TUN was intentionally dropping traffic",
+                probeResult.getBoolean("ipv6_tcp_connected")
+            )
+            passed = true
+        } catch (error: Throwable) {
+            failure = error
+        } finally {
+            counters = snapshotCounters()
+            stopCaptureVpn()
+            if (passed) {
+                stoppedProbeResult = runCatching { runSeparateUidProbe() }.getOrDefault(Bundle())
+                Thread.sleep(750)
+                assertEquals(
+                    "Packets continued entering the VPN TUN after disconnect",
+                    counters.getInt("packets"),
+                    snapshotCounters().getInt("packets")
+                )
+            }
+            writeReport(
+                probeUid = probeUid,
+                vpnOwnerUid = vpnOwnerUid,
+                resultWhileConnected = probeResult,
+                resultAfterDisconnect = stoppedProbeResult,
+                counters = counters,
+                passed = passed && failure == null
+            )
+        }
+
+        if (failure != null) throw failure!!
+        assertTrue("TUN integration did not finish in a passing state", passed)
+    }
+
+    private fun ensureVpnConsent() {
+        val consentIntent = VpnService.prepare(appContext) ?: return
+        appContext.startActivity(consentIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val device = UiDevice.getInstance(instrumentation)
+        val positiveButton = device.wait(Until.findObject(By.res("android", "button1")), 10_000)
+            ?: device.wait(Until.findObject(By.text("OK")), 1_000)
+            ?: device.wait(Until.findObject(By.text("Allow")), 1_000)
+            ?: device.wait(Until.findObject(By.text("Разрешить")), 1_000)
+            ?: device.wait(Until.findObject(By.text("ОК")), 1_000)
+        assertNotNull("Android VPN consent dialog was not presented", positiveButton)
+        positiveButton!!.click()
+        waitUntil(10_000) { VpnService.prepare(appContext) == null }
+    }
+
+    private fun startCaptureVpn() {
+        ContextCompat.startForegroundService(
+            appContext,
+            Intent(appContext, ByMeVpnService::class.java)
+                .setAction(ByMeVpnService.ACTION_TEST_TUN_CAPTURE)
+        )
+        waitUntil(10_000) {
+            appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+                .getBoolean("started", false)
+        }
+        val error = appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+            .getString("error", null)
+        assertEquals("Debug TUN capture failed to start: $error", null, error)
+    }
+
+    private fun stopCaptureVpn() {
+        runCatching {
+            appContext.startService(
+                Intent(appContext, ByMeVpnService::class.java)
+                    .setAction(ByMeVpnService.ACTION_TEST_TUN_CAPTURE_STOP)
+            )
+        }
+        runCatching {
+            waitUntil(5_000) {
+                appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+                    .getBoolean("stopped", false)
+            }
+        }
+    }
+
+    private fun runSeparateUidProbe(): Bundle {
+        val latch = CountDownLatch(1)
+        var received = Bundle()
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                received = intent.extras ?: Bundle()
+                latch.countDown()
+            }
+        }
+        ContextCompat.registerReceiver(
+            testContext,
+            receiver,
+            IntentFilter(ACTION_PROBE_RESULT),
+            ContextCompat.RECEIVER_EXPORTED
+        )
+        try {
+            val nonce = "tun-${System.nanoTime()}"
+            testContext.startActivity(
+                Intent(ACTION_RUN_PROBE)
+                    .setClassName(PROBE_PACKAGE, PROBE_ACTIVITY)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra("reply_package", testContext.packageName)
+                    .putExtra("nonce", nonce)
+            )
+            assertTrue("Separate-UID probe did not finish", latch.await(20, TimeUnit.SECONDS))
+            assertEquals(nonce, received.getString("nonce"))
+            return received
+        } finally {
+            runCatching { testContext.unregisterReceiver(receiver) }
+        }
+    }
+
+    private fun snapshotCounters(): Bundle {
+        val prefs = appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+        return Bundle().apply {
+            putInt("packets", prefs.getInt("packets", 0))
+            putInt("ipv4", prefs.getInt("ipv4", 0))
+            putInt("ipv6", prefs.getInt("ipv6", 0))
+            putInt("tcp", prefs.getInt("tcp", 0))
+            putInt("udp", prefs.getInt("udp", 0))
+            putInt("dns_tcp", prefs.getInt("dns_tcp", 0))
+            putInt("dns_udp", prefs.getInt("dns_udp", 0))
+            putString("error", prefs.getString("error", null))
+        }
+    }
+
+    private fun writeReport(
+        probeUid: Int,
+        vpnOwnerUid: Int,
+        resultWhileConnected: Bundle,
+        resultAfterDisconnect: Bundle,
+        counters: Bundle,
+        passed: Boolean
+    ) {
+        val report = JSONObject().apply {
+            put("test", "separate-uid-direct-tcp-udp-ipv4-ipv6-dns-tun")
+            put("passed", passed)
+            put("probePackage", PROBE_PACKAGE)
+            put("probeUid", probeUid)
+            put("vpnOwnerUid", vpnOwnerUid)
+            put("distinctUid", probeUid != vpnOwnerUid)
+            put("packets", counters.getInt("packets"))
+            put("ipv4Packets", counters.getInt("ipv4"))
+            put("ipv6Packets", counters.getInt("ipv6"))
+            put("tcpPackets", counters.getInt("tcp"))
+            put("udpPackets", counters.getInt("udp"))
+            put("tcpDnsPackets", counters.getInt("dns_tcp"))
+            put("udpDnsPackets", counters.getInt("dns_udp"))
+            put("ipv4TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv4_tcp_connected"))
+            put("ipv6TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv6_tcp_connected"))
+            put("ipv4UdpDnsSent", resultWhileConnected.getBoolean("ipv4_udp_dns_sent"))
+            put("ipv6UdpDnsSent", resultWhileConnected.getBoolean("ipv6_udp_dns_sent"))
+            put("ipv4TcpDnsConnected", resultWhileConnected.getBoolean("ipv4_tcp_dns_connected"))
+            put("postDisconnectProbeCompleted", resultAfterDisconnect.containsKey("nonce"))
+            put("captureError", counters.getString("error"))
+            put("limitation", "The production ByMeVpnService TUN is verified; packets are intentionally dropped because no controlled Xray endpoint is available. This does not prove Xray forwarding or public egress.")
+        }
+        File(appContext.filesDir, "vpn-tun-integration.json").writeText(report.toString(2))
+    }
+
+    private fun waitUntil(timeoutMs: Long, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            Thread.sleep(50)
+        }
+        assertTrue("Timed out waiting for VPN TUN integration state", condition())
+    }
+}

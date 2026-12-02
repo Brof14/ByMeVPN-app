@@ -20,6 +20,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.example.bymevpn.BuildConfig
 import com.example.bymevpn.MainActivity
 import com.example.bymevpn.R
 import com.example.bymevpn.data.LocaleManager
@@ -38,10 +39,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
+import java.io.FileInputStream
 import java.util.Locale
 
 /**
@@ -55,6 +58,8 @@ class ByMeVpnService : VpnService() {
         private const val TAG = "ByMeVpnService"
         const val ACTION_CONNECT = "com.example.bymevpn.ACTION_CONNECT"
         const val ACTION_DISCONNECT = "com.example.bymevpn.ACTION_DISCONNECT"
+        internal const val ACTION_TEST_TUN_CAPTURE = "com.example.bymevpn.DEBUG_TUN_CAPTURE"
+        internal const val ACTION_TEST_TUN_CAPTURE_STOP = "com.example.bymevpn.DEBUG_TUN_CAPTURE_STOP"
 
         const val EXTRA_SERVER_NAME = "extra_server_name"
         const val EXTRA_SERVER_COUNTRY = "extra_server_country"
@@ -128,6 +133,8 @@ class ByMeVpnService : VpnService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var tunInterface: ParcelFileDescriptor? = null
+    private var debugTunCaptureJob: Job? = null
+    @Volatile private var debugTunCaptureActive = false
     private var healthJob: Job? = null
     private var notificationStatsJob: Job? = null
     private var networkRecoveryJob: Job? = null
@@ -225,6 +232,16 @@ class ByMeVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
+        // Debug-only entry point: use the real production service/TUN builder,
+        // but deliberately do not start Xray so tests can prove fail-closed routing.
+        if (BuildConfig.DEBUG && action == ACTION_TEST_TUN_CAPTURE) {
+            startDebugTunCapture(startId)
+            return START_NOT_STICKY
+        }
+        if (BuildConfig.DEBUG && action == ACTION_TEST_TUN_CAPTURE_STOP) {
+            stopDebugTunCapture(startId)
+            return START_NOT_STICKY
+        }
         if (action == null) {
             val isSystemAlwaysOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isAlwaysOn
             val shouldRestore = VpnServiceRestorePolicy.shouldRestore(
@@ -412,6 +429,68 @@ class ByMeVpnService : VpnService() {
         return START_STICKY
     }
 
+    private fun startDebugTunCapture(startId: Int) {
+        setRestoreAfterRestart(false)
+        startForegroundCompat(
+            buildNotification(
+                title = "ByMeVPN TUN integration test",
+                text = "Debug-only capture. Packets are intentionally dropped."
+            )
+        )
+        serviceScope.launch {
+            lifecycleMutex.withLock {
+                VpnTunCaptureStore.reset(applicationContext)
+                val settings = SettingsRepository.getInstance(applicationContext).settingsFlow.first()
+                val tun = establishTunInterface(settings, blocking = true)
+                if (tun == null) {
+                    VpnTunCaptureStore.markError(applicationContext, "TUN establish failed")
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
+                    return@withLock
+                }
+                tunInterface = tun
+                debugTunCaptureActive = true
+                VpnTunCaptureStore.markStarted(applicationContext)
+                debugTunCaptureJob = serviceScope.launch(Dispatchers.IO) {
+                    val buffer = ByteArray(32 * 1024)
+                    try {
+                        FileInputStream(tun.fileDescriptor).use { input ->
+                            while (isActive && debugTunCaptureActive) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                if (count > 0) {
+                                    VpnTunCaptureStore.recordPacket(applicationContext, buffer, count)
+                                }
+                            }
+                        }
+                    } catch (error: Exception) {
+                        if (debugTunCaptureActive) {
+                            VpnTunCaptureStore.markError(
+                                applicationContext,
+                                error.javaClass.simpleName
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopDebugTunCapture(startId: Int) {
+        serviceScope.launch {
+            lifecycleMutex.withLock {
+                debugTunCaptureActive = false
+                // Closing the descriptor unblocks the TUN reader before the job is joined.
+                tearDownTunInterface()
+                debugTunCaptureJob?.cancelAndJoin()
+                debugTunCaptureJob = null
+                VpnTunCaptureStore.markStopped(applicationContext)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf(startId)
+            }
+        }
+    }
+
     private fun setRestoreAfterRestart(enabled: Boolean) {
         getSharedPreferences(RUNTIME_PREFS, Context.MODE_PRIVATE)
             .edit()
@@ -528,19 +607,17 @@ class ByMeVpnService : VpnService() {
      * Builds and configures system TUN interface for VLESS / Hysteria2,
      * applying MTU, routes, DNS, Kill Switch, and Split-tunneling rules.
      */
-    private fun establishTunInterface(settings: com.example.bymevpn.data.settings.AppSettings): ParcelFileDescriptor? {
+    private fun establishTunInterface(
+        settings: com.example.bymevpn.data.settings.AppSettings,
+        blocking: Boolean = false
+    ): ParcelFileDescriptor? {
         return try {
             val proto = pendingSessionConfig?.protocol?.uppercase() ?: "VLESS"
-            val builder = Builder()
-                .setSession("ByMeVPN ($proto)")
-                .setMtu(1500)
-                .addAddress("26.26.26.1", 24)
-                .addRoute("0.0.0.0", 0)
-                // Include IPv6 in the TUN: otherwise devices may send IPv6 traffic outside VPN.
-                // Whether IPv6 destinations work end-to-end must still be verified on real devices.
-                .addAddress("fd00:26:26::1", 126)
-                .addRoute("::", 0)
-                .setBlocking(false)
+            val builder = VpnTunRoutePolicy.applyDefaultRoutes(
+                Builder()
+                    .setSession("ByMeVPN ($proto)")
+                    .setMtu(1500)
+            ).setBlocking(blocking)
 
             // DNS: Direct queries to real public DNS servers; TUN captures UDP:53 and Xray intercepts via dns-out
             when (settings.dnsMode) {
@@ -684,6 +761,8 @@ class ByMeVpnService : VpnService() {
     override fun onDestroy() {
         isServiceRunning = false
         tunnelConnectedElapsedRealtimeMs = 0L
+        debugTunCaptureActive = false
+        debugTunCaptureJob?.cancel()
         healthJob?.cancel()
         notificationStatsJob?.cancel()
         networkRecoveryJob?.cancel()

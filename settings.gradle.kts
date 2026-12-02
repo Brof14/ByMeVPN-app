@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ByMeVPN"
-include(":app")
+include(":app", ":trafficprobe")
