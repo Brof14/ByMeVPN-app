@@ -15,8 +15,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URLEncoder
@@ -655,10 +653,16 @@ class ByMeApiClient(private val context: Context) {
 
         val responseString = try {
             val inputStream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
-            inputStream?.bufferedReader()?.use(BufferedReader::readText).orEmpty()
+            ApiResponseReader.readBounded(inputStream)
         } catch (e: Exception) {
-            if (responseCode in 200..299) throw ApiError("NETWORK_ERROR", "Failed to read backend response")
-            else ""
+            if (responseCode in 200..299) {
+                if (e is ApiError) throw e
+                throw ApiError("NETWORK_ERROR", "Failed to read backend response")
+            } else {
+                // Error bodies are diagnostic only. If one is malformed or too large,
+                // preserve the authoritative HTTP status without retaining the body.
+                ""
+            }
         }
 
         if (responseCode !in 200..299) {
@@ -673,23 +677,7 @@ class ByMeApiClient(private val context: Context) {
             throw apiError.copy(httpStatusCode = responseCode, correlationId = correlationId)
         }
 
-        if (responseString.isBlank()) {
-            JSONObject()
-        } else {
-            val trimmed = responseString.trim()
-            if (trimmed.startsWith("[")) {
-                JSONObject().apply {
-                    put("raw_array", JSONArray(trimmed))
-                    put("raw", trimmed)
-                }
-            } else {
-                try {
-                    JSONObject(trimmed)
-                } catch (e: Exception) {
-                    JSONObject().apply { put("raw", trimmed) }
-                }
-            }
-        }
+        ApiResponseReader.parseSuccessfulResponse(responseString)
         } finally {
             connection.disconnect()
         }
@@ -729,8 +717,8 @@ class ByMeApiClient(private val context: Context) {
                 }
 
                 if (connection.responseCode in 200..299) {
-                    val resp = connection.inputStream.bufferedReader().use(BufferedReader::readText)
-                    val json = JSONObject(resp)
+                    val resp = ApiResponseReader.readBounded(connection.inputStream)
+                    val json = ApiResponseReader.parseSuccessfulResponse(resp)
                     val newAccess = json.optString("access", json.optString("access_token", ""))
                     val newRefresh = json.optString("refresh", json.optString("refresh_token", refreshToken))
                     if (newAccess.isNotBlank()) {

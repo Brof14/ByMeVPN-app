@@ -170,3 +170,8 @@ The repository-level production gate is documented in [docs/PRODUCTION_READINESS
 A verified source-level defect was fixed on the hardening branch: the foreground notification now says “Connecting” before TUN/Xray startup and changes to “Connected” only after the Xray connectivity probe succeeds. CI also fails closed on a missing or unexpected `libv2ray.aar` fingerprint, and release versionCode monotonicity is enforced.
 
 **Current QA disposition: NOT PRODUCTION SIGN-OFF.** P0 traffic-routing, IPv6/DNS, signed-entitlement and Play Billing gates remain open pending the evidence and external integration described in the production readiness gate.
+
+
+### API response safety follow-up
+
+The central account API and refresh-token paths now use a shared bounded response reader (2 MiB maximum). Non-empty malformed successful responses are rejected with a typed API error; documented JSON array responses and empty no-content responses remain supported. Boundary and malformed-response tests were added. Branch CI results are the source of truth for execution status.

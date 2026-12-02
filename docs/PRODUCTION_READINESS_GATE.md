@@ -63,6 +63,10 @@ The current workflow defines a Pixel 4 / API 35 x86_64 emulator UI smoke job for
 
 **Required evidence:** execute the acceptance matrix on physical devices and record Android version, OEM, network type, Always-on/Lockdown status, battery restrictions, IPv4/IPv6 behavior, DNS results, handover and process-restart outcomes. Mark unavailable devices UNVERIFIED.
 
+### P1 — API response handling is now bounded and strict
+
+The account API client previously read both normal and refresh-token responses with unbounded `readText()`, and malformed non-empty successful responses could be converted into a generic JSON object containing raw text. This branch adds a 2 MiB response limit for success and error bodies, keeps the documented JSON-array wrapper behavior, preserves empty-body compatibility for no-content responses, and rejects malformed non-empty successful JSON rather than allowing callers to interpret it as an empty/default response. A dedicated unit-test suite covers size boundaries and parser behavior.
+
 ## Additional areas requiring dedicated evidence
 
 - API request/response contract and account-switch isolation against the live production backend.
