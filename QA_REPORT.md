@@ -184,3 +184,8 @@ Quick Settings no longer labels the proxy/service health state as â€œProtectedâ€
 
 
 The manual direct-APK fallback workflow now verifies the same recorded `libv2ray.aar` SHA-256 fingerprint before testing/building, matching the CI and signed-release paths.
+
+
+### Signed entitlement release wiring
+
+The backend repository was inspected read-only and contains the ES256 P-256 signer and documented claim contract. Android production APK/AAB workflows now require the `SERVER_ES256_PUBLIC_KEY` repository variable, validate it as a P-256 public key with OpenSSL, and pass `-PenableSignedEntitlements=true` into Gradle. Missing configuration fails the signed build. The matching VPS private key and actual production signer status remain externally unverified; no backend configuration was changed.

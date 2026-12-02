@@ -114,14 +114,21 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SERVER_ES256_PUBLIC_KEY: ${{ vars.SERVER_ES256_PUBLIC_KEY }}
         run: |
           set -euo pipefail
+          test -n "$SERVER_ES256_PUBLIC_KEY" || {
+            echo "::error::Set the reviewed SERVER_ES256_PUBLIC_KEY repository variable before signed production builds."
+            exit 1
+          }
+          printf '%s\n' "$SERVER_ES256_PUBLIC_KEY" > "$RUNNER_TEMP/server-entitlement-public.pem"
+          openssl pkey -pubin -in "$RUNNER_TEMP/server-entitlement-public.pem" -text -noout | grep -q 'ASN1 OID: prime256v1'
           test -s app/libs/libv2ray.aar
           printf '%s  %s\n' "e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4" "app/libs/libv2ray.aar" | sha256sum --check
           # Keep the APK and Play bundle variant task graphs isolated. Running both
           # in one Gradle invocation makes AGP's Play pre-bundle selector ambiguous.
-          gradle :app:assembleRelease -PrequireNativeLibv2ray=true --no-daemon --stacktrace
-          gradle :app:bundlePlay -PrequireNativeLibv2ray=true --no-daemon --stacktrace
+          gradle :app:assembleRelease -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon --stacktrace
+          gradle :app:bundlePlay -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon --stacktrace
           gradle cyclonedxBom --no-daemon
 
       - name: Verify APK signature and fingerprint

@@ -140,12 +140,19 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SERVER_ES256_PUBLIC_KEY: ${{ vars.SERVER_ES256_PUBLIC_KEY }}
         run: |
           set -euo pipefail
+          test -n "$SERVER_ES256_PUBLIC_KEY" || {
+            echo "::error::Set the reviewed SERVER_ES256_PUBLIC_KEY repository variable before signed production builds."
+            exit 1
+          }
+          printf '%s\n' "$SERVER_ES256_PUBLIC_KEY" > "$RUNNER_TEMP/server-entitlement-public.pem"
+          openssl pkey -pubin -in "$RUNNER_TEMP/server-entitlement-public.pem" -text -noout | grep -q 'ASN1 OID: prime256v1'
           # AGP's Play variant selector is ambiguous when release and Play
           # bundle tasks share one graph. Keep the variants in separate builds.
-          gradle :app:assembleRelease :app:bundleRelease -PrequireNativeLibv2ray=true --no-daemon
-          gradle :app:bundlePlay -PrequireNativeLibv2ray=true --no-daemon
+          gradle :app:assembleRelease :app:bundleRelease -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon
+          gradle :app:bundlePlay -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon
       - name: Verify APK release certificate
         env:
           EXPECTED_CERT_SHA256: 0C2160CEDAFAAE98B32AAF83F8B22229A67C98513DF93A8FE759EA910B177222
