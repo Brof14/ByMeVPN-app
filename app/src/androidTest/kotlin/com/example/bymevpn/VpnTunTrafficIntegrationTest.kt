@@ -18,6 +18,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,6 +87,7 @@ class VpnTunTrafficIntegrationTest {
             assertTrue("TCP/53 DNS packets were not observed on TUN", prefs.getInt("dns_tcp", 0) > 0)
             assertTrue("Separate-UID IPv4 probe packets were not observed on TUN", prefs.getInt("probe_tcp_ipv4", 0) > 0)
             assertTrue("Separate-UID IPv6 probe packets were not observed on TUN", prefs.getInt("probe_tcp_ipv6", 0) > 0)
+            assertNull("TUN packet reader reported an error", prefs.getString("error", null))
             assertTrue("IPv4 UDP DNS probe did not send", probeResult.getBoolean("ipv4_udp_dns_sent"))
             assertTrue("IPv6 UDP DNS probe did not send", probeResult.getBoolean("ipv6_udp_dns_sent"))
             assertFalse(
@@ -101,24 +103,34 @@ class VpnTunTrafficIntegrationTest {
             failure = error
         } finally {
             counters = snapshotCounters()
-            stopCaptureVpn()
-            if (passed) {
-                stoppedProbeResult = runCatching { runSeparateUidProbe() }.getOrDefault(Bundle())
-                Thread.sleep(750)
-                assertEquals(
-                    "Packets continued entering the VPN TUN after disconnect",
-                    counters.getInt("packets"),
-                    snapshotCounters().getInt("packets")
+            try {
+                stopCaptureVpn()
+                if (passed) {
+                    stoppedProbeResult = runSeparateUidProbe()
+                    Thread.sleep(750)
+                    assertEquals(
+                        "Packets continued entering the VPN TUN after disconnect",
+                        counters.getInt("packets"),
+                        snapshotCounters().getInt("packets")
+                    )
+                }
+            } catch (cleanupError: Throwable) {
+                if (failure == null) {
+                    failure = cleanupError
+                } else {
+                    failure?.addSuppressed(cleanupError)
+                }
+                passed = false
+            } finally {
+                writeReport(
+                    probeUid = probeUid,
+                    vpnOwnerUid = vpnOwnerUid,
+                    resultWhileConnected = probeResult,
+                    resultAfterDisconnect = stoppedProbeResult,
+                    counters = counters,
+                    passed = passed && failure == null
                 )
             }
-            writeReport(
-                probeUid = probeUid,
-                vpnOwnerUid = vpnOwnerUid,
-                resultWhileConnected = probeResult,
-                resultAfterDisconnect = stoppedProbeResult,
-                counters = counters,
-                passed = passed && failure == null
-            )
         }
 
         if (failure != null) throw failure!!
@@ -155,17 +167,13 @@ class VpnTunTrafficIntegrationTest {
     }
 
     private fun stopCaptureVpn() {
-        runCatching {
-            appContext.startService(
-                Intent(appContext, ByMeVpnService::class.java)
-                    .setAction(ByMeVpnService.ACTION_TEST_TUN_CAPTURE_STOP)
-            )
-        }
-        runCatching {
-            waitUntil(5_000) {
-                appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
-                    .getBoolean("stopped", false)
-            }
+        appContext.startService(
+            Intent(appContext, ByMeVpnService::class.java)
+                .setAction(ByMeVpnService.ACTION_TEST_TUN_CAPTURE_STOP)
+        )
+        waitUntil(5_000) {
+            appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+                .getBoolean("stopped", false)
         }
     }
 
