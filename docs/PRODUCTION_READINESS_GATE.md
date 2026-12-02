@@ -29,7 +29,7 @@ The fingerprint check establishes artifact integrity against the repository's re
 
 ### P0 — TUN traffic is not proven end to end
 
-`XrayVpnEngine.startTunnel` verifies an HTTPS request through the local SOCKS inbound. That proves the local proxy path is reachable; it does not prove that unrelated application UIDs send their traffic through Android's TUN interface. No source-level test in the current instrumentation set demonstrates direct HTTPS/DNS requests from a separate, non-excluded test application while the VPN is active.
+`XrayVpnEngine.startTunnel` verifies an HTTPS request through the local SOCKS inbound. That proves the local proxy path is reachable; it does not prove that unrelated application UIDs send their traffic through Android's TUN interface. No source-level test in the current instrumentation set demonstrates direct HTTPS/DNS requests from a separate, non-excluded test application while the VPN is active. The Quick Settings tile now labels this verified proxy/service state as **Connected**, not **Protected**, until the separate-app TUN path is proven.
 
 **Required evidence:** a separate test APK / UID that does not use SOCKS and is not excluded; direct TCP/UDP requests; public egress comparison with VPN on/off; positive routing evidence; disconnect/failure cases; automated artifacted results.
 

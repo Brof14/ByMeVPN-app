@@ -178,3 +178,6 @@ The central account API and refresh-token paths now use a shared bounded respons
 
 
 Authenticated account and refresh-token HTTP requests now disable automatic redirects. Unexpected 3xx responses are rejected; the separate GitHub APK update flow retains its explicit release-asset redirect behavior and validates downloaded artifact hash and signing certificate.
+
+
+Quick Settings no longer labels the proxy/service health state as “Protected”; it says “Connected” until direct traffic from a separate application UID is verified through the Android TUN interface.
