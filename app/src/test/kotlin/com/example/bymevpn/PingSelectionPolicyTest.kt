@@ -71,6 +71,49 @@ class PingSelectionPolicyTest {
     }
 
     @Test
+    fun failoverPrefersLowestFreshHealthyPingAndSkipsTheFailedNode() {
+        val failed = node("de-fail", pingMs = 18, connectionCheck = 1)
+        val slower = node("nl-slow", pingMs = 95, connectionCheck = 0)
+        val fastest = node("fi-fast", pingMs = 60, connectionCheck = 0)
+
+        val ranked = PingSelectionPolicy.rankFailoverCandidates(
+            servers = listOf(failed, slower, fastest),
+            measuredPings = mapOf("de-fail" to -1, "nl-slow" to 95, "fi-fast" to 60),
+            excludedNodeCodes = setOf("de-fail")
+        )
+
+        assertEquals(listOf("fi-fast", "nl-slow"), ranked.map { it.nodeCode })
+    }
+
+    @Test
+    fun failoverPrioritizesMeasuredWorkingServersOverUnprobedOrFailedServers() {
+        val unprobedPreviouslyWorking = node("unprobed", pingMs = -1, connectionCheck = 1)
+        val measuredFailed = node("failed-probe", pingMs = -1, connectionCheck = 0)
+        val measuredWorking = node("working", pingMs = -1, connectionCheck = -1)
+
+        val ranked = PingSelectionPolicy.rankFailoverCandidates(
+            servers = listOf(unprobedPreviouslyWorking, measuredFailed, measuredWorking),
+            measuredPings = mapOf("failed-probe" to -1, "working" to 72)
+        )
+
+        assertEquals("working", ranked.first().nodeCode)
+        assertEquals("failed-probe", ranked.last().nodeCode)
+    }
+
+    @Test
+    fun failoverKeepsOtherUnmeasuredServersAsLastResort() {
+        val failed = node("failed", connectionCheck = -1)
+        val fallback = node("fallback", connectionCheck = 0)
+
+        val ranked = PingSelectionPolicy.rankFailoverCandidates(
+            servers = listOf(failed, fallback),
+            excludedNodeCodes = setOf("failed")
+        )
+
+        assertEquals(listOf("fallback"), ranked.map { it.nodeCode })
+    }
+
+    @Test
     fun probeTargetUrlsConcurrentlyRunsUrlsInParallel() = runBlocking {
         val active = AtomicInteger(0)
         val peak = AtomicInteger(0)

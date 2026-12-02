@@ -5,6 +5,14 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
+## [1.0.60] - 2026-12-02
+
+### VPN reliability and one-tap connection
+- Added automatic failover after a live tunnel loses connectivity: ByMeVPN actively measures available nodes, prefers successfully probed servers, and switches to the lowest-latency candidate before retrying the failed server.
+- A failed node is marked unavailable for the current recovery cycle; alternative nodes are tried in measured-latency order, with the original node kept only as a last resort.
+- Quick Settings now synchronizes with the running VPN service before toggling, refreshes stale subscription access in the background, and loads cached/server configuration without opening the main screen when prerequisites are already granted.
+- Added deterministic unit tests for failover ordering, failed-probe deprioritization, and fallback candidates.
+
 ## [2.1.0-enhanced] - 2026-11-22
 
 ### 🎨 Visual Design & UI System
