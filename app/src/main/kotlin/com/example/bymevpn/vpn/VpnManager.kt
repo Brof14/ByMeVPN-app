@@ -1077,7 +1077,9 @@ class VpnManager private constructor(private val context: Context) {
                             candidatesPrepared = true
                         }
 
-                        val target = failoverCandidates.getOrNull(candidateAttemptIndex % failoverCandidates.size)
+                        val target = if (failoverCandidates.isEmpty()) null else {
+                            failoverCandidates[candidateAttemptIndex % failoverCandidates.size]
+                        }
                         if (target != null) {
                             _currentServer.value = target
                             val latency = target.pingMs.takeIf { it > 0 }?.let { it.toString() + "ms" } ?: "unknown"
