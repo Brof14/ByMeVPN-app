@@ -93,3 +93,14 @@ The account API client previously read both normal and refresh-token responses w
 ## Release sign-off rule
 
 Do not claim 100/100 while any P0 item above remains open. Do not label Google Play subscriptions commercially ready before verified Billing support exists. Do not label the native runtime fully verified until its source/build provenance is established.
+
+
+## 2026-12-02 — Separate-UID TUN integration coverage
+
+A debug-only test action in the real `ByMeVpnService` uses the same production TUN builder, routing, DNS, split-tunnel settings, and IPv4/IPv6 default routes. A separately installed `com.bymevpn.trafficprobe` application runs under a different Android UID and sends ordinary TCP/UDP packets plus UDP/53 and TCP/53 DNS traffic; it never uses SOCKS and never calls `VpnService.protect()`. Instrumentation verifies the UIDs differ, counts packet headers read from the actual ByMeVpnService TUN descriptor, verifies TCP cannot complete while the test mode intentionally drops packets, and confirms TUN capture stops after disconnect. CI uploads the JSON packet report and connected Android test output.
+
+**Scope limit:** this is a real Android `VpnService`/TUN/kernel-routing test of the production service and its fail-closed behavior. It does not forward packets through the production Xray core or prove successful VPN egress/public IP. Those require a controlled, reachable Xray server endpoint and remain a P0 acceptance requirement. Physical OEM and radio handover tests remain UNVERIFIED.
+
+## 2026-12-02 — Google Play AAB publication gate
+
+Because Google Play Billing and backend purchase-token verification are not implemented, CI and the version-bump release workflow now build and publish direct-install APKs only. The Play build type remains available for future development, but an AAB is not built or published as a commercial artifact until Billing Library, server verification, account binding, acknowledgement, restore and subscription lifecycle handling exist.

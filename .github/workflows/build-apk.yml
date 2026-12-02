@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       build_signed:
-        description: 'Build a signed APK and AAB (requires release signing secrets)'
+        description: 'Build a signed direct-install APK (requires release signing and entitlement public-key configuration)'
         type: boolean
         default: false
 
@@ -53,7 +53,7 @@ jobs:
           set -euo pipefail
           test -s app/libs/libv2ray.aar
           printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:bundlePlay cyclonedxBom -PrequireNativeLibv2ray=true --no-daemon
+      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :trafficprobe:assembleDebug cyclonedxBom -PrequireNativeLibv2ray=true --no-daemon
       - name: Verify debug APK is signed
         shell: bash
         run: |
@@ -134,7 +134,7 @@ jobs:
           set -euo pipefail
           test -s app/libs/libv2ray.aar
           printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
-      - name: Build signed APK and AAB
+      - name: Build signed direct APK
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/bymevpn-upload.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -147,12 +147,9 @@ jobs:
             echo "::error::Set the reviewed SERVER_ES256_PUBLIC_KEY repository variable before signed production builds."
             exit 1
           }
-          printf '%s\n' "$SERVER_ES256_PUBLIC_KEY" > "$RUNNER_TEMP/server-entitlement-public.pem"
+          printf '%s\\n' "$SERVER_ES256_PUBLIC_KEY" > "$RUNNER_TEMP/server-entitlement-public.pem"
           openssl pkey -pubin -in "$RUNNER_TEMP/server-entitlement-public.pem" -text -noout | grep -q 'ASN1 OID: prime256v1'
-          # AGP's Play variant selector is ambiguous when release and Play
-          # bundle tasks share one graph. Keep the variants in separate builds.
-          gradle :app:assembleRelease :app:bundleRelease -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon
-          gradle :app:bundlePlay -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon
+          gradle :app:assembleRelease -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon
       - name: Verify APK release certificate
         env:
           EXPECTED_CERT_SHA256: 0C2160CEDAFAAE98B32AAF83F8B22229A67C98513DF93A8FE759EA910B177222
@@ -166,14 +163,8 @@ jobs:
           apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$apksigner"
           cert_output="$("$apksigner" verify --print-certs "$apk")"
-          printf '%s\n' "$cert_output"
-          actual="$(printf '%s\n' "$cert_output" | sed -nE 's/.*SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          actual="$(printf '%s\\n' "$cert_output" | sed -nE 's/.*SHA-256 digest: ([0-9a-fA-F:]+).*/\\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$actual" = "$EXPECTED_CERT_SHA256"
-          aab="app/build/outputs/bundle/play/app-play.aab"
-          test -s "$aab"
-          jarsigner -verify "$aab"
-          aab_cert="$(keytool -printcert -jarfile "$aab" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-          test "$aab_cert" = "$EXPECTED_CERT_SHA256"
       - name: Read app version
         id: app-version
         shell: bash
@@ -190,8 +181,6 @@ jobs:
           name: bymevpn-signed-${{ steps.app-version.outputs.version }}
           path: |
             app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
-            app/build/outputs/bundle/play/*.aab
 
   android-ui-smoke:
     name: Android emulator UI smoke tests
@@ -225,7 +214,25 @@ jobs:
           arch: x86_64
           profile: pixel_4
           disable-animations: true
-          script: gradle :app:connectedDebugAndroidTest --no-daemon
+          script: |
+            gradle :trafficprobe:installDebug --no-daemon
+            gradle :app:connectedDebugAndroidTest --no-daemon
+      - name: Collect separate-UID VPN TUN integration report
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p vpn-integration-artifacts
+          adb shell run-as com.bymevpn.app cat files/vpn-tun-integration.json > vpn-integration-artifacts/vpn-tun-integration.json 2>/dev/null || \
+            printf '{"status":"report-not-produced","note":"See connectedDebugAndroidTest result."}\\n' > vpn-integration-artifacts/vpn-tun-integration.json
+          cp -R app/build/outputs/androidTest-results vpn-integration-artifacts/androidTest-results 2>/dev/null || true
+          cp -R app/build/reports/androidTests vpn-integration-artifacts/androidTests-report 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-vpn-tun-integration-evidence
+          path: vpn-integration-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
 
   app-store-compliance:
     name: Android app store compliance audit

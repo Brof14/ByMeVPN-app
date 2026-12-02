@@ -3,7 +3,7 @@
 **Target Application:** ByMeVPN Android Client (Package: `com.example.bymevpn`)  
 **Improvement Scope:** Design System 2.1, Tactile Haptics, Live Telemetry, Advanced Settings, Unit Testing  
 **Evaluation Date:** 2026-11-22  
-**Status:** **PASSED — Production Ready for CI Pipeline & Release**
+**Status:** **NOT PRODUCTION SIGN-OFF — evidence-based release blockers remain**
 
 ---
 
@@ -189,3 +189,14 @@ The manual direct-APK fallback workflow now verifies the same recorded `libv2ray
 ### Signed entitlement release wiring
 
 The backend repository was inspected read-only and contains the ES256 P-256 signer and documented claim contract. Android production APK/AAB workflows now require the `SERVER_ES256_PUBLIC_KEY` repository variable, validate it as a P-256 public key with OpenSSL, and pass `-PenableSignedEntitlements=true` into Gradle. Missing configuration fails the signed build. The matching VPS private key and actual production signer status remain externally unverified; no backend configuration was changed.
+
+
+### Separate-UID production TUN routing coverage
+
+Added a debug-only test action in the actual `ByMeVpnService`. It establishes the same production TUN descriptor with the same IPv4/IPv6 routes, DNS, and split-tunnel policy, but deliberately does not start Xray. A separately installed `com.bymevpn.trafficprobe` application with its own Android UID sends direct TCP/UDP and DNS UDP/53 + TCP/53 traffic. The instrumentation test verifies real TUN packet counters, UID separation, fail-closed TCP behavior, and cleanup after disconnect. CI collects a JSON report and the Android instrumentation XML/HTML output.
+
+This does not prove Xray packet forwarding, external egress identity, or a full DNS resolver leak test. A controlled remote Xray test endpoint is still required. IPv6-only/dual-stack network matrices and physical OEM handover remain outstanding.
+
+### Google Play distribution gate
+
+The default CI and version-bump release workflows no longer build or publish a Play AAB while Billing Library and backend purchase-token verification are absent. Direct APK distribution remains an independent release path.
