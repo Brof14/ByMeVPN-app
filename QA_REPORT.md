@@ -181,3 +181,6 @@ Authenticated account and refresh-token HTTP requests now disable automatic redi
 
 
 Quick Settings no longer labels the proxy/service health state as “Protected”; it says “Connected” until direct traffic from a separate application UID is verified through the Android TUN interface.
+
+
+The manual direct-APK fallback workflow now verifies the same recorded `libv2ray.aar` SHA-256 fingerprint before testing/building, matching the CI and signed-release paths.

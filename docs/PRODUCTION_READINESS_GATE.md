@@ -51,6 +51,8 @@ The Play build disables external checkout, and the inspected Gradle dependencies
 
 **Required external integration:** backend purchase-token verification and account binding, then Billing Library purchase, acknowledgement, pending purchase, restore, refund, cancellation and expiration handling. Keep Play purchases unavailable until that complete contract exists.
 
+All three production APK/AAB workflow paths now enforce the repository-recorded AAR SHA-256 fingerprint and pass the Gradle native-runtime-required property where they compile the application. This is artifact integrity enforcement only; it does not establish source provenance or reproducibility.
+
 ### P1 — Native Xray runtime provenance remains incomplete
 
 `docs/XRAY_RUNTIME_PROVENANCE.md` records a hash and confirms that upstream source revision, build toolchain and complete dependency inventory are not established. CI fingerprint enforcement reduces accidental or unauthorised binary substitution relative to the reviewed hash, but it does not replace source provenance, SBOM coverage for embedded native components, or reproducible builds.

@@ -34,6 +34,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Verify native libv2ray runtime fingerprint
+        env:
+          EXPECTED_LIBV2RAY_SHA256: e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/libs/libv2ray.aar
+          printf '%s  %s\\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
       - name: Run Android unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Check release version
