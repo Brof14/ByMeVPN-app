@@ -692,6 +692,7 @@ class VpnManager private constructor(private val context: Context) {
                     _errorMessage.value = if (com.example.bymevpn.data.LocaleManager.isRussian(context))
                         "Внешняя подписка истекла или её конфигурации недоступны. Обновите ссылку подписки."
                     else "The external subscription has expired or its configuration is unavailable. Refresh the subscription link."
+                    abortReconnectForAccessFailure()
                     ByMeVpnService.stop(context)
                     return@launch
                 }
@@ -731,6 +732,7 @@ class VpnManager private constructor(private val context: Context) {
                             trialAvailable = subscriptionManager.subscriptionStatus.value?.trialAvailable == true,
                             accessActive = subscriptionManager.subscriptionStatus.value?.isUsable == true
                         )
+                        abortReconnectForAccessFailure()
                         ByMeVpnService.stop(context)
                         return@launch
                     }
@@ -941,6 +943,12 @@ class VpnManager private constructor(private val context: Context) {
         }
     }
 
+    private fun abortReconnectForAccessFailure() {
+        if (!activeReconnectLoop) return
+        connectionRequested = false
+        reconnectAttemptSignal?.complete(false)
+    }
+
     private fun markServerFailed(server: ServerNode?) {
         val nodeCode = server?.nodeCode ?: return
         val current = _availableServers.value.firstOrNull { it.nodeCode == nodeCode } ?: server
@@ -1094,6 +1102,9 @@ class VpnManager private constructor(private val context: Context) {
                         val connected = withTimeoutOrNull(45_000L) { attemptSignal.await() } ?: false
                         reconnectAttemptSignal = null
                         if (connected || _state.value == VpnConnectionState.CONNECTED) {
+                            return@launch
+                        }
+                        if (!connectionRequested || _state.value == VpnConnectionState.ERROR) {
                             return@launch
                         }
 
