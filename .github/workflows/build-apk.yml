@@ -17,7 +17,7 @@ permissions:
 # expensive Android builds concurrently. Keep one current checks run per ref;
 # an explicitly requested signed build has its own concurrency lane.
 concurrency:
-  group: android-checks-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name == 'workflow_dispatch' && inputs.build_signed && 'signed' || 'checks' }}
+  group: android-checks-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && inputs.build_signed && 'signed' || 'checks' }}
   cancel-in-progress: true
 
 jobs:
