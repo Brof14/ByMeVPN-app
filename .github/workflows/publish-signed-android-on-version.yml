@@ -43,6 +43,10 @@ jobs:
           previous = None if set(before) == {'0'} else version(subprocess.check_output(
               ['git', 'show', f'{before}:app/build.gradle.kts'], text=True
           ))
+          if previous is not None and current != previous and int(current[1]) <= int(previous[1]):
+              raise SystemExit(
+                  f'versionCode must increase: current={current[1]}, previous={previous[1]}'
+              )
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'version={current[0]}\n')
               output.write(f'changed={str(current != previous).lower()}\n')
@@ -113,6 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s app/libs/libv2ray.aar
+          printf '%s  %s\n' "e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4" "app/libs/libv2ray.aar" | sha256sum --check
           # Keep the APK and Play bundle variant task graphs isolated. Running both
           # in one Gradle invocation makes AGP's Play pre-bundle selector ambiguous.
           gradle :app:assembleRelease -PrequireNativeLibv2ray=true --no-daemon --stacktrace

@@ -1,0 +1,85 @@
+# Android production-readiness gate
+
+**Assessment date:** 2026-12-02  
+**Repository:** [Brof14/ByMeVPN-app](https://github.com/Brof14/ByMeVPN-app)  
+**Reviewed baseline:** `main` at `be68398dc428afdf3075b19b64da9481248abb6c` (Android v1.0.60, versionCode 62)  
+**Hardening branch:** `quality/android-production-hardening`
+
+## Decision
+
+**NOT APPROVED for an unconditional 100/100 production sign-off.** The repository contains a substantial VPN client implementation and unit-test suite, but source inspection cannot establish end-to-end tunnel protection, leak resistance, backend entitlement enforcement, Google Play purchase verification, or native runtime provenance. These remain explicit release gates rather than assumed capabilities.
+
+This review distinguishes source-level evidence, CI evidence, and real-device evidence. A successful Gradle build or local SOCKS probe is not presented as proof of traffic protection.
+
+## Confirmed finding fixed in this branch
+
+### Foreground notification reported success too early
+
+Before this change, the `ACTION_CONNECT` path created the foreground notification with `Connected: <server>` before it established the TUN interface, started Xray, or completed the Xray connectivity probe. The service now publishes a localized **Connecting** state first and changes it to **Connected** only after `XrayVpnEngine.startTunnel` returns success. A pure policy and unit tests cover both localized states and the blank-name fallback.
+
+## CI / release guardrails added in this branch
+
+- CI now requires the checked-in `app/libs/libv2ray.aar`, checks it against the existing SHA-256 fingerprint documented in `docs/XRAY_RUNTIME_PROVENANCE.md`, and passes `-PrequireNativeLibv2ray=true`. A missing or changed archive can no longer silently select the stub implementation in that workflow.
+- The signed-build path and version-bump release workflow also check the pinned AAR fingerprint.
+- The version-bump release workflow rejects a changed Android version whose `versionCode` is not strictly greater than the previous commit's code. Its existing duplicate-release-tag check remains in place.
+
+The fingerprint check establishes artifact integrity against the repository's recorded value; it does **not** establish who built the AAR, whether its source is trustworthy, or whether the build is reproducible.
+
+## Open production blockers
+
+### P0 — TUN traffic is not proven end to end
+
+`XrayVpnEngine.startTunnel` verifies an HTTPS request through the local SOCKS inbound. That proves the local proxy path is reachable; it does not prove that unrelated application UIDs send their traffic through Android's TUN interface. No source-level test in the current instrumentation set demonstrates direct HTTPS/DNS requests from a separate, non-excluded test application while the VPN is active.
+
+**Required evidence:** a separate test APK / UID that does not use SOCKS and is not excluded; direct TCP/UDP requests; public egress comparison with VPN on/off; positive routing evidence; disconnect/failure cases; automated artifacted results.
+
+### P0 — IPv6 and DNS leak resistance are not proven
+
+The service installs IPv4 and IPv6 default routes and configures public IPv4 DNS resolvers. The service source itself notes that IPv6 destination support still requires real-device verification. Route declaration alone does not prove IPv6 transit through the proxy. The reviewed source does not constitute a complete UDP/53, TCP fallback, resolver-change, or DNS leak test matrix.
+
+**Required evidence:** dual-stack-capable exit tests; IPv6-only and IPv4-only networks; DNS leak tests for UDP/53 and TCP fallback; Cloudflare, AdGuard and Google resolver modes; network handover, reconnect, failure and disconnect cases. When the runtime cannot carry IPv6 end to end, IPv6 must be blocked rather than allowed to bypass.
+
+### P0 — Signed entitlement enforcement is not enabled by the checked-in release path
+
+`EntitlementJwtVerifier` implements ES256 verification, but `app/build.gradle.kts` only places the public key in `BuildConfig` when `-PenableSignedEntitlements=true` is supplied together with a PEM public key. The checked-in `gradle.properties` has no such property, and the inspected signed-release workflows do not provide the public key or enable the property. Consequently, the current workflow configuration does not demonstrate that production APKs enforce signed entitlements.
+
+**Required external integration:** confirm that the production API signs the documented issuer/audience/account/device-bound contract; obtain and independently review the matching public key; configure it as a GitHub Actions secret; make the release job pass `-PenableSignedEntitlements=true`; and test real tokens, rotation, expiry, account/device mismatch, clock skew and offline allowance. Do not put a private key in Android or GitHub Actions.
+
+### P0 — Google Play subscription purchases are not implemented
+
+The Play build disables external checkout, and the inspected Gradle dependencies do not include Google Play Billing. No verified purchase-token submission contract or server-side Google Play Developer API validation path was established in this repository. Building an AAB is not evidence that subscription purchases work.
+
+**Required external integration:** backend purchase-token verification and account binding, then Billing Library purchase, acknowledgement, pending purchase, restore, refund, cancellation and expiration handling. Keep Play purchases unavailable until that complete contract exists.
+
+### P1 — Native Xray runtime provenance remains incomplete
+
+`docs/XRAY_RUNTIME_PROVENANCE.md` records a hash and confirms that upstream source revision, build toolchain and complete dependency inventory are not established. CI fingerprint enforcement reduces accidental or unauthorised binary substitution relative to the reviewed hash, but it does not replace source provenance, SBOM coverage for embedded native components, or reproducible builds.
+
+**Required evidence:** identify the exact upstream source and commit; pin Go and native dependencies; reproduce the AAR; compare hashes; generate native SBOM/provenance; document the signing and build process.
+
+### P1 — Physical-device and OEM coverage remains outstanding
+
+The current workflow defines a Pixel 4 / API 35 x86_64 emulator UI smoke job for pull requests. It does not establish behavior on physical Pixel, Samsung, Xiaomi/Redmi, or a fourth OEM, nor battery-management behavior under OEM customizations.
+
+**Required evidence:** execute the acceptance matrix on physical devices and record Android version, OEM, network type, Always-on/Lockdown status, battery restrictions, IPv4/IPv6 behavior, DNS results, handover and process-restart outcomes. Mark unavailable devices UNVERIFIED.
+
+## Additional areas requiring dedicated evidence
+
+- API request/response contract and account-switch isolation against the live production backend.
+- Secure storage migration and Android Keystore recovery across upgrades and account changes.
+- YooKassa/CryptoBot reconciliation, duplicate callback handling and idempotent activation.
+- App update redirect policy, metadata authenticity, download interruption and install handoff on supported Android versions.
+- Full accessibility, large-font, TalkBack and UI screenshot regression review.
+- Cold-start, CPU, memory, battery and long-session profiling on representative devices.
+
+## Evidence available at review time
+
+- `main` latest commit: `be68398dc428afdf3075b19b64da9481248abb6c`.
+- Android checks for that commit: GitHub Actions run [46898567979](https://github.com/Brof14/ByMeVPN-app/actions/runs/46898567979), reported `success`.
+- Signed release workflow for that commit: run [46898567957](https://github.com/Brof14/ByMeVPN-app/actions/runs/46898567957), reported `success`.
+- Latest published release observed during review: `v1.0.60`, published 2026-12-02.
+- The above are baseline results, not test results for this hardening branch. Branch-specific results must be taken from its PR checks after GitHub Actions completes.
+
+## Release sign-off rule
+
+Do not claim 100/100 while any P0 item above remains open. Do not label Google Play subscriptions commercially ready before verified Billing support exists. Do not label the native runtime fully verified until its source/build provenance is established.

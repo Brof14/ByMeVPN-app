@@ -38,15 +38,15 @@ jobs:
             echo "shared=false" >> "$GITHUB_OUTPUT"
             echo "::notice::debug.keystore.base64 is not configured; Gradle will use its standard runner-local debug key. Google Sign-In fingerprint validation is skipped for this CI-only build."
           fi
-      - name: Check native libv2ray.aar presence
+      - name: Verify native libv2ray runtime integrity
+        env:
+          EXPECTED_LIBV2RAY_SHA256: e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4
         shell: bash
         run: |
-          if [ -s app/libs/libv2ray.aar ]; then
-            echo "Native app/libs/libv2ray.aar detected."
-          else
-            echo "::warning::app/libs/libv2ray.aar is missing; debug checks will compile against stub Libv2ray."
-          fi
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:bundlePlay cyclonedxBom --no-daemon
+          set -euo pipefail
+          test -s app/libs/libv2ray.aar
+          printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
+      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:bundlePlay cyclonedxBom -PrequireNativeLibv2ray=true --no-daemon
       - name: Verify debug APK is signed
         shell: bash
         run: |
@@ -119,13 +119,21 @@ jobs:
         run: |
           test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bymevpn-upload.jks"
+      - name: Verify native runtime fingerprint
+        env:
+          EXPECTED_LIBV2RAY_SHA256: e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/libs/libv2ray.aar
+          printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
       - name: Build signed APK and AAB
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/bymevpn-upload.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:assembleRelease :app:bundleRelease :app:bundlePlay --no-daemon
+        run: gradle :app:assembleRelease :app:bundleRelease :app:bundlePlay -PrequireNativeLibv2ray=true --no-daemon
       - name: Verify APK release certificate
         env:
           EXPECTED_CERT_SHA256: 0C2160CEDAFAAE98B32AAF83F8B22229A67C98513DF93A8FE759EA910B177222

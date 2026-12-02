@@ -277,11 +277,22 @@ class ByMeVpnService : VpnService() {
                 val serverCountry = intent.getStringExtra(EXTRA_SERVER_COUNTRY) ?: ""
                 val isRu = LocaleManager.isRussian(applicationContext)
                 val notifTitle = if (serverCountry.isNotEmpty()) "ByMeVPN • $serverCountry" else "ByMeVPN"
-                val notifBaseText = if (isRu) "Подключено: $serverName" else "Connected: $serverName"
+                val notifConnectingText = VpnNotificationPolicy.text(
+                    phase = VpnNotificationPhase.CONNECTING,
+                    serverName = serverName,
+                    isRussian = isRu
+                )
+                val notifConnectedText = VpnNotificationPolicy.text(
+                    phase = VpnNotificationPhase.CONNECTED,
+                    serverName = serverName,
+                    isRussian = isRu
+                )
 
+                // A foreground-service notification is required immediately, but the
+                // tunnel is not protected until TUN + Xray + the connectivity probe pass.
                 val notif = buildNotification(
                     title = notifTitle,
-                    text = notifBaseText
+                    text = notifConnectingText
                 )
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -347,8 +358,17 @@ class ByMeVpnService : VpnService() {
                         setRestoreAfterRestart(true)
                         Log.i(TAG, "Xray core started and proxy connectivity check passed")
                         VpnManager.getInstance(applicationContext).onTunnelConnected(activeServer)
+                        // Replace startup copy only after startTunnel verifies the Xray path.
+                        if (canPostNotifications()) {
+                            runCatching {
+                                getSystemService(NotificationManager::class.java)?.notify(
+                                    NOTIFICATION_ID,
+                                    buildNotification(notifTitle, notifConnectedText)
+                                )
+                            }
+                        }
                         startHealthMonitor(engine)
-                        startNotificationStatsMonitor(engine, settingsRepo, notifTitle, notifBaseText)
+                        startNotificationStatsMonitor(engine, settingsRepo, notifTitle, notifConnectedText)
                     } else {
                         setRestoreAfterRestart(false)
                         tunnelConnectedElapsedRealtimeMs = 0L

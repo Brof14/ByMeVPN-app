@@ -159,3 +159,14 @@ All 33 existing test files remain completely intact and compatible:
 | **Code Hygiene** | Static Analysis | **PASS** | All BOM markers stripped, clean Git diff status. |
 
 **Final Recommendation:** Commit all verified changes to Git repository. The codebase is fully prepared for CI execution and deployment.
+
+
+---
+
+## 2026-12-02 — Production hardening addendum
+
+The repository-level production gate is documented in [docs/PRODUCTION_READINESS_GATE.md](docs/PRODUCTION_READINESS_GATE.md). This addendum supersedes any broader sign-off wording in earlier QA notes: UI smoke checks and successful Gradle tasks do not prove TUN traffic protection, DNS/IPv6 leak resistance, backend entitlement enforcement, Play Billing, or physical-device compatibility.
+
+A verified source-level defect was fixed on the hardening branch: the foreground notification now says “Connecting” before TUN/Xray startup and changes to “Connected” only after the Xray connectivity probe succeeds. CI also fails closed on a missing or unexpected `libv2ray.aar` fingerprint, and release versionCode monotonicity is enforced.
+
+**Current QA disposition: NOT PRODUCTION SIGN-OFF.** P0 traffic-routing, IPv6/DNS, signed-entitlement and Play Billing gates remain open pending the evidence and external integration described in the production readiness gate.

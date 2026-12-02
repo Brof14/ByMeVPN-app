@@ -48,3 +48,14 @@
 ## 3. Сводная оценка готовности
 
 Приложение имеет зрелый и продуманный сетевой/VPN-каркас с реальной поддержкой современных протоколов обхода блокировок. Реализация выявленных улучшений переведёт ByMeVPN Android в премиальный коммерческий класс с точки зрения тактильности, визуального единства, информативности и контроля соединения.
+
+
+---
+
+## 2026-12-02 — Production-readiness reassessment
+
+The current release-readiness decision and evidence-based blockers are tracked in [docs/PRODUCTION_READINESS_GATE.md](docs/PRODUCTION_READINESS_GATE.md). Earlier audit findings should not be interpreted as a complete production verification: the native Xray SOCKS probe is not a TUN-routing test, IPv4/IPv6 route declarations do not establish leak resistance, and a successful build does not verify a commercial billing integration.
+
+The latest inspected baseline is `main` / `be68398dc428afdf3075b19b64da9481248abb6c` (v1.0.60, versionCode 62). The hardening branch addresses the premature “Connected” notification, adds a mandatory native AAR fingerprint check to CI/release paths, and rejects non-monotonic versionCode changes. End-to-end TUN, DNS/IPv6, signed entitlement, Play Billing, native source provenance and real-device OEM verification remain explicit release gates.
+
+**Disposition: NOT APPROVED for a 100/100 or unconditional production sign-off.**
