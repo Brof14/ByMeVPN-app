@@ -59,3 +59,8 @@ The current release-readiness decision and evidence-based blockers are tracked i
 The latest inspected baseline is `main` / `be68398dc428afdf3075b19b64da9481248abb6c` (v1.0.60, versionCode 62). The hardening branch addresses the premature “Connected” notification, adds a mandatory native AAR fingerprint check to CI/release paths, and rejects non-monotonic versionCode changes. End-to-end TUN, DNS/IPv6, signed entitlement, Play Billing, native source provenance and real-device OEM verification remain explicit release gates.
 
 **Disposition: NOT APPROVED for a 100/100 or unconditional production sign-off.**
+
+
+### 2026-12-02 — API response boundary finding
+
+A further confirmed API-client defect was addressed in the hardening branch: both normal API responses and refresh-token responses were previously consumed with unbounded text reads, and malformed non-empty HTTP 2xx payloads could be wrapped as a generic successful JSON object. The client now limits response bodies to 2 MiB, preserves the documented array response wrapper and empty no-content behavior, and rejects malformed non-empty success payloads. Dedicated unit tests cover these cases. This is a source-level change; branch CI results, not this audit note, determine execution status.
