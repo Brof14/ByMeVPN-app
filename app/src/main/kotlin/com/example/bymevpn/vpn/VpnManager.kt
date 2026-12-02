@@ -202,12 +202,13 @@ class VpnManager private constructor(private val context: Context) {
 
     suspend fun refreshAllPings(
         onlyWhenDisconnected: Boolean = false,
-        force: Boolean = false
+        force: Boolean = false,
+        allowWhileConnecting: Boolean = false
     ): Map<String, Int> = withContext(Dispatchers.IO) { pingMutex.withLock {
         // Automatic refreshes can queue behind a manual measurement. Do not
         // start another set of native probes if connection began meanwhile.
         if (onlyWhenDisconnected && _state.value != VpnConnectionState.DISCONNECTED) return@withContext emptyMap()
-        if (_state.value == VpnConnectionState.CONNECTING || _state.value == VpnConnectionState.DISCONNECTING) {
+        if (!allowWhileConnecting && (_state.value == VpnConnectionState.CONNECTING || _state.value == VpnConnectionState.DISCONNECTING)) {
             return@withContext emptyMap()
         }
         val servers = _availableServers.value
@@ -312,7 +313,7 @@ class VpnManager private constructor(private val context: Context) {
                 }
             }
             if (targets.isEmpty()) return@withContext cachedPings
-            if (_state.value == VpnConnectionState.CONNECTING || _state.value == VpnConnectionState.DISCONNECTING) {
+            if (!allowWhileConnecting && (_state.value == VpnConnectionState.CONNECTING || _state.value == VpnConnectionState.DISCONNECTING)) {
                 return@withContext cachedPings
             }
             val targetCodes = targets.mapTo(hashSetOf()) { it.first }
@@ -861,6 +862,7 @@ class VpnManager private constructor(private val context: Context) {
                 ByMeVpnService.stop(context)
                 val msg = e.message ?: (if (com.example.bymevpn.data.LocaleManager.isRussian(context)) "Ошибка подключения" else "Connection error")
                 if (activeReconnectLoop) {
+                    markServerFailed(_currentServer.value)
                     reconnectAttemptSignal?.complete(false)
                 } else {
                     _state.value = VpnConnectionState.ERROR
@@ -939,6 +941,50 @@ class VpnManager private constructor(private val context: Context) {
         }
     }
 
+    private fun markServerFailed(server: ServerNode?) {
+        val nodeCode = server?.nodeCode ?: return
+        val current = _availableServers.value.firstOrNull { it.nodeCode == nodeCode } ?: server
+        val failed = current.copy(pingMs = -2, connectionCheck = -1)
+        _availableServers.value = _availableServers.value.map { node ->
+            if (node.nodeCode == nodeCode) failed else node
+        }
+        if (_currentServer.value?.nodeCode == nodeCode || _currentServer.value == null) {
+            _currentServer.value = failed
+        }
+    }
+
+    private suspend fun buildFailoverCandidates(failedServer: ServerNode?): List<ServerNode> {
+        if (_availableServers.value.isEmpty()) {
+            loadServers()
+        }
+
+        val measuredPings = try {
+            refreshAllPings(force = true, allowWhileConnecting = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Failover latency preflight failed: " + e.javaClass.simpleName)
+            emptyMap()
+        }
+
+        val nodes = _availableServers.value
+        val failedCode = failedServer?.nodeCode
+        val excluded = failedCode?.let { setOf(it) } ?: emptySet()
+        val ranked = PingSelectionPolicy.rankFailoverCandidates(
+            servers = nodes,
+            measuredPings = measuredPings,
+            excludedNodeCodes = excluded
+        )
+        // Retry the failed node only after all other nodes have been attempted.
+        val fallback = failedServer?.let { failed ->
+            (nodes.firstOrNull { it.nodeCode == failed.nodeCode } ?: failed).copy(
+                pingMs = measuredPings[failed.nodeCode] ?: failed.pingMs,
+                connectionCheck = -1
+            )
+        }
+        return (ranked + listOfNotNull(fallback)).distinctBy { it.nodeCode }
+    }
+
     /**
      * Callback from ByMeVpnService when tunnel or Xray fails to start.
      */
@@ -947,10 +993,7 @@ class VpnManager private constructor(private val context: Context) {
             bootstrapPromotionJob?.cancel()
             bootstrapPromotionJob = null
             if (!connectionRequested) return@launch
-            _currentServer.value?.let { failed ->
-                _currentServer.value = failed.copy(connectionCheck = -1)
-                _availableServers.value = _availableServers.value.map { if (it.nodeCode == failed.nodeCode) it.copy(connectionCheck = -1) else it }
-            }
+            markServerFailed(_currentServer.value)
             if (activeReconnectLoop) {
                 reconnectAttemptSignal?.complete(false)
             } else {
@@ -961,12 +1004,13 @@ class VpnManager private constructor(private val context: Context) {
         }
     }
 
-    /** A live tunnel failed its periodic or handover check. Retry reactively when enabled. */
+    /** A live tunnel failed its periodic or handover check. Retry via the lowest-latency healthy node. */
     fun onTunnelConnectivityLost(server: ServerNode?) {
         scope.launch(Dispatchers.Main) {
             if (!connectionRequested || _state.value != VpnConnectionState.CONNECTED) return@launch
 
-            server?.let { _currentServer.value = it }
+            val failedServer = server ?: _currentServer.value
+            markServerFailed(failedServer)
             stopTimer()
             reconnectJob?.cancel()
             activeReconnectLoop = true
@@ -985,7 +1029,13 @@ class VpnManager private constructor(private val context: Context) {
                 }
 
                 try {
-                    for (attemptIndex in ReconnectPolicy.RETRY_BACKOFF_MS.indices) {
+                    var failoverCandidates = emptyList<ServerNode>()
+                    var candidatesPrepared = false
+                    var attemptIndex = 0
+                    var candidateAttemptIndex = 0
+                    var totalAttempts = ReconnectPolicy.RETRY_BACKOFF_MS.size
+
+                    while (attemptIndex < totalAttempts) {
                         if (!connectionRequested || _state.value == VpnConnectionState.CONNECTED) return@launch
 
                         val online = isNetworkAvailable()
@@ -993,7 +1043,10 @@ class VpnManager private constructor(private val context: Context) {
                             _errorMessage.value = if (isRu) "Ждём восстановления интернета…" else "Waiting for internet…"
                             val restored = awaitNetworkAvailable(timeoutMs = 30_000L)
                             if (!connectionRequested) return@launch
-                            if (!restored) continue
+                            if (!restored) {
+                                attemptIndex++
+                                continue
+                            }
                             delay(500L)
                         } else {
                             val waitMs = ReconnectPolicy.nextWaitBeforeAttemptMs(attemptIndex, hasNetwork = true)
@@ -1003,13 +1056,35 @@ class VpnManager private constructor(private val context: Context) {
 
                         if (!connectionRequested || _state.value == VpnConnectionState.CONNECTED) return@launch
 
-                        // Ensure previous service/engine teardown completes before launching the next attempt.
+                        // Ensure the old service and core have fully stopped before starting a new TUN.
                         withTimeoutOrNull(5_000L) {
                             while (ByMeVpnService.isServiceRunning || engine.isRunning) {
                                 delay(50L)
                             }
                         }
                         if (!connectionRequested) return@launch
+
+                        if (!candidatesPrepared) {
+                            _errorMessage.value = if (isRu)
+                                "Проверяем серверы и выбираем узел с минимальным пингом…"
+                            else
+                                "Checking servers and selecting the lowest-latency node…"
+                            failoverCandidates = buildFailoverCandidates(failedServer)
+                            if (failoverCandidates.isEmpty()) {
+                                failoverCandidates = listOfNotNull(failedServer ?: _currentServer.value)
+                            }
+                            totalAttempts = maxOf(ReconnectPolicy.RETRY_BACKOFF_MS.size, failoverCandidates.size)
+                            candidatesPrepared = true
+                        }
+
+                        val target = failoverCandidates.getOrNull(candidateAttemptIndex % failoverCandidates.size)
+                        if (target != null) {
+                            _currentServer.value = target
+                            val latency = target.pingMs.takeIf { it > 0 }?.let { it.toString() + "ms" } ?: "unknown"
+                            Log.i(TAG, "Trying failover candidate " +
+                                (candidateAttemptIndex + 1) + "/" + failoverCandidates.size +
+                                " (latency=" + latency + ")")
+                        }
 
                         val attemptSignal = CompletableDeferred<Boolean>()
                         reconnectAttemptSignal = attemptSignal
@@ -1019,8 +1094,12 @@ class VpnManager private constructor(private val context: Context) {
                         if (connected || _state.value == VpnConnectionState.CONNECTED) {
                             return@launch
                         }
+
+                        markServerFailed(_currentServer.value)
                         connectionJob?.cancel()
                         ByMeVpnService.stop(context)
+                        candidateAttemptIndex++
+                        attemptIndex++
                     }
 
                     if (connectionRequested && _state.value != VpnConnectionState.CONNECTED) {

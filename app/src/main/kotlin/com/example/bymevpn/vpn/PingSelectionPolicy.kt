@@ -69,4 +69,50 @@ internal object PingSelectionPolicy {
 
         return servers.firstOrNull { it.connectionCheck >= 0 } ?: servers.firstOrNull()
     }
+
+    /**
+     * Ranks failover targets after an explicit probe. Fresh successful measurements
+     * win and are ordered by latency; fresh failures are deprioritized even when
+     * a node connected successfully earlier in this session.
+     */
+    fun rankFailoverCandidates(
+        servers: List<ServerNode>,
+        measuredPings: Map<String, Int> = emptyMap(),
+        excludedNodeCodes: Set<String> = emptySet()
+    ): List<ServerNode> {
+        fun protocolPriority(node: ServerNode): Int {
+            val proto = node.protocol.lowercase()
+            return when {
+                proto.contains("reality") -> 0
+                proto.contains("xhttp") || proto.contains("splithttp") -> 1
+                proto.contains("hysteria") -> 2
+                else -> 3
+            }
+        }
+
+        return servers
+            .asSequence()
+            .filterNot { it.nodeCode in excludedNodeCodes }
+            .map { node ->
+                measuredPings[node.nodeCode]?.let { node.copy(pingMs = it) } ?: node
+            }
+            .sortedWith(
+                compareBy<ServerNode>(
+                    {
+                        val hasFreshMeasurement = measuredPings.containsKey(it.nodeCode)
+                        when {
+                            hasFreshMeasurement && it.pingMs > 0 -> 0
+                            hasFreshMeasurement -> 3
+                            it.connectionCheck >= 0 && it.pingMs > 0 -> 1
+                            it.connectionCheck >= 0 -> 2
+                            else -> 4
+                        }
+                    },
+                    { it.pingMs.takeIf { value -> value > 0 } ?: Int.MAX_VALUE },
+                    { it.loadPercent.coerceAtLeast(0) },
+                    { protocolPriority(it) }
+                )
+            )
+            .toList()
+    }
 }
