@@ -138,16 +138,45 @@ class VpnTunTrafficIntegrationTest {
     }
 
     private fun ensureVpnConsent() {
-        val consentIntent = VpnService.prepare(appContext) ?: return
-        appContext.startActivity(consentIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (VpnService.prepare(appContext) == null) return
+
+        // VpnService.prepare() must be launched for result. A plain startActivity()
+        // causes the platform ConfirmDialog to finish without a calling package.
+        appContext.startActivity(
+            Intent().setClassName(
+                appContext.packageName,
+                "com.example.bymevpn.vpn.DebugVpnConsentActivity"
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+
         val device = UiDevice.getInstance(instrumentation)
-        val positiveButton = device.wait(Until.findObject(By.res("android", "button1")), 10_000)
-            ?: device.wait(Until.findObject(By.text("OK")), 1_000)
+        val vpnDialogVisible = device.wait(
+            Until.hasObject(By.pkg("com.android.vpndialogs")),
+            10_000
+        )
+        assertTrue(
+            "Android VPN confirmation activity was not displayed; foreground package=${device.currentPackageName}",
+            vpnDialogVisible
+        )
+
+        val positiveButton = device.wait(
+            Until.findObject(By.res("android", "button1")),
+            5_000
+        ) ?: device.wait(Until.findObject(By.text("OK")), 1_000)
             ?: device.wait(Until.findObject(By.text("Allow")), 1_000)
             ?: device.wait(Until.findObject(By.text("Разрешить")), 1_000)
             ?: device.wait(Until.findObject(By.text("ОК")), 1_000)
-        assertNotNull("Android VPN consent dialog was not presented", positiveButton)
-        positiveButton!!.click()
+
+        if (positiveButton == null) {
+            val hierarchy = File(appContext.cacheDir, "vpn-consent-window.xml")
+            device.dumpWindowHierarchy(hierarchy)
+            throw AssertionError(
+                "VPN confirmation activity appeared without an accessible positive action; " +
+                    "foreground package=${device.currentPackageName}; hierarchy=${hierarchy.readText().take(6000)}"
+            )
+        }
+
+        positiveButton.click()
         waitUntil(10_000) { VpnService.prepare(appContext) == null }
     }
 
