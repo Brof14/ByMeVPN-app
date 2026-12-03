@@ -247,7 +247,13 @@ class VpnTunTrafficIntegrationTest {
     }
 
     private fun forceStopProbeProcess() {
-        instrumentation.uiAutomation.executeShellCommand("am force-stop $PROBE_PACKAGE").close()
+        val command = instrumentation.uiAutomation.executeShellCommand(
+            "am force-stop $PROBE_PACKAGE && echo stopped"
+        )
+        val result = android.os.ParcelFileDescriptor.AutoCloseInputStream(command)
+            .bufferedReader()
+            .use { it.readText().trim() }
+        assertEquals("Could not force-stop the separate-UID probe process", "stopped", result)
     }
 
     private fun runSeparateUidProbe(): Bundle {
