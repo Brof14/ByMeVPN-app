@@ -46,7 +46,6 @@ class VpnTunTrafficIntegrationTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val appContext = instrumentation.targetContext
-    private val testContext = instrumentation.context
 
     @Test
     fun directTcpUdpDnsAndIpv6TrafficFromSeparateUidEntersTunAndDoesNotBypass() {
@@ -216,25 +215,25 @@ class VpnTunTrafficIntegrationTest {
             }
         }
         ContextCompat.registerReceiver(
-            testContext,
+            appContext,
             receiver,
             IntentFilter(ACTION_PROBE_RESULT),
             ContextCompat.RECEIVER_EXPORTED
         )
         try {
             val nonce = "tun-${System.nanoTime()}"
-            testContext.startActivity(
+            appContext.startActivity(
                 Intent(ACTION_RUN_PROBE)
                     .setClassName(PROBE_PACKAGE, PROBE_ACTIVITY)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra("reply_package", testContext.packageName)
+                    .putExtra("reply_package", appContext.packageName)
                     .putExtra("nonce", nonce)
             )
             assertTrue("Separate-UID probe did not finish", latch.await(20, TimeUnit.SECONDS))
             assertEquals(nonce, received.getString("nonce"))
             return received
         } finally {
-            runCatching { testContext.unregisterReceiver(receiver) }
+            runCatching { appContext.unregisterReceiver(receiver) }
         }
     }
 
