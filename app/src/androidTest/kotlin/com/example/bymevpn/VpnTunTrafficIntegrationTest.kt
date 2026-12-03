@@ -62,7 +62,15 @@ class VpnTunTrafficIntegrationTest {
             "IPv4 connectivity baseline failed; emulator cannot prove fail-closed routing",
             baselineProbe.getBoolean("ipv4_tcp_connected")
         )
+        assertFalse(
+            "Baseline probe unexpectedly started on a VPN network",
+            baselineProbe.getBoolean("active_network_is_vpn")
+        )
 
+        // The baseline run leaves the probe application's process alive. Force-stop
+        // it so the connected test starts a new process after VPN establishment and
+        // cannot retain an old process/network binding from the baseline phase.
+        forceStopProbeProcess()
         ensureVpnConsent()
         startCaptureVpn()
 
@@ -74,7 +82,17 @@ class VpnTunTrafficIntegrationTest {
 
         try {
             probeResult = runSeparateUidProbe()
-            waitUntil(8_000) {
+            assertTrue(
+                "Separate-UID probe process does not see the active VPN as its default network " +
+                    "(interface=${probeResult.getString("active_network_interface")})",
+                probeResult.getBoolean("active_network_is_vpn")
+            )
+            assertEquals(
+                "Separate-UID sockets are not bound to the active TUN interface",
+                "tun0",
+                probeResult.getString("active_network_interface")
+            )
+            waitUntil(15_000) {
                 val prefs = appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
                 prefs.getInt("ipv4", 0) > 0 &&
                     prefs.getInt("ipv6", 0) > 0 &&
@@ -118,7 +136,16 @@ class VpnTunTrafficIntegrationTest {
             try {
                 stopCaptureVpn()
                 if (passed) {
+                    forceStopProbeProcess()
                     stoppedProbeResult = runSeparateUidProbe()
+                    assertFalse(
+                        "Separate-UID probe still sees a VPN network after disconnect",
+                        stoppedProbeResult.getBoolean("active_network_is_vpn")
+                    )
+                    assertTrue(
+                        "IPv4 traffic did not return to the physical network after disconnect",
+                        stoppedProbeResult.getBoolean("ipv4_tcp_connected")
+                    )
                     Thread.sleep(750)
                     assertEquals(
                         "Packets continued entering the VPN TUN after disconnect",
@@ -219,6 +246,10 @@ class VpnTunTrafficIntegrationTest {
         }
     }
 
+    private fun forceStopProbeProcess() {
+        instrumentation.uiAutomation.executeShellCommand("am force-stop $PROBE_PACKAGE").close()
+    }
+
     private fun runSeparateUidProbe(): Bundle {
         val latch = CountDownLatch(1)
         var received = Bundle()
@@ -295,6 +326,12 @@ class VpnTunTrafficIntegrationTest {
             put("separateUidIpv4ProbePackets", counters.getInt("probe_tcp_ipv4"))
             put("separateUidIpv6ProbePackets", counters.getInt("probe_tcp_ipv6"))
             put("baselineIpv4TcpConnectedWithoutVpn", baselineProbeResult.getBoolean("ipv4_tcp_connected"))
+            put("baselineNetworkIsVpn", baselineProbeResult.getBoolean("active_network_is_vpn"))
+            put("connectedNetworkIsVpn", resultWhileConnected.getBoolean("active_network_is_vpn"))
+            put("connectedNetworkInterface", resultWhileConnected.getString("active_network_interface"))
+            put("postDisconnectNetworkIsVpn", resultAfterDisconnect.getBoolean("active_network_is_vpn"))
+            put("postDisconnectNetworkInterface", resultAfterDisconnect.getString("active_network_interface"))
+            put("postDisconnectIpv4TcpConnected", resultAfterDisconnect.getBoolean("ipv4_tcp_connected"))
             put("baselineIpv6TcpConnectedWithoutVpn", baselineProbeResult.getBoolean("ipv6_tcp_connected"))
             put("ipv4TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv4_tcp_connected"))
             put("ipv6TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv6_tcp_connected"))

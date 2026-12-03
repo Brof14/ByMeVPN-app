@@ -2,6 +2,7 @@ package com.bymevpn.trafficprobe
 
 import android.app.Activity
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.os.Bundle
 import java.io.ByteArrayOutputStream
 import java.net.DatagramPacket
@@ -30,6 +31,14 @@ class ProbeActivity : Activity() {
 
         thread(name = "ByMeVPN-direct-traffic-probe") {
             val result = runProbe(nonce)
+            val connectivity = getSystemService(ConnectivityManager::class.java)
+            val activeNetwork = connectivity.activeNetwork
+            val activeCapabilities = activeNetwork?.let(connectivity::getNetworkCapabilities)
+            val activeLink = activeNetwork?.let(connectivity::getLinkProperties)
+            val activeNetworkIsVpn = activeCapabilities?.hasTransport(
+                android.net.NetworkCapabilities.TRANSPORT_VPN
+            ) == true
+            val activeNetworkInterface = activeLink?.interfaceName.orEmpty()
             if (!replyPackage.isNullOrBlank()) {
                 sendBroadcast(
                     Intent(ACTION_RESULT)
@@ -40,6 +49,8 @@ class ProbeActivity : Activity() {
                         .putExtra("ipv4_tcp_dns_connected", result.ipv4TcpDnsConnected)
                         .putExtra("ipv6_tcp_connected", result.ipv6TcpConnected)
                         .putExtra("ipv6_udp_dns_sent", result.ipv6UdpDnsSent)
+                        .putExtra("active_network_is_vpn", activeNetworkIsVpn)
+                        .putExtra("active_network_interface", activeNetworkInterface)
                 )
             }
             runOnUiThread { finish() }
