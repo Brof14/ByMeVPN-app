@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.VpnService
+import android.util.Log
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -306,6 +307,9 @@ class VpnTunTrafficIntegrationTest {
             put("captureError", counters.getString("error"))
             put("limitation", "Separate UID direct sockets are proven to enter the production ByMeVpnService TUN and fail closed while its debug reader drops packets. This does not prove Xray forwarding or public egress.")
         }
+        val reportJson = report.toString()
+        // CI collects this compact JSON marker from logcat while the emulator is alive.
+        Log.i("ByMeVpnTun", "VPN_TUN_REPORT:$reportJson")
         File(appContext.filesDir, "vpn-tun-integration.json").writeText(report.toString(2))
     }
 
