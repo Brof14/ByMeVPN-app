@@ -57,11 +57,11 @@ The Play build disables external checkout, and the inspected Gradle dependencies
 
 All three production APK/AAB workflow paths now enforce the repository-recorded AAR SHA-256 fingerprint and pass the Gradle native-runtime-required property where they compile the application. This is artifact integrity enforcement only; it does not establish source provenance or reproducibility.
 
-### P1 — Native Xray runtime provenance remains incomplete
+### P1 — Xray runtime source/release identity is established; reproducibility and native SBOM remain partial
 
-`docs/XRAY_RUNTIME_PROVENANCE.md` records a hash and confirms that upstream source revision, build toolchain and complete dependency inventory are not established. CI fingerprint enforcement reduces accidental or unauthorised binary substitution relative to the reviewed hash, but it does not replace source provenance, SBOM coverage for embedded native components, or reproducible builds.
+The checked-in AAR now matches byte-for-byte by SHA-256 the official `2dust/AndroidLibXrayLite v26.10.21` release asset. The tag resolves to source commit `76a6e2172210613fcb4aa32b6de55bcd9452ce43`, and that source pins Xray-core commit `1b1647cd9ddf0abc34b981d4611fc03bcac1ca74`. The upstream release build run succeeded and its log records Go 1.27.3, Android SDK 37 / Build Tools 37, NDK 29.0.14206865, Android API 24 binding, and the gomobile build flags. Details and links are in `docs/XRAY_RUNTIME_PROVENANCE.md`.
 
-**Required evidence:** identify the exact upstream source and commit; pin Go and native dependencies; reproduce the AAR; compare hashes; generate native SBOM/provenance; document the signing and build process.
+The upstream workflow still installs gomobile via `@latest` and downloads GeoIP/geosite assets without fixed content hashes, so a byte-identical rebuild has not been demonstrated. The app's Gradle CycloneDX SBOM also does not enumerate every statically linked Go module inside the AAR. Source/release identity is VERIFIED; reproducibility attestation and a native Go SBOM remain PARTIAL / NOT VERIFIED.
 
 ### P1 — Physical-device and OEM coverage remains outstanding
 
@@ -92,7 +92,7 @@ The account API client previously read both normal and refresh-token responses w
 
 ## Release sign-off rule
 
-Do not claim 100/100 while any P0 item above remains open. Do not label Google Play subscriptions commercially ready before verified Billing support exists. Do not label the native runtime fully verified until its source/build provenance is established.
+Do not claim 100/100 while any P0 item above remains open. Do not label Google Play subscriptions commercially ready before verified Billing support exists. Do not label the native runtime fully reproducible or fully SBOM-covered until gomobile and generated assets are pinned, the AAR is independently reproduced, and native Go dependencies are inventoried.
 
 
 ## 2026-12-02 — Separate-UID TUN integration coverage
@@ -104,3 +104,10 @@ A debug-only test action in the real `ByMeVpnService` uses the same production T
 ## 2026-12-02 — Google Play AAB publication gate
 
 Because Google Play Billing and backend purchase-token verification are not implemented, CI and the version-bump release workflow now build and publish direct-install APKs only. The Play build type remains available for future development, but an AAB is not built or published as a commercial artifact until Billing Library, server verification, account binding, acknowledgement, restore and subscription lifecycle handling exist.
+
+
+## 2026-12-03 — Native Xray upstream release match
+
+The checked-in `libv2ray.aar` SHA-256 now matches the official `2dust/AndroidLibXrayLite v26.10.21` release asset exactly. The source tag and commit, Xray-core dependency commit, Go module versions, and historical upstream CI toolchain are recorded in [`docs/XRAY_RUNTIME_PROVENANCE.md`](XRAY_RUNTIME_PROVENANCE.md). The source/release identity is no longer an unknown.
+
+A deterministic rebuild is still outstanding because upstream CI installs gomobile from `@latest` and generates GeoIP/geosite assets from moving upstream URLs. The app-level CycloneDX SBOM does not enumerate all statically linked Go modules. The current AAR is retained unchanged and its SHA-256 remains required by CI.

@@ -200,3 +200,10 @@ This does not prove Xray packet forwarding, external egress identity, or a full 
 ### Google Play distribution gate
 
 The default CI and version-bump release workflows no longer build or publish a Play AAB while Billing Library and backend purchase-token verification are absent. Direct APK distribution remains an independent release path.
+
+
+### Native Xray runtime provenance update — 2026-12-03
+
+The checked-in `app/libs/libv2ray.aar` hash was matched against the official `2dust/AndroidLibXrayLite v26.10.21` GitHub release asset. The tag resolves to commit `76a6e2172210613fcb4aa32b6de55bcd9452ce43`; Xray-core resolves to commit `1b1647cd9ddf0abc34b981d4611fc03bcac1ca74`. The upstream build workflow completed successfully and its logs show Go 1.27.3 and Android NDK 29.0.14206865. See `docs/XRAY_RUNTIME_PROVENANCE.md`.
+
+This verifies exact upstream release identity, not a local reproducible build. The upstream build still installs gomobile using `@latest` and downloads geo data from moving URLs; a byte-for-byte rebuild and native Go SBOM remain unverified.
