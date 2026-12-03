@@ -215,17 +215,33 @@ jobs:
           profile: pixel_4
           disable-animations: true
           script: |
+            set +e
             gradle :trafficprobe:installDebug --no-daemon
-            gradle :app:connectedDebugAndroidTest --no-daemon
-      - name: Collect separate-UID VPN TUN integration report
+            install_status=$?
+            test_status=0
+            if [ "$install_status" -eq 0 ]; then
+              gradle :app:connectedDebugAndroidTest --no-daemon
+              test_status=$?
+            fi
+            mkdir -p vpn-integration-artifacts
+            if adb shell run-as com.bymevpn.app cat files/vpn-tun-integration.json > vpn-integration-artifacts/vpn-tun-integration.json 2>/dev/null; then
+              echo "Collected separate-UID TUN packet report before emulator shutdown."
+            else
+              printf '%s\n' '{"status":"report-not-produced","note":"See connectedDebugAndroidTest result."}' > vpn-integration-artifacts/vpn-tun-integration.json
+              if [ "$test_status" -eq 0 ]; then
+                echo "::error::Instrumentation passed but the TUN packet JSON report could not be collected."
+                test_status=1
+              fi
+            fi
+            cp -R app/build/outputs/androidTest-results vpn-integration-artifacts/androidTest-results 2>/dev/null || true
+            cp -R app/build/reports/androidTests vpn-integration-artifacts/androidTests-report 2>/dev/null || true
+            if [ "$install_status" -ne 0 ]; then
+              exit "$install_status"
+            fi
+            exit "$test_status"
+      - name: Ensure TUN integration evidence directory exists
         if: always()
-        shell: bash
-        run: |
-          mkdir -p vpn-integration-artifacts
-          adb shell run-as com.bymevpn.app cat files/vpn-tun-integration.json > vpn-integration-artifacts/vpn-tun-integration.json 2>/dev/null || \
-            printf '{"status":"report-not-produced","note":"See connectedDebugAndroidTest result."}\\n' > vpn-integration-artifacts/vpn-tun-integration.json
-          cp -R app/build/outputs/androidTest-results vpn-integration-artifacts/androidTest-results 2>/dev/null || true
-          cp -R app/build/reports/androidTests vpn-integration-artifacts/androidTests-report 2>/dev/null || true
+        run: mkdir -p vpn-integration-artifacts
       - uses: actions/upload-artifact@v4
         if: always()
         with:

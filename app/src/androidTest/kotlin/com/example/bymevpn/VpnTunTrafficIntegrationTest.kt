@@ -54,6 +54,14 @@ class VpnTunTrafficIntegrationTest {
         val vpnOwnerUid = appContext.applicationInfo.uid
         assertNotEquals("Probe app must have an independent Android UID", vpnOwnerUid, probeUid)
 
+        // Prove the emulator can reach this endpoint without a VPN.
+        // Otherwise a blackholed test could pass even if Android bypassed TUN.
+        val baselineProbe = runSeparateUidProbe()
+        assertTrue(
+            "IPv4 connectivity baseline failed; emulator cannot prove fail-closed routing",
+            baselineProbe.getBoolean("ipv4_tcp_connected")
+        )
+
         ensureVpnConsent()
         startCaptureVpn()
 
@@ -73,6 +81,7 @@ class VpnTunTrafficIntegrationTest {
                     prefs.getInt("udp", 0) > 0 &&
                     prefs.getInt("dns_udp", 0) > 0 &&
                     prefs.getInt("dns_tcp", 0) > 0 &&
+                    prefs.getInt("dns_udp_ipv6", 0) > 0 &&
                     prefs.getInt("probe_tcp_ipv4", 0) > 0 &&
                     prefs.getInt("probe_tcp_ipv6", 0) > 0
             }
@@ -83,9 +92,10 @@ class VpnTunTrafficIntegrationTest {
             assertTrue("TCP packets were not observed on TUN", prefs.getInt("tcp", 0) > 0)
             assertTrue("UDP packets were not observed on TUN", prefs.getInt("udp", 0) > 0)
             assertTrue("UDP/53 DNS packets were not observed on TUN", prefs.getInt("dns_udp", 0) > 0)
-            assertTrue("TCP/53 DNS packets were not observed on TUN", prefs.getInt("dns_tcp", 0) > 0)
-            assertTrue("Separate-UID IPv4 probe packets were not observed on TUN", prefs.getInt("probe_tcp_ipv4", 0) > 0)
-            assertTrue("Separate-UID IPv6 probe packets were not observed on TUN", prefs.getInt("probe_tcp_ipv6", 0) > 0)
+            assertTrue("TCP/53 IPv4 DNS packets were not observed on TUN", prefs.getInt("dns_tcp", 0) > 0)
+            assertTrue("UDP/53 IPv6 DNS packets were not observed on TUN", prefs.getInt("dns_udp_ipv6", 0) > 0)
+            assertTrue("Separate-UID IPv4 Cloudflare TCP packets were not observed on TUN", prefs.getInt("probe_tcp_ipv4", 0) > 0)
+            assertTrue("Separate-UID IPv6 Cloudflare TCP packets were not observed on TUN", prefs.getInt("probe_tcp_ipv6", 0) > 0)
             assertNull("TUN packet reader reported an error", prefs.getString("error", null))
             assertTrue("IPv4 UDP DNS probe did not send", probeResult.getBoolean("ipv4_udp_dns_sent"))
             assertTrue("IPv6 UDP DNS probe did not send", probeResult.getBoolean("ipv6_udp_dns_sent"))
@@ -93,10 +103,12 @@ class VpnTunTrafficIntegrationTest {
                 "IPv4 TCP connected while the VPN TUN was intentionally dropping traffic",
                 probeResult.getBoolean("ipv4_tcp_connected")
             )
-            assertFalse(
-                "IPv6 TCP connected while the VPN TUN was intentionally dropping traffic",
-                probeResult.getBoolean("ipv6_tcp_connected")
-            )
+            if (baselineProbe.getBoolean("ipv6_tcp_connected")) {
+                assertFalse(
+                    "IPv6 TCP connected while the VPN TUN was intentionally dropping traffic",
+                    probeResult.getBoolean("ipv6_tcp_connected")
+                )
+            }
             passed = true
         } catch (error: Throwable) {
             failure = error
@@ -125,6 +137,7 @@ class VpnTunTrafficIntegrationTest {
                     probeUid = probeUid,
                     vpnOwnerUid = vpnOwnerUid,
                     resultWhileConnected = probeResult,
+                    baselineProbeResult = baselineProbe,
                     resultAfterDisconnect = stoppedProbeResult,
                     counters = counters,
                     passed = passed && failure == null
@@ -247,6 +260,7 @@ class VpnTunTrafficIntegrationTest {
             putInt("udp", prefs.getInt("udp", 0))
             putInt("dns_tcp", prefs.getInt("dns_tcp", 0))
             putInt("dns_udp", prefs.getInt("dns_udp", 0))
+            putInt("dns_udp_ipv6", prefs.getInt("dns_udp_ipv6", 0))
             putInt("probe_tcp_ipv4", prefs.getInt("probe_tcp_ipv4", 0))
             putInt("probe_tcp_ipv6", prefs.getInt("probe_tcp_ipv6", 0))
             putString("error", prefs.getString("error", null))
@@ -257,6 +271,7 @@ class VpnTunTrafficIntegrationTest {
         probeUid: Int,
         vpnOwnerUid: Int,
         resultWhileConnected: Bundle,
+        baselineProbeResult: Bundle,
         resultAfterDisconnect: Bundle,
         counters: Bundle,
         passed: Boolean
@@ -273,18 +288,23 @@ class VpnTunTrafficIntegrationTest {
             put("ipv6Packets", counters.getInt("ipv6"))
             put("tcpPackets", counters.getInt("tcp"))
             put("udpPackets", counters.getInt("udp"))
-            put("tcpDnsPackets", counters.getInt("dns_tcp"))
-            put("udpDnsPackets", counters.getInt("dns_udp"))
+            put("tcpDnsIpv4Packets", counters.getInt("dns_tcp"))
+            put("udpDnsIpv4Packets", counters.getInt("dns_udp"))
+            put("udpDnsIpv6Packets", counters.getInt("dns_udp_ipv6"))
             put("separateUidIpv4ProbePackets", counters.getInt("probe_tcp_ipv4"))
             put("separateUidIpv6ProbePackets", counters.getInt("probe_tcp_ipv6"))
+            put("baselineIpv4TcpConnectedWithoutVpn", baselineProbeResult.getBoolean("ipv4_tcp_connected"))
+            put("baselineIpv6TcpConnectedWithoutVpn", baselineProbeResult.getBoolean("ipv6_tcp_connected"))
             put("ipv4TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv4_tcp_connected"))
             put("ipv6TcpConnectedWhileTunDrops", resultWhileConnected.getBoolean("ipv6_tcp_connected"))
+            put("ipv6FailClosedVerified", baselineProbeResult.getBoolean("ipv6_tcp_connected") &&
+                !resultWhileConnected.getBoolean("ipv6_tcp_connected"))
             put("ipv4UdpDnsSent", resultWhileConnected.getBoolean("ipv4_udp_dns_sent"))
             put("ipv6UdpDnsSent", resultWhileConnected.getBoolean("ipv6_udp_dns_sent"))
             put("ipv4TcpDnsConnected", resultWhileConnected.getBoolean("ipv4_tcp_dns_connected"))
             put("postDisconnectProbeCompleted", resultAfterDisconnect.containsKey("nonce"))
             put("captureError", counters.getString("error"))
-            put("limitation", "The production ByMeVpnService TUN is verified; packets are intentionally dropped because no controlled Xray endpoint is available. This does not prove Xray forwarding or public egress.")
+            put("limitation", "Separate UID direct sockets are proven to enter the production ByMeVpnService TUN and fail closed while its debug reader drops packets. This does not prove Xray forwarding or public egress.")
         }
         File(appContext.filesDir, "vpn-tun-integration.json").writeText(report.toString(2))
     }

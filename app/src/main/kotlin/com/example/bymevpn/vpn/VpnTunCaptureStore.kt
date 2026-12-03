@@ -15,9 +15,10 @@ internal object VpnTunCaptureStore {
     private const val UDP = "udp"
     private const val DNS_TCP = "dns_tcp"
     private const val DNS_UDP = "dns_udp"
-    private const val PROBE_PORT = 42424
+    private const val PROBE_PORT = 443
     private const val PROBE_TCP_IPV4 = "probe_tcp_ipv4"
     private const val PROBE_TCP_IPV6 = "probe_tcp_ipv6"
+    private const val DNS_UDP_IPV6 = "dns_udp_ipv6"
 
     fun reset(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear()
@@ -50,6 +51,7 @@ internal object VpnTunCaptureStore {
         val version = (packet[0].toInt() ushr 4) and 0x0f
         var protocol = -1
         var transportOffset = -1
+        var destinationAddress = ByteArray(0)
 
         when (version) {
             4 -> {
@@ -58,11 +60,13 @@ internal object VpnTunCaptureStore {
                 if (headerLength < 20 || length < headerLength) return
                 protocol = packet[9].toInt() and 0xff
                 transportOffset = headerLength
+                destinationAddress = packet.copyOfRange(16, 20)
             }
             6 -> {
                 if (length < 40) return
                 protocol = packet[6].toInt() and 0xff
                 transportOffset = 40
+                destinationAddress = packet.copyOfRange(24, 40)
                 var extensions = 0
                 while (protocol == 0 || protocol == 43 || protocol == 60 || protocol == 44) {
                     if (extensions >= 8 || length < transportOffset + 2) return
@@ -90,19 +94,35 @@ internal object VpnTunCaptureStore {
         editor.putInt(PACKETS, prefs.getInt(PACKETS, 0) + 1)
         if (version == 4) editor.putInt(IPV4, prefs.getInt(IPV4, 0) + 1)
         if (version == 6) editor.putInt(IPV6, prefs.getInt(IPV6, 0) + 1)
+        val isCloudflareIpv4 = version == 4 &&
+            destinationAddress.contentEquals(byteArrayOf(1, 1, 1, 1))
+        val isCloudflareIpv6 = version == 6 &&
+            destinationAddress.contentEquals(
+                byteArrayOf(
+                    0x26, 0x06, 0x47, 0x00, 0x47, 0x00, 0x00, 0x00,
+                    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x11, 0x11
+                )
+            )
         if (protocol == 6) {
             editor.putInt(TCP, prefs.getInt(TCP, 0) + 1)
-            if (destinationPort == 53) editor.putInt(DNS_TCP, prefs.getInt(DNS_TCP, 0) + 1)
-            if (destinationPort == PROBE_PORT && version == 4) {
+            if (destinationPort == 53 && isCloudflareIpv4) {
+                editor.putInt(DNS_TCP, prefs.getInt(DNS_TCP, 0) + 1)
+            }
+            if (destinationPort == PROBE_PORT && isCloudflareIpv4) {
                 editor.putInt(PROBE_TCP_IPV4, prefs.getInt(PROBE_TCP_IPV4, 0) + 1)
             }
-            if (destinationPort == PROBE_PORT && version == 6) {
+            if (destinationPort == PROBE_PORT && isCloudflareIpv6) {
                 editor.putInt(PROBE_TCP_IPV6, prefs.getInt(PROBE_TCP_IPV6, 0) + 1)
             }
         }
         if (protocol == 17) {
             editor.putInt(UDP, prefs.getInt(UDP, 0) + 1)
-            if (destinationPort == 53) editor.putInt(DNS_UDP, prefs.getInt(DNS_UDP, 0) + 1)
+            if (destinationPort == 53 && isCloudflareIpv4) {
+                editor.putInt(DNS_UDP, prefs.getInt(DNS_UDP, 0) + 1)
+            }
+            if (destinationPort == 53 && isCloudflareIpv6) {
+                editor.putInt(DNS_UDP_IPV6, prefs.getInt(DNS_UDP_IPV6, 0) + 1)
+            }
         }
         editor.apply()
     }
