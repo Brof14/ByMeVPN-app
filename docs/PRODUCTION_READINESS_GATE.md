@@ -163,3 +163,8 @@ Final TUN artifact: [android-vpn-tun-integration-evidence](https://github.com/Br
 The compliance artifact [android-app-store-compliance-report](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566/artifacts/15817289246) completed with `critical=0 high=2 medium=2`. The two HIGH findings are (1) the Organization developer account/D-U-N-S requirement for Google Play VPN apps and (2) custom scheme deep links without verified App Links. The two MEDIUM findings concern Restore Credentials (April 2027 Play technical-quality requirement) and the 12-tester rule for new personal accounts. The scan is a dated code/configuration review, not manual Google Play review. Distribution-specific and region-specific deadline warnings are not equivalent to code findings; assess them against the markets and stores actually served.
 
 **Disposition remains NOT APPROVED for unconditional production sign-off.** Xray public egress, live DNS/IPv6 leak tests, deployed entitlement key pairing, Google Play Billing, secure first-party App Links, Play organization account, direct-distribution developer verification, reviewer/demo flow and physical OEM validation remain open.
+
+
+## CI supply-chain pin — app-store compliance
+
+The Android compliance job no longer clones the rule pack's moving default branch. It fetches the published v2.5.7 release commit `f6cb4a7de70c08f76599d7fe1536b8597481343a`, checks out the exact SHA, verifies `CITATION.cff` contains `version: 2.5.7`, and verifies the guard script exists before executing it. Updating the rule pack is now an explicit reviewed change to this pinned SHA and expected version, not a silent third-party HEAD update.

@@ -232,8 +232,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch compliance playbook
-        run: git clone --depth 1 https://github.com/mjmirza/app-store-compliance.git "$RUNNER_TEMP/app-store-compliance"
+      - name: Fetch pinned compliance playbook v2.5.7
+        env:
+          COMPLIANCE_PLAYBOOK_SHA: f6cb4a7de70c08f76599d7fe1536b8597481343a
+        shell: bash
+        run: |
+          set -euo pipefail
+          playbook="$RUNNER_TEMP/app-store-compliance"
+          git init --quiet "$playbook"
+          git -C "$playbook" remote add origin https://github.com/mjmirza/app-store-compliance.git
+          git -C "$playbook" fetch --no-tags --depth=1 origin "$COMPLIANCE_PLAYBOOK_SHA"
+          git -C "$playbook" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$playbook" rev-parse HEAD)" = "$COMPLIANCE_PLAYBOOK_SHA"
+          grep -Fxq 'version: 2.5.7' "$playbook/CITATION.cff"
+          test -f "$playbook/agent-os/hooks/app-store-compliance-guard.sh"
+          echo "Pinned App Store Compliance v2.5.7 at $COMPLIANCE_PLAYBOOK_SHA"
       - name: Run Android compliance guard
         shell: bash
         run: |

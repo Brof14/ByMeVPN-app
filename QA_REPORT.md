@@ -239,3 +239,8 @@ The final hardening head `5ae8388be45c21a70048e2c38d9219cb93030463` passed [PR r
 The [compliance report](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566/artifacts/15817289246) reports 0 critical, 2 high, 2 medium code/configuration findings: Google Play Organization account/D-U-N-S for `VpnService` apps; custom-scheme link hijacking exposure; Restore Credentials roadmap for April 2027; and the conditional personal-account tester requirement. Manual Play Console review evidence remains unattested. Details and links are in `docs/PRODUCTION_READINESS_GATE.md`.
 
 **Disposition: NOT PRODUCTION SIGN-OFF.** No production signed APK was built in this PR run. External Xray egress, IPv6/DNS leak resistance, deployed keypair match, Billing, App Links migration, account/market checks and physical-device acceptance remain.
+
+
+## CI supply-chain pin — app-store compliance
+
+The Android compliance job no longer clones the rule pack's moving default branch. It fetches the published v2.5.7 release commit `f6cb4a7de70c08f76599d7fe1536b8597481343a`, checks out the exact SHA, verifies `CITATION.cff` contains `version: 2.5.7`, and verifies the guard script exists before executing it. Updating the rule pack is now an explicit reviewed change to this pinned SHA and expected version, not a silent third-party HEAD update.

@@ -89,3 +89,8 @@ The app-store compliance scanner reported 0 critical, 2 high and 2 medium findin
 The [compliance report](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566/artifacts/15817289246) records 0 critical, 2 high and 2 medium code/configuration findings. Organization account/D-U-N-S, custom scheme/App Links exposure, Restore Credentials roadmap, and conditional personal-account tester requirement are documented in the production gate. Manual review, actual Play account, backend keypair, direct APK developer verification and region-specific obligations are not validated by the scanner.
 
 **Final status: NOT APPROVED for unconditional production sign-off.** Remaining external release gates are in `docs/PRODUCTION_READINESS_GATE.md`.
+
+
+## CI supply-chain pin — app-store compliance
+
+The Android compliance job no longer clones the rule pack's moving default branch. It fetches the published v2.5.7 release commit `f6cb4a7de70c08f76599d7fe1536b8597481343a`, checks out the exact SHA, verifies `CITATION.cff` contains `version: 2.5.7`, and verifies the guard script exists before executing it. Updating the rule pack is now an explicit reviewed change to this pinned SHA and expected version, not a silent third-party HEAD update.
