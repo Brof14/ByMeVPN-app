@@ -43,6 +43,10 @@ jobs:
           previous = None if set(before) == {'0'} else version(subprocess.check_output(
               ['git', 'show', f'{before}:app/build.gradle.kts'], text=True
           ))
+          if previous is not None and current != previous and int(current[1]) <= int(previous[1]):
+              raise SystemExit(
+                  f'versionCode must increase: current={current[1]}, previous={previous[1]}'
+              )
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'version={current[0]}\n')
               output.write(f'changed={str(current != previous).lower()}\n')
@@ -110,13 +114,19 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SERVER_ES256_PUBLIC_KEY: ${{ vars.SERVER_ES256_PUBLIC_KEY }}
         run: |
           set -euo pipefail
+          test -n "$SERVER_ES256_PUBLIC_KEY" || {
+            echo "::error::Set the reviewed SERVER_ES256_PUBLIC_KEY repository variable before signed production builds."
+            exit 1
+          }
+          printf '%s\n' "$SERVER_ES256_PUBLIC_KEY" > "$RUNNER_TEMP/server-entitlement-public.pem"
+          openssl pkey -pubin -in "$RUNNER_TEMP/server-entitlement-public.pem" -text -noout | grep -q 'ASN1 OID: prime256v1'
           test -s app/libs/libv2ray.aar
-          # Keep the APK and Play bundle variant task graphs isolated. Running both
-          # in one Gradle invocation makes AGP's Play pre-bundle selector ambiguous.
-          gradle :app:assembleRelease -PrequireNativeLibv2ray=true --no-daemon --stacktrace
-          gradle :app:bundlePlay -PrequireNativeLibv2ray=true --no-daemon --stacktrace
+          printf '%s  %s\n' "e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4" "app/libs/libv2ray.aar" | sha256sum --check
+          # Google Play purchases are not server-verified. Build direct-install APKs only.
+          gradle :app:assembleRelease -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon --stacktrace
           gradle cyclonedxBom --no-daemon
 
       - name: Verify APK signature and fingerprint
@@ -138,20 +148,13 @@ jobs:
             test "$actual" = "$EXPECTED_CERT_SHA256"
           done
           mkdir -p dist
-          mkdir -p dist
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             cp "$apk_dir/app-$abi-release.apk" "dist/ByMeVPN-v$VERSION-$abi.apk"
           done
           cp "$apk_dir/app-universal-release.apk" "dist/ByMeVPN-v$VERSION.apk"
-          aab="app/build/outputs/bundle/play/app-play.aab"
-          test -s "$aab"
-          jarsigner -verify "$aab"
-          aab_cert="$(keytool -printcert -jarfile "$aab" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-          test "$aab_cert" = "$EXPECTED_CERT_SHA256"
-          cp "$aab" "dist/ByMeVPN-v$VERSION-play.aab"
           cp build/reports/cyclonedx/bom.json "dist/ByMeVPN-v$VERSION-sbom.cdx.json"
           cp docs/XRAY_RUNTIME_PROVENANCE.md "dist/ByMeVPN-v$VERSION-native-runtime-provenance.md"
-          sha256sum dist/*.apk dist/*.aab dist/*.json dist/*.md > dist/SHA256SUMS.txt
+          sha256sum dist/*.apk dist/*.json dist/*.md > dist/SHA256SUMS.txt
           VERSION="$VERSION" python3 - <<'PY'
           import hashlib, json, os, re
           from pathlib import Path
@@ -195,13 +198,13 @@ jobs:
 
           **Подключение из панели быстрых настроек:** после первоначальной выдачи разрешения Android VPN и принятия обязательного раскрытия информации подключение, обновление статуса подписки и загрузка списка серверов выполняются без открытия главного экрана приложения.
 
-          **Google Play:** AAB собирается в отдельном варианте без внешней оплаты и без самостоятельной установки APK. Google Play управляет обновлениями Play-версии. Покупки подписок через Google Play Billing пока не реализованы.
+          **Google Play:** Google Play Billing и серверная проверка purchase token ещё не реализованы. Поэтому Play AAB намеренно не собирается и не публикуется. Прямая APK-дистрибуция остаётся независимой.
 
           **Для установки напрямую:** скачайте универсальный APK — файл `ByMeVPN-v...apk` без суффикса архитектуры. Для меньшего размера можно выбрать `arm64-v8a`.
 
-          Файл `.aab` предназначен для Google Play Console, а не для ручной установки. SHA256, SBOM, сведения о native runtime и `update.json` приложены к релизу.
+          SHA256, SBOM, сведения о native runtime и `update.json` приложены к релизу.
           EOF
-          gh release create "v$VERSION" dist/*.apk dist/*.aab dist/update.json \
+          gh release create "v$VERSION" dist/*.apk dist/update.json \
             dist/SHA256SUMS.txt dist/*-sbom.cdx.json dist/*-native-runtime-provenance.md \
             --target "$GITHUB_SHA" \
             --title "ByMeVPN v$VERSION (Android)" \
@@ -214,7 +217,6 @@ jobs:
           name: ByMeVPN-${{ steps.release_version.outputs.version }}-release
           path: |
             dist/*.apk
-            dist/*.aab
             dist/update.json
             dist/SHA256SUMS.txt
             dist/*-sbom.cdx.json

@@ -165,13 +165,7 @@ class ByMeVpnTileService : TileService() {
         }
         tile.label = "ByMeVPN"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = when (state) {
-                VpnConnectionState.CONNECTED -> if (isRu) "Защищено" else "Protected"
-                VpnConnectionState.CONNECTING -> if (isRu) "Подключение…" else "Connecting…"
-                VpnConnectionState.DISCONNECTING -> if (isRu) "Отключение…" else "Disconnecting…"
-                VpnConnectionState.ERROR -> if (isRu) "Ошибка" else "Error"
-                VpnConnectionState.DISCONNECTED -> if (isRu) "Отключено" else "Disconnected"
-            }
+            tile.subtitle = VpnTileStatusPolicy.subtitle(state, isRussian = isRu)
         }
         tile.updateTile()
     }

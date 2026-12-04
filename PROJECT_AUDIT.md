@@ -48,3 +48,49 @@
 ## 3. Сводная оценка готовности
 
 Приложение имеет зрелый и продуманный сетевой/VPN-каркас с реальной поддержкой современных протоколов обхода блокировок. Реализация выявленных улучшений переведёт ByMeVPN Android в премиальный коммерческий класс с точки зрения тактильности, визуального единства, информативности и контроля соединения.
+
+
+---
+
+## 2026-12-02 — Production-readiness reassessment
+
+The current release-readiness decision and evidence-based blockers are tracked in [docs/PRODUCTION_READINESS_GATE.md](docs/PRODUCTION_READINESS_GATE.md). Earlier audit findings should not be interpreted as a complete production verification: the native Xray SOCKS probe is not a TUN-routing test, IPv4/IPv6 route declarations do not establish leak resistance, and a successful build does not verify a commercial billing integration.
+
+The latest inspected baseline is `main` / `be68398dc428afdf3075b19b64da9481248abb6c` (v1.0.60, versionCode 62). The hardening branch addresses the premature “Connected” notification, adds a mandatory native AAR fingerprint check to CI/release paths, and rejects non-monotonic versionCode changes. Separate-UID kernel routing into the actual Android TUN is now covered by passing API 35 emulator instrumentation. Production Xray forwarding/public egress, DNS/IPv6 leak resistance, signed entitlement key pairing, Play Billing, fully reproducible native source provenance and real-device OEM verification remain explicit release gates.
+
+**Disposition: NOT APPROVED for a 100/100 or unconditional production sign-off.**
+
+
+### 2026-12-02 — API request safety follow-up
+
+The central account API and refresh-token paths use a shared 2 MiB bounded response reader and reject malformed non-empty success payloads. Authenticated API and refresh-token requests also disable automatic HTTP redirects so bearer and refresh credentials are not replayed through an unexpected 3xx chain. Dedicated response-reader unit tests cover the response size boundary, malformed payloads, array compatibility and empty no-content behavior.
+
+ 
+## 2026-12-04 — Separate-UID TUN verification
+
+The hardening branch adds a separately installed `com.bymevpn.trafficprobe` APK with its own Android UID. The probe waits until Android exposes the expected UID-scoped default route before sending ordinary TCP, UDP and DNS traffic. In [PR run 47282399810](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810), the test passed with UID `10209` distinct from VPN service UID `10210`, confirmed `tun0` before probe traffic, observed IPv4/IPv6 and TCP/UDP/DNS packets on the real service TUN, and verified IPv4 fail-closed behavior while the debug reader drops packets. After disconnect, the probe confirmed `wlan0` and restored IPv4 connectivity. The emulator report is attached as [android-vpn-tun-integration-evidence](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810/artifacts/15815743725).
+
+This test does not start Xray and does not prove a public egress address or DNS leak resistance. IPv6 TCP was unavailable in the no-VPN baseline, so IPv6 fail-closed remains unverified. The overall disposition remains **NOT APPROVED** for unconditional production sign-off until the external gates in `docs/PRODUCTION_READINESS_GATE.md` close.
+
+ 
+## 2026-12-04 — Final CI and distribution readiness
+
+Final branch head `6829f534b461f29f1d08665fbcaee6d324717917` passed [GitHub Actions run 47283667516](https://github.com/Brof14/ByMeVPN-app/actions/runs/47283667516): build, app-store compliance job and emulator instrumentation all succeeded. The emulator ran **7 tests with 0 failures and 0 skips**. The TUN artifact recorded distinct probe/VPN UIDs, route `tun0` before requests, route `wlan0` after disconnect, and `70` captured packets. It proves direct separate-UID routing into the real service TUN and IPv4 fail-closed behavior while the debug reader drops packets. It does not start Xray or prove public egress; baseline IPv6 TCP was unavailable, so IPv6 fail-closed is still open. The signed production build was skipped in this PR context.
+
+The app-store compliance scanner reported 0 critical, 2 high and 2 medium findings. Most important external items: Google Play requires an organization account with D-U-N-S for apps approved to use `VpnService`; current custom `bymevpn://` links are not verified Android App Links and subscription URLs may contain credentials; Restore Credentials is a Play technical-quality requirement from April 2027; and Android developer verification expands globally in 2027 for non-Play distribution. See the final section of `docs/PRODUCTION_READINESS_GATE.md` for source links, manual risk assessment and release checklist.
+
+**Disposition remains NOT APPROVED for unconditional production sign-off.** Direct APK release is the current supported commercial path; Play AAB/Billing is not implemented. Xray public egress, DNS/IPv6 leaks, production keypair, external account verification and physical OEM acceptance remain open.
+
+ 
+## 2026-12-04 — Final hardening branch CI result
+
+[PR workflow run 47285312566](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566) passed for code/documentation head `5ae8388be45c21a70048e2c38d9219cb93030463`: build, Android emulator and app-store compliance jobs all succeeded. The emulator XML confirms **7 tests, 0 failures, 0 errors, 0 skipped**. The production signed-build job was skipped (normal PR context). The final TUN artifact [15818086394](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566/artifacts/15818086394) reports 47 packets from the real service TUN, two distinct Android UIDs, `tun0` before requests and `wlan0` after disconnect. IPv4 TCP is blocked while the debug TUN intentionally drops packets; the test does not start Xray. Baseline IPv6 TCP was unavailable, so IPv6 fail-closed remains unverified.
+
+The [compliance report](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566/artifacts/15817289246) records 0 critical, 2 high and 2 medium code/configuration findings. Organization account/D-U-N-S, custom scheme/App Links exposure, Restore Credentials roadmap, and conditional personal-account tester requirement are documented in the production gate. Manual review, actual Play account, backend keypair, direct APK developer verification and region-specific obligations are not validated by the scanner.
+
+**Final status: NOT APPROVED for unconditional production sign-off.** Remaining external release gates are in `docs/PRODUCTION_READINESS_GATE.md`.
+
+
+## CI supply-chain pin — app-store compliance
+
+The Android compliance job no longer clones the rule pack's moving default branch. It fetches the published v2.5.7 release commit `f6cb4a7de70c08f76599d7fe1536b8597481343a`, checks out the exact SHA, verifies `CITATION.cff` contains `version: 2.5.7`, and verifies the guard script exists before executing it. Updating the rule pack is now an explicit reviewed change to this pinned SHA and expected version, not a silent third-party HEAD update.

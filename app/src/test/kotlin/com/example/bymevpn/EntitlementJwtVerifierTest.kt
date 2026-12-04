@@ -22,6 +22,58 @@ class EntitlementJwtVerifierTest {
         maxDevices = 5
     )
 
+
+    @Test
+    fun acceptsBackendContractEs256GoldenFixtureInSubscriptionResponseShape() {
+        // Golden fixture for the backend's create_entitlement contract: exact header,
+        // claims, domain-separated HWID digest, sorted compact JSON and ES256 JOSE
+        // r||s format. It uses a disposable test-only private key, never production
+        // key material; only the public key and test JWT are embedded here.
+        val backendPublicKey = """-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEXBe1YCoa0PO++f2BqNreCBeWXOVA
+hDCAkA80Zf7A1pFVqkbP+4Ik/1dmyv9u8Q+H5zAOM3pLopmLe1sJwTu/AA==
+-----END PUBLIC KEY-----"""
+        val backendSignedJwt = "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdWQiOiJieW1ldnBuLW1vYmlsZSIsImRldmljZV9oYXNoIjoiNzkxNjM4NTk4YTA0YmMyZTk3ZjY2MTdhNzYxYTM4YzAxZGRlMGQ1YzIxOTNkNjg2OTQ3YzM5MTViZTlhNzkyMyIsImV4cCI6MTgwMDAwMzYwMCwiaWF0IjoxNzk5OTk5OTkwLCJpc3MiOiJieW1ldnBuLWFwaSIsImp0aSI6ImJhY2tlbmQtaW50ZWdyYXRpb24tZ29sZGVuLWZpeHR1cmUtMjAyNjEyMDMiLCJtYXhfZGV2aWNlcyI6MiwibmJmIjoxNzk5OTk5OTkwLCJwbGFuX2NvZGUiOiIxbV9kMiIsInN0YXR1cyI6ImFjdGl2ZSIsInN1YiI6Ijc2NTQzMjEifQ.dM4fZsB-k8siRxG0HAga3CyLV90Us8V6mYl0UMi3bKNZrClm1jygXmCP2_6_dcMYOZdHTAmeYxbnKZuufg2ajQ"
+        val response = JSONObject(
+            """{"status":"active","plan_code":"1m_d2","max_devices":2,"seconds_remaining":3600,"entitlement":"$backendSignedJwt"}"""
+        )
+        val parsedSubscription = com.example.bymevpn.data.api.ApiJsonParsers.parseSubscriptionStatus(response)
+
+        assertTrue(
+            "Android must verify the backend-contract ES256 JWT from the subscription response",
+            EntitlementJwtVerifier.verify(
+                jwt = parsedSubscription.entitlement.orEmpty(),
+                publicKeyPem = backendPublicKey,
+                expectedUserId = "7654321",
+                expectedHwid = "integration-test-device-7654321",
+                expectedSubscription = parsedSubscription,
+                nowSeconds = 1_800_000_000L
+            )
+        )
+        assertFalse(
+            "The same signature must not authorize another account",
+            EntitlementJwtVerifier.verify(
+                jwt = parsedSubscription.entitlement.orEmpty(),
+                publicKeyPem = backendPublicKey,
+                expectedUserId = "7654322",
+                expectedHwid = "integration-test-device-7654321",
+                expectedSubscription = parsedSubscription,
+                nowSeconds = 1_800_000_000L
+            )
+        )
+        assertFalse(
+            "The same signature must not authorize another installation",
+            EntitlementJwtVerifier.verify(
+                jwt = parsedSubscription.entitlement.orEmpty(),
+                publicKeyPem = backendPublicKey,
+                expectedUserId = "7654321",
+                expectedHwid = "another-installation-device",
+                expectedSubscription = parsedSubscription,
+                nowSeconds = 1_800_000_000L
+            )
+        )
+    }
+
     @Test
     fun validSignedEntitlementMatchesAccountDeviceAndSubscription() {
         assertTrue(verify(token()))

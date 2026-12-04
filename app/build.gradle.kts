@@ -6,9 +6,10 @@ plugins {
     kotlin("plugin.compose")
 }
 
-// Signed device-bound entitlements are opt-in until the matching private key
-// is confirmed on the production API. Public releases intentionally remain on
-// the same legacy API contract as the working Windows client by default.
+// Signed device-bound entitlements remain disabled for local/debug builds by default.
+// Production APK/AAB workflows explicitly enable them and require the reviewed
+// P-256 public key derived from the private key installed on the API. Do not
+// configure the release variable until the deployed key pair is verified.
 val signedEntitlementsEnabled = providers.gradleProperty("enableSignedEntitlements").orNull == "true"
 val configuredServerEntitlementPublicKey = providers.gradleProperty("serverEntitlementPublicKey")
     .orElse(providers.environmentVariable("SERVER_ES256_PUBLIC_KEY"))
@@ -179,6 +180,7 @@ dependencies {
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.11.00"))
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

@@ -6,12 +6,19 @@ on:
   workflow_dispatch:
     inputs:
       build_signed:
-        description: 'Build a signed APK and AAB (requires release signing secrets)'
+        description: 'Build a signed direct-install APK (requires release signing and entitlement public-key configuration)'
         type: boolean
         default: false
 
 permissions:
   contents: read
+
+# Push and pull_request events for the same branch would otherwise run identical
+# expensive Android builds concurrently. Keep one current checks run per ref;
+# an explicitly requested signed build has its own concurrency lane.
+concurrency:
+  group: android-checks-${{ github.event.pull_request.head.ref || github.ref_name }}-${{ github.event_name == 'workflow_dispatch' && inputs.build_signed && 'signed' || 'checks' }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -38,15 +45,15 @@ jobs:
             echo "shared=false" >> "$GITHUB_OUTPUT"
             echo "::notice::debug.keystore.base64 is not configured; Gradle will use its standard runner-local debug key. Google Sign-In fingerprint validation is skipped for this CI-only build."
           fi
-      - name: Check native libv2ray.aar presence
+      - name: Verify native libv2ray runtime integrity
+        env:
+          EXPECTED_LIBV2RAY_SHA256: e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4
         shell: bash
         run: |
-          if [ -s app/libs/libv2ray.aar ]; then
-            echo "Native app/libs/libv2ray.aar detected."
-          else
-            echo "::warning::app/libs/libv2ray.aar is missing; debug checks will compile against stub Libv2ray."
-          fi
-      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:bundlePlay cyclonedxBom --no-daemon
+          set -euo pipefail
+          test -s app/libs/libv2ray.aar
+          printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
+      - run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :trafficprobe:assembleDebug cyclonedxBom -PrequireNativeLibv2ray=true --no-daemon
       - name: Verify debug APK is signed
         shell: bash
         run: |
@@ -59,7 +66,7 @@ jobs:
           test -n "$apksigner"
           "$apksigner" verify --verbose "$apk"
 
-      - name: Verify debug APK certificate matches registered Google OAuth SHA-1
+      - name: Verify debug APK SHA-256 signing certificate fingerprint
         if: steps.debug-keystore.outputs.shared == 'true'
         env:
           EXPECTED_DEBUG_SHA256: D7A05338F720A169E763165F3A29AC6D05DB3476616652229FA73E2D6CEC3752
@@ -119,13 +126,30 @@ jobs:
         run: |
           test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/bymevpn-upload.jks"
-      - name: Build signed APK and AAB
+      - name: Verify native runtime fingerprint
+        env:
+          EXPECTED_LIBV2RAY_SHA256: e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/libs/libv2ray.aar
+          printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
+      - name: Build signed direct APK
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/bymevpn-upload.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:assembleRelease :app:bundleRelease :app:bundlePlay --no-daemon
+          SERVER_ES256_PUBLIC_KEY: ${{ vars.SERVER_ES256_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SERVER_ES256_PUBLIC_KEY" || {
+            echo "::error::Set the reviewed SERVER_ES256_PUBLIC_KEY repository variable before signed production builds."
+            exit 1
+          }
+          printf '%s\n' "$SERVER_ES256_PUBLIC_KEY" > "$RUNNER_TEMP/server-entitlement-public.pem"
+          openssl pkey -pubin -in "$RUNNER_TEMP/server-entitlement-public.pem" -text -noout | grep -q 'ASN1 OID: prime256v1'
+          gradle :app:assembleRelease -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon
       - name: Verify APK release certificate
         env:
           EXPECTED_CERT_SHA256: 0C2160CEDAFAAE98B32AAF83F8B22229A67C98513DF93A8FE759EA910B177222
@@ -139,14 +163,8 @@ jobs:
           apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$apksigner"
           cert_output="$("$apksigner" verify --print-certs "$apk")"
-          printf '%s\n' "$cert_output"
           actual="$(printf '%s\n' "$cert_output" | sed -nE 's/.*SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$actual" = "$EXPECTED_CERT_SHA256"
-          aab="app/build/outputs/bundle/play/app-play.aab"
-          test -s "$aab"
-          jarsigner -verify "$aab"
-          aab_cert="$(keytool -printcert -jarfile "$aab" | sed -nE 's/^[[:space:]]*SHA256:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-          test "$aab_cert" = "$EXPECTED_CERT_SHA256"
       - name: Read app version
         id: app-version
         shell: bash
@@ -163,12 +181,10 @@ jobs:
           name: bymevpn-signed-${{ steps.app-version.outputs.version }}
           path: |
             app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
-            app/build/outputs/bundle/play/*.aab
 
   android-ui-smoke:
     name: Android emulator UI smoke tests
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -198,7 +214,17 @@ jobs:
           arch: x86_64
           profile: pixel_4
           disable-animations: true
-          script: gradle :app:connectedDebugAndroidTest --no-daemon
+          script: bash .github/scripts/android-tun-integration.sh
+      - name: Ensure TUN integration evidence directory exists
+        if: always()
+        run: mkdir -p vpn-integration-artifacts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-vpn-tun-integration-evidence
+          path: vpn-integration-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
 
   app-store-compliance:
     name: Android app store compliance audit
@@ -206,8 +232,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch compliance playbook
-        run: git clone --depth 1 https://github.com/mjmirza/app-store-compliance.git "$RUNNER_TEMP/app-store-compliance"
+      - name: Fetch pinned compliance playbook v2.5.7
+        env:
+          COMPLIANCE_PLAYBOOK_SHA: f6cb4a7de70c08f76599d7fe1536b8597481343a
+        shell: bash
+        run: |
+          set -euo pipefail
+          playbook="$RUNNER_TEMP/app-store-compliance"
+          git init --quiet "$playbook"
+          git -C "$playbook" remote add origin https://github.com/mjmirza/app-store-compliance.git
+          git -C "$playbook" fetch --no-tags --depth=1 origin "$COMPLIANCE_PLAYBOOK_SHA"
+          git -C "$playbook" checkout --quiet --detach FETCH_HEAD
+          test "$(git -C "$playbook" rev-parse HEAD)" = "$COMPLIANCE_PLAYBOOK_SHA"
+          grep -Fxq 'version: 2.5.7' "$playbook/CITATION.cff"
+          test -f "$playbook/agent-os/hooks/app-store-compliance-guard.sh"
+          echo "Pinned App Store Compliance v2.5.7 at $COMPLIANCE_PLAYBOOK_SHA"
       - name: Run Android compliance guard
         shell: bash
         run: |

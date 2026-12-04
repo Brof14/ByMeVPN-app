@@ -34,6 +34,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Verify native libv2ray runtime fingerprint
+        env:
+          EXPECTED_LIBV2RAY_SHA256: e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s app/libs/libv2ray.aar
+          printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
       - name: Run Android unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Check release version
@@ -71,9 +79,17 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SERVER_ES256_PUBLIC_KEY: ${{ vars.SERVER_ES256_PUBLIC_KEY }}
         run: |
+          set -euo pipefail
+          test -n "$SERVER_ES256_PUBLIC_KEY" || {
+            echo "::error::Set the reviewed SERVER_ES256_PUBLIC_KEY repository variable before signed production builds."
+            exit 1
+          }
+          printf '%s\n' "$SERVER_ES256_PUBLIC_KEY" > "$RUNNER_TEMP/server-entitlement-public.pem"
+          openssl pkey -pubin -in "$RUNNER_TEMP/server-entitlement-public.pem" -text -noout | grep -q 'ASN1 OID: prime256v1'
           test -s app/libs/libv2ray.aar
-          gradle :app:assembleRelease -PrequireNativeLibv2ray=true --no-daemon
+          gradle :app:assembleRelease -PrequireNativeLibv2ray=true -PenableSignedEntitlements=true --no-daemon
       - name: Verify APK and generate update manifest
         env:
           RELEASE_REF: ${{ inputs.release_tag }}
