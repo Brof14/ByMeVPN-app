@@ -41,6 +41,7 @@ class VpnTunTrafficIntegrationTest {
     companion object {
         private const val PROBE_PACKAGE = "com.bymevpn.trafficprobe"
         private const val PROBE_ACTIVITY = "com.bymevpn.trafficprobe.ProbeActivity"
+        private const val FRESH_PROBE_ACTIVITY = "com.bymevpn.trafficprobe.FreshProbeActivity"
         private const val ACTION_RUN_PROBE = "com.bymevpn.trafficprobe.RUN"
         private const val ACTION_PROBE_RESULT = "com.bymevpn.trafficprobe.RESULT"
     }
@@ -79,7 +80,7 @@ class VpnTunTrafficIntegrationTest {
         var failure: Throwable? = null
 
         try {
-            probeResult = runSeparateUidProbe()
+            probeResult = runSeparateUidProbe(freshProcess = true)
             assertTrue(
                 "Separate-UID probe process does not see the active VPN as its default network " +
                     "(interface=${probeResult.getString("active_network_interface")})",
@@ -133,8 +134,10 @@ class VpnTunTrafficIntegrationTest {
             counters = snapshotCounters()
             try {
                 stopCaptureVpn()
-                if (passed) {
-                    stoppedProbeResult = runSeparateUidProbe()
+                // Collect post-disconnect state even if the in-tunnel assertions fail;
+                // this keeps the report useful for diagnosing cleanup and routing.
+                stoppedProbeResult = runSeparateUidProbe(freshProcess = true)
+                if (passed && failure == null) {
                     assertFalse(
                         "Separate-UID probe still sees a VPN network after disconnect",
                         stoppedProbeResult.getBoolean("active_network_is_vpn")
@@ -243,7 +246,7 @@ class VpnTunTrafficIntegrationTest {
         }
     }
 
-    private fun runSeparateUidProbe(): Bundle {
+    private fun runSeparateUidProbe(freshProcess: Boolean = false): Bundle {
         val latch = CountDownLatch(1)
         var received = Bundle()
         val receiver = object : BroadcastReceiver() {
@@ -262,7 +265,10 @@ class VpnTunTrafficIntegrationTest {
             val nonce = "tun-${System.nanoTime()}"
             appContext.startActivity(
                 Intent(ACTION_RUN_PROBE)
-                    .setClassName(PROBE_PACKAGE, PROBE_ACTIVITY)
+                    .setClassName(
+                        PROBE_PACKAGE,
+                        if (freshProcess) FRESH_PROBE_ACTIVITY else PROBE_ACTIVITY
+                    )
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("reply_package", appContext.packageName)
                     .putExtra("nonce", nonce)
@@ -349,6 +355,19 @@ class VpnTunTrafficIntegrationTest {
             if (condition()) return
             Thread.sleep(50)
         }
-        assertTrue("Timed out waiting for VPN TUN integration state", condition())
+        val prefs = appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
+        val snapshot = listOf(
+            "packets" to prefs.getInt("packets", 0),
+            "ipv4" to prefs.getInt("ipv4", 0),
+            "ipv6" to prefs.getInt("ipv6", 0),
+            "tcp" to prefs.getInt("tcp", 0),
+            "udp" to prefs.getInt("udp", 0),
+            "dns_tcp" to prefs.getInt("dns_tcp", 0),
+            "dns_udp" to prefs.getInt("dns_udp", 0),
+            "dns_udp_ipv6" to prefs.getInt("dns_udp_ipv6", 0),
+            "probe_tcp_ipv4" to prefs.getInt("probe_tcp_ipv4", 0),
+            "probe_tcp_ipv6" to prefs.getInt("probe_tcp_ipv6", 0)
+        ).joinToString()
+        assertTrue("Timed out waiting for VPN TUN integration state; counters=$snapshot", condition())
     }
 }

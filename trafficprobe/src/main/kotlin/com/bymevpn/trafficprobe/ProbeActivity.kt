@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
  * Separately installed package/UID. Uses ordinary OS sockets only: no SOCKS,
  * no HTTP proxy, and no VpnService.protect().
  */
-class ProbeActivity : Activity() {
+open class ProbeActivity : Activity() {
     companion object {
         private const val VPN_EGRESS_TEST_PORT = 443
         const val ACTION_RESULT = "com.bymevpn.trafficprobe.RESULT"
