@@ -80,3 +80,12 @@ Final branch head `6829f534b461f29f1d08665fbcaee6d324717917` passed [GitHub Acti
 The app-store compliance scanner reported 0 critical, 2 high and 2 medium findings. Most important external items: Google Play requires an organization account with D-U-N-S for apps approved to use `VpnService`; current custom `bymevpn://` links are not verified Android App Links and subscription URLs may contain credentials; Restore Credentials is a Play technical-quality requirement from April 2027; and Android developer verification expands globally in 2027 for non-Play distribution. See the final section of `docs/PRODUCTION_READINESS_GATE.md` for source links, manual risk assessment and release checklist.
 
 **Disposition remains NOT APPROVED for unconditional production sign-off.** Direct APK release is the current supported commercial path; Play AAB/Billing is not implemented. Xray public egress, DNS/IPv6 leaks, production keypair, external account verification and physical OEM acceptance remain open.
+
+ 
+## 2026-12-04 — Final hardening branch CI result
+
+[PR workflow run 47285312566](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566) passed for code/documentation head `5ae8388be45c21a70048e2c38d9219cb93030463`: build, Android emulator and app-store compliance jobs all succeeded. The emulator XML confirms **7 tests, 0 failures, 0 errors, 0 skipped**. The production signed-build job was skipped (normal PR context). The final TUN artifact [15818086394](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566/artifacts/15818086394) reports 47 packets from the real service TUN, two distinct Android UIDs, `tun0` before requests and `wlan0` after disconnect. IPv4 TCP is blocked while the debug TUN intentionally drops packets; the test does not start Xray. Baseline IPv6 TCP was unavailable, so IPv6 fail-closed remains unverified.
+
+The [compliance report](https://github.com/Brof14/ByMeVPN-app/actions/runs/47285312566/artifacts/15817289246) records 0 critical, 2 high and 2 medium code/configuration findings. Organization account/D-U-N-S, custom scheme/App Links exposure, Restore Credentials roadmap, and conditional personal-account tester requirement are documented in the production gate. Manual review, actual Play account, backend keypair, direct APK developer verification and region-specific obligations are not validated by the scanner.
+
+**Final status: NOT APPROVED for unconditional production sign-off.** Remaining external release gates are in `docs/PRODUCTION_READINESS_GATE.md`.
