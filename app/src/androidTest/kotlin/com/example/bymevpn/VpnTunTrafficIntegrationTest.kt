@@ -58,7 +58,11 @@ class VpnTunTrafficIntegrationTest {
 
         // Prove the emulator can reach this endpoint without a VPN.
         // Otherwise a blackholed test could pass even if Android bypassed TUN.
-        val baselineProbe = runSeparateUidProbe()
+        val baselineProbe = runSeparateUidProbe(expectVpnNetwork = false)
+        assertTrue(
+            "Physical default route was not ready before the baseline probe",
+            baselineProbe.getBoolean("network_ready_before_probe")
+        )
         assertTrue(
             "IPv4 connectivity baseline failed; emulator cannot prove fail-closed routing",
             baselineProbe.getBoolean("ipv4_tcp_connected")
@@ -80,7 +84,20 @@ class VpnTunTrafficIntegrationTest {
         var failure: Throwable? = null
 
         try {
-            probeResult = runSeparateUidProbe(freshProcess = true)
+            probeResult = runSeparateUidProbe(freshProcess = true, expectVpnNetwork = true)
+            assertTrue(
+                "VPN default route was not ready before the separate-UID probe",
+                probeResult.getBoolean("network_ready_before_probe")
+            )
+            assertTrue(
+                "Separate-UID probe did not observe the VPN default route before opening sockets",
+                probeResult.getBoolean("active_network_is_vpn_before_probe")
+            )
+            assertEquals(
+                "Separate-UID probe did not observe tun0 before opening sockets",
+                "tun0",
+                probeResult.getString("active_network_interface_before_probe")
+            )
             assertTrue(
                 "Separate-UID probe process does not see the active VPN as its default network " +
                     "(interface=${probeResult.getString("active_network_interface")})",
@@ -136,8 +153,12 @@ class VpnTunTrafficIntegrationTest {
                 stopCaptureVpn()
                 // Collect post-disconnect state even if the in-tunnel assertions fail;
                 // this keeps the report useful for diagnosing cleanup and routing.
-                stoppedProbeResult = runSeparateUidProbe(freshProcess = true)
+                stoppedProbeResult = runSeparateUidProbe(freshProcess = true, expectVpnNetwork = false)
                 if (passed && failure == null) {
+                    assertTrue(
+                        "Physical default route was not ready before the post-disconnect probe",
+                        stoppedProbeResult.getBoolean("network_ready_before_probe")
+                    )
                     assertFalse(
                         "Separate-UID probe still sees a VPN network after disconnect",
                         stoppedProbeResult.getBoolean("active_network_is_vpn")
@@ -246,7 +267,10 @@ class VpnTunTrafficIntegrationTest {
         }
     }
 
-    private fun runSeparateUidProbe(freshProcess: Boolean = false): Bundle {
+    private fun runSeparateUidProbe(
+        freshProcess: Boolean = false,
+        expectVpnNetwork: Boolean = false
+    ): Bundle {
         val latch = CountDownLatch(1)
         var received = Bundle()
         val receiver = object : BroadcastReceiver() {
@@ -272,6 +296,7 @@ class VpnTunTrafficIntegrationTest {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("reply_package", appContext.packageName)
                     .putExtra("nonce", nonce)
+                    .putExtra("expect_vpn_network", expectVpnNetwork)
             )
             assertTrue("Separate-UID probe did not finish", latch.await(20, TimeUnit.SECONDS))
             assertEquals(nonce, received.getString("nonce"))
@@ -325,9 +350,14 @@ class VpnTunTrafficIntegrationTest {
             put("separateUidIpv4ProbePackets", counters.getInt("probe_tcp_ipv4"))
             put("separateUidIpv6ProbePackets", counters.getInt("probe_tcp_ipv6"))
             put("baselineIpv4TcpConnectedWithoutVpn", baselineProbeResult.getBoolean("ipv4_tcp_connected"))
+            put("baselineNetworkReadyBeforeProbe", baselineProbeResult.getBoolean("network_ready_before_probe"))
             put("baselineNetworkIsVpn", baselineProbeResult.getBoolean("active_network_is_vpn"))
+            put("connectedNetworkReadyBeforeProbe", resultWhileConnected.getBoolean("network_ready_before_probe"))
+            put("connectedNetworkIsVpnBeforeProbe", resultWhileConnected.getBoolean("active_network_is_vpn_before_probe"))
+            put("connectedNetworkInterfaceBeforeProbe", resultWhileConnected.getString("active_network_interface_before_probe"))
             put("connectedNetworkIsVpn", resultWhileConnected.getBoolean("active_network_is_vpn"))
             put("connectedNetworkInterface", resultWhileConnected.getString("active_network_interface"))
+            put("postDisconnectNetworkReadyBeforeProbe", resultAfterDisconnect.getBoolean("network_ready_before_probe"))
             put("postDisconnectNetworkIsVpn", resultAfterDisconnect.getBoolean("active_network_is_vpn"))
             put("postDisconnectNetworkInterface", resultAfterDisconnect.getString("active_network_interface"))
             put("postDisconnectIpv4TcpConnected", resultAfterDisconnect.getBoolean("ipv4_tcp_connected"))

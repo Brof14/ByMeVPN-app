@@ -158,7 +158,7 @@ All 33 existing test files remain completely intact and compatible:
 | **Telemetry Formatters** | Unit Test Suite | **PASS** | Boundary condition and localization coverage verified. |
 | **Code Hygiene** | Static Analysis | **PASS** | All BOM markers stripped, clean Git diff status. |
 
-**Final Recommendation:** Commit all verified changes to Git repository. The codebase is fully prepared for CI execution and deployment.
+**Final Recommendation:** Do not treat this historical QA snapshot as production sign-off. Deployment remains gated by the open P0/P1 items in docs/PRODUCTION_READINESS_GATE.md.
 
 
 ---
@@ -180,7 +180,7 @@ The central account API and refresh-token paths now use a shared bounded respons
 Authenticated account and refresh-token HTTP requests now disable automatic redirects. Unexpected 3xx responses are rejected; the separate GitHub APK update flow retains its explicit release-asset redirect behavior and validates downloaded artifact hash and signing certificate.
 
 
-Quick Settings no longer labels the proxy/service health state as “Protected”; it says “Connected” until direct traffic from a separate application UID is verified through the Android TUN interface.
+Quick Settings no longer labels the proxy/service health state as “Protected”; it says “Connected”. The separate-UID TUN test now confirms kernel routing into the Android VPN interface in debug CI, but public Xray egress is not yet demonstrated.
 
 
 The manual direct-APK fallback workflow now verifies the same recorded `libv2ray.aar` SHA-256 fingerprint before testing/building, matching the CI and signed-release paths.
@@ -207,3 +207,11 @@ The default CI and version-bump release workflows no longer build or publish a P
 The checked-in `app/libs/libv2ray.aar` hash was matched against the official `2dust/AndroidLibXrayLite v26.10.21` GitHub release asset. The tag resolves to commit `76a6e2172210613fcb4aa32b6de55bcd9452ce43`; Xray-core resolves to commit `1b1647cd9ddf0abc34b981d4611fc03bcac1ca74`. The upstream build workflow completed successfully and its logs show Go 1.27.3 and Android NDK 29.0.14206865. See `docs/XRAY_RUNTIME_PROVENANCE.md`.
 
 This verifies exact upstream release identity, not a local reproducible build. The upstream build still installs gomobile using `@latest` and downloads geo data from moving URLs; a byte-for-byte rebuild and native Go SBOM remain unverified.
+
+### 2026-12-04 — Verified separate-UID TUN instrumentation result
+
+GitHub Actions PR run [47280958862](https://github.com/Brof14/ByMeVPN-app/actions/runs/47280958862) completed with overall **success** for commit `c591aec5be8393018abb095620bef6b2696a935d`. Unit tests, standard and side-by-side debug APK builds, debug signing, native AAR hash verification, app-store compliance audit, five UI smoke cases, one TUN integration test, and one native Xray runtime initialization test passed. Total emulator instrumentation result: **7 tests, 0 failures, 0 skipped**. The production signed-build job was skipped, not passed.
+
+The TUN report artifact is [android-vpn-tun-integration-evidence](https://github.com/Brof14/ByMeVPN-app/actions/runs/47280958862/artifacts/15816252452). It records separate Android UIDs (probe `10209`, VPN owner `10210`), `46` packets read from the real service TUN (`37` IPv4, `9` IPv6, `25` TCP, `15` UDP), IPv4 TCP/53 DNS `2`, IPv4 UDP/53 `1`, IPv6 UDP/53 `1`, and separate-UID TCP destination counters of IPv4 `2` and IPv6 `2`. The probe confirmed `tun0` as its default interface before opening sockets. IPv4 TCP passed before VPN, failed while the test TUN intentionally dropped packets, and passed again after disconnect when the interface returned to `wlan0`.
+
+**Scope and remaining risks:** this test proves app-UID routing into the production service's TUN and fail-closed behavior for tested IPv4 TCP while the debug reader drops packets. It does not run Xray or prove public exit identity. Baseline IPv6 TCP was unavailable, therefore IPv6 fail-closed remains unverified. DNS packet ingress is not a DNS leak test or successful resolution test. Controlled Xray egress, physical dual-stack/DNS matrix, OEM handover, signed production entitlement key pairing, and Google Play Billing remain open. See docs/PRODUCTION_READINESS_GATE.md.

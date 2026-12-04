@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           test -s app/libs/libv2ray.aar
-          printf '%s  %s\\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
+          printf '%s  %s\n' "$EXPECTED_LIBV2RAY_SHA256" "app/libs/libv2ray.aar" | sha256sum --check
       - name: Run Android unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Check release version

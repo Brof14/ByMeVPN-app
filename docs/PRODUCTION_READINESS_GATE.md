@@ -27,17 +27,19 @@ The fingerprint check establishes artifact integrity against the repository's re
 
 ## Open production blockers
 
-### P0 — TUN traffic is not proven end to end
+### P0 — Xray forwarding and public egress are not proven end to end
 
-`XrayVpnEngine.startTunnel` verifies an HTTPS request through the local SOCKS inbound. That proves the local proxy path is reachable; it does not prove that unrelated application UIDs send their traffic through Android's TUN interface. No source-level test in the current instrumentation set demonstrates direct HTTPS/DNS requests from a separate, non-excluded test application while the VPN is active. The Quick Settings tile now labels this verified proxy/service state as **Connected**, not **Protected**, until the separate-app TUN path is proven.
+The previous concern that no separate application UID reached the real Android TUN has been addressed by a dedicated instrumentation test. The latest PR run [47280958862](https://github.com/Brof14/ByMeVPN-app/actions/runs/47280958862) passed that test: a separately installed probe package used a different Android UID, observed `tun0` as its default network before opening ordinary sockets, and its IPv4/IPv6 TCP/UDP/DNS packets were counted from the production `ByMeVpnService` TUN descriptor. The test deliberately runs without Xray and drops packets, so an IPv4 TCP connection cannot complete while the TUN is active. After disconnect, the probe sees the physical `wlan0` route and IPv4 connectivity returns.
 
-**Required evidence:** a separate test APK / UID that does not use SOCKS and is not excluded; direct TCP/UDP requests; public egress comparison with VPN on/off; positive routing evidence; disconnect/failure cases; automated artifacted results.
+This proves UID-scoped kernel routing into the service TUN and fail-closed behavior for the tested IPv4 TCP flow in the debug integration mode. It does **not** prove packet forwarding through the production Xray core, a public exit IP, or the absence of all bypass paths. The Quick Settings tile therefore continues to use **Connected**, not **Protected**.
 
-### P0 — IPv6 and DNS leak resistance are not proven
+**Remaining required evidence:** a controlled, reachable Xray server endpoint; direct requests from a separate non-excluded UID with Xray enabled; matching external egress/public IP checks; DNS resolution/leak tests; reconnect, network handover, process restart, and tunnel failure/disconnect cases.
 
-The service installs IPv4 and IPv6 default routes and configures public IPv4 DNS resolvers. The service source itself notes that IPv6 destination support still requires real-device verification. Route declaration alone does not prove IPv6 transit through the proxy. The reviewed source does not constitute a complete UDP/53, TCP fallback, resolver-change, or DNS leak test matrix.
+### P0 — IPv6 and DNS leak resistance are not proven end to end
 
-**Required evidence:** dual-stack-capable exit tests; IPv6-only and IPv4-only networks; DNS leak tests for UDP/53 and TCP fallback; Cloudflare, AdGuard and Google resolver modes; network handover, reconnect, failure and disconnect cases. When the runtime cannot carry IPv6 end to end, IPv6 must be blocked rather than allowed to bypass.
+The service installs IPv4 and IPv6 default routes. The successful emulator TUN test counted IPv6 packets and UDP/53 packets for both address families, but the emulator's baseline IPv6 TCP connectivity was unavailable. Consequently, the report correctly records `ipv6FailClosedVerified=false`: there is no positive no-VPN IPv6 baseline against which to prove fail-closed behavior. Packet counts prove ingress into TUN, not successful DNS resolution, absence of resolver leaks, or IPv6 transit through Xray.
+
+**Required evidence:** dual-stack-capable physical networks and exits; IPv6-only and IPv4-only networks; direct IPv6 egress verification; DNS leak tests for UDP/53 and TCP fallback; Cloudflare, AdGuard and Google resolver modes; network handover, reconnect, failure and disconnect cases. When the runtime cannot carry IPv6 end to end, IPv6 must be blocked rather than allowed to bypass.
 
 ### P0 — Backend signer source exists; production key pairing and runtime deployment remain unverified
 
@@ -111,3 +113,13 @@ Because Google Play Billing and backend purchase-token verification are not impl
 The checked-in `libv2ray.aar` SHA-256 now matches the official `2dust/AndroidLibXrayLite v26.10.21` release asset exactly. The source tag and commit, Xray-core dependency commit, Go module versions, and historical upstream CI toolchain are recorded in [`docs/XRAY_RUNTIME_PROVENANCE.md`](XRAY_RUNTIME_PROVENANCE.md). The source/release identity is no longer an unknown.
 
 A deterministic rebuild is still outstanding because upstream CI installs gomobile from `@latest` and generates GeoIP/geosite assets from moving upstream URLs. The app-level CycloneDX SBOM does not enumerate all statically linked Go modules. The current AAR is retained unchanged and its SHA-256 remains required by CI.
+
+## 2026-12-04 — Separate-UID TUN integration pass and release workflow corrections
+
+PR run [47280958862](https://github.com/Brof14/ByMeVPN-app/actions/runs/47280958862) completed successfully for commit `c591aec5be8393018abb095620bef6b2696a935d`. Build/unit tests, debug and side-by-side APK builds, native AAR fingerprint verification, Android emulator UI/instrumentation tests, and the app-store compliance audit passed. The signed production build was skipped because this was not a signed-release dispatch.
+
+The instrumentation report is available as [android-vpn-tun-integration-evidence](https://github.com/Brof14/ByMeVPN-app/actions/runs/47280958862/artifacts/15816252452). Results: probe UID `10209`, VPN owner UID `10210`, distinct UIDs; `46` packets observed (`37` IPv4, `9` IPv6, `25` TCP, `15` UDP); DNS packets included IPv4 TCP/53 `2`, IPv4 UDP/53 `1`, IPv6 UDP/53 `1`; separate-UID Cloudflare TCP packets included IPv4 `2` and IPv6 `2`. Before the probe opened sockets, its default route was `tun0`; IPv4 TCP succeeded without VPN and failed while the debug TUN dropped packets. After disconnect, the route returned to `wlan0` and IPv4 TCP succeeded again.
+
+**Explicit limitations:** baseline IPv6 TCP did not work without VPN, so IPv6 fail-closed is not established by this run. The debug test intentionally drops TUN traffic and never starts Xray; production Xray forwarding/public egress, live DNS leak resistance, dual-stack operation, and physical OEM/network-handover behavior remain open.
+
+The Android release workflows also received shell-escaping fixes: the manual direct-APK fallback checksum now prints a real newline, and the main workflow's optional OAuth fingerprint extraction and signed-entitlement PEM writing use correct shell escapes. These changes are being re-run through CI on the hardening branch.
