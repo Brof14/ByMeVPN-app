@@ -67,10 +67,8 @@ class VpnTunTrafficIntegrationTest {
             baselineProbe.getBoolean("active_network_is_vpn")
         )
 
-        // The baseline run leaves the probe application's process alive. Force-stop
-        // it so the connected test starts a new process after VPN establishment and
-        // cannot retain an old process/network binding from the baseline phase.
-        forceStopProbeProcess()
+        // Android updates the probe UID's default Network when the VPN is established.
+        // Re-launching its Activity reads the current UID-scoped default route.
         ensureVpnConsent()
         startCaptureVpn()
 
@@ -136,7 +134,6 @@ class VpnTunTrafficIntegrationTest {
             try {
                 stopCaptureVpn()
                 if (passed) {
-                    forceStopProbeProcess()
                     stoppedProbeResult = runSeparateUidProbe()
                     assertFalse(
                         "Separate-UID probe still sees a VPN network after disconnect",
@@ -244,16 +241,6 @@ class VpnTunTrafficIntegrationTest {
             appContext.getSharedPreferences(VpnTunCaptureStore.PREFS, Context.MODE_PRIVATE)
                 .getBoolean("stopped", false)
         }
-    }
-
-    private fun forceStopProbeProcess() {
-        val command = instrumentation.uiAutomation.executeShellCommand(
-            "am force-stop $PROBE_PACKAGE && echo stopped"
-        )
-        val result = android.os.ParcelFileDescriptor.AutoCloseInputStream(command)
-            .bufferedReader()
-            .use { it.readText().trim() }
-        assertEquals("Could not force-stop the separate-UID probe process", "stopped", result)
     }
 
     private fun runSeparateUidProbe(): Bundle {
