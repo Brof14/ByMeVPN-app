@@ -66,7 +66,7 @@ jobs:
           test -n "$apksigner"
           "$apksigner" verify --verbose "$apk"
 
-      - name: Verify debug APK certificate matches registered Google OAuth SHA-1
+      - name: Verify debug APK SHA-256 signing certificate fingerprint
         if: steps.debug-keystore.outputs.shared == 'true'
         env:
           EXPECTED_DEBUG_SHA256: D7A05338F720A169E763165F3A29AC6D05DB3476616652229FA73E2D6CEC3752

@@ -165,11 +165,11 @@ All 33 existing test files remain completely intact and compatible:
 
 ## 2026-12-02 — Production hardening addendum
 
-The repository-level production gate is documented in [docs/PRODUCTION_READINESS_GATE.md](docs/PRODUCTION_READINESS_GATE.md). This addendum supersedes any broader sign-off wording in earlier QA notes: UI smoke checks and successful Gradle tasks do not prove TUN traffic protection, DNS/IPv6 leak resistance, backend entitlement enforcement, Play Billing, or physical-device compatibility.
+The repository-level production gate is documented in [docs/PRODUCTION_READINESS_GATE.md](docs/PRODUCTION_READINESS_GATE.md). This addendum supersedes any broader sign-off wording in earlier QA notes: UI smoke checks and successful Gradle tasks do not prove Xray public egress, DNS/IPv6 leak resistance, backend entitlement enforcement, Play Billing, or physical-device compatibility. Separate-UID kernel routing into the service TUN is now covered by passing emulator instrumentation, but that test intentionally drops packets and does not start Xray.
 
 A verified source-level defect was fixed on the hardening branch: the foreground notification now says “Connecting” before TUN/Xray startup and changes to “Connected” only after the Xray connectivity probe succeeds. CI also fails closed on a missing or unexpected `libv2ray.aar` fingerprint, and release versionCode monotonicity is enforced.
 
-**Current QA disposition: NOT PRODUCTION SIGN-OFF.** P0 traffic-routing, IPv6/DNS, signed-entitlement and Play Billing gates remain open pending the evidence and external integration described in the production readiness gate.
+**Current QA disposition: NOT PRODUCTION SIGN-OFF.** P0 Xray forwarding/public egress, IPv6/DNS leak resistance, signed-entitlement key pairing and Play Billing gates remain open pending the evidence and external integration described in the production readiness gate.
 
 
 ### API response safety follow-up
@@ -215,3 +215,11 @@ GitHub Actions PR run [47280958862](https://github.com/Brof14/ByMeVPN-app/action
 The TUN report artifact is [android-vpn-tun-integration-evidence](https://github.com/Brof14/ByMeVPN-app/actions/runs/47280958862/artifacts/15816252452). It records separate Android UIDs (probe `10209`, VPN owner `10210`), `46` packets read from the real service TUN (`37` IPv4, `9` IPv6, `25` TCP, `15` UDP), IPv4 TCP/53 DNS `2`, IPv4 UDP/53 `1`, IPv6 UDP/53 `1`, and separate-UID TCP destination counters of IPv4 `2` and IPv6 `2`. The probe confirmed `tun0` as its default interface before opening sockets. IPv4 TCP passed before VPN, failed while the test TUN intentionally dropped packets, and passed again after disconnect when the interface returned to `wlan0`.
 
 **Scope and remaining risks:** this test proves app-UID routing into the production service's TUN and fail-closed behavior for tested IPv4 TCP while the debug reader drops packets. It does not run Xray or prove public exit identity. Baseline IPv6 TCP was unavailable, therefore IPv6 fail-closed remains unverified. DNS packet ingress is not a DNS leak test or successful resolution test. Controlled Xray egress, physical dual-stack/DNS matrix, OEM handover, signed production entitlement key pairing, and Google Play Billing remain open. See docs/PRODUCTION_READINESS_GATE.md.
+
+### 2026-12-04 — Latest route-readiness validation
+
+The follow-up PR run [47282399810](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810) completed successfully for commit `ec6dde4db2457764ff4515e59bb7a68d33507e42`. Build/unit tests and debug APK tasks passed, the app-store compliance audit passed, and emulator instrumentation completed **7 tests, 0 failures, 0 skipped**. This includes five UI smoke tests, one direct separate-UID TUN test, and one Xray native runtime initialization test. The signed production build was skipped.
+
+The updated artifact [android-vpn-tun-integration-evidence](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810/artifacts/15815743725) reports `passed=true`; probe UID `10209` and VPN owner UID `10210`; `32` TUN packets (`23` IPv4, `9` IPv6, `11` TCP, `15` UDP). It verifies the expected route **before** sending packets: physical baseline ready, VPN default route ready with interface `tun0`, and physical default route restored on `wlan0` after disconnect. IPv4 TCP succeeded without VPN, failed while the debug TUN intentionally dropped packets, and succeeded again after disconnect.
+
+The emulator's IPv6 TCP baseline remains unavailable; the artifact correctly reports `ipv6FailClosedVerified=false`. No Xray forwarding/public egress or live DNS leak test is claimed. The optional CI certificate guard checks SHA-256 only; the step name was corrected so it no longer calls that an OAuth SHA-1 check. Production entitlement key matching, Google Play Billing, native reproducibility, physical dual-stack/DNS and OEM validation remain open.

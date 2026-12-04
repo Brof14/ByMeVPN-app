@@ -56,7 +56,7 @@
 
 The current release-readiness decision and evidence-based blockers are tracked in [docs/PRODUCTION_READINESS_GATE.md](docs/PRODUCTION_READINESS_GATE.md). Earlier audit findings should not be interpreted as a complete production verification: the native Xray SOCKS probe is not a TUN-routing test, IPv4/IPv6 route declarations do not establish leak resistance, and a successful build does not verify a commercial billing integration.
 
-The latest inspected baseline is `main` / `be68398dc428afdf3075b19b64da9481248abb6c` (v1.0.60, versionCode 62). The hardening branch addresses the premature “Connected” notification, adds a mandatory native AAR fingerprint check to CI/release paths, and rejects non-monotonic versionCode changes. End-to-end TUN, DNS/IPv6, signed entitlement, Play Billing, native source provenance and real-device OEM verification remain explicit release gates.
+The latest inspected baseline is `main` / `be68398dc428afdf3075b19b64da9481248abb6c` (v1.0.60, versionCode 62). The hardening branch addresses the premature “Connected” notification, adds a mandatory native AAR fingerprint check to CI/release paths, and rejects non-monotonic versionCode changes. Separate-UID kernel routing into the actual Android TUN is now covered by passing API 35 emulator instrumentation. Production Xray forwarding/public egress, DNS/IPv6 leak resistance, signed entitlement key pairing, Play Billing, fully reproducible native source provenance and real-device OEM verification remain explicit release gates.
 
 **Disposition: NOT APPROVED for a 100/100 or unconditional production sign-off.**
 
@@ -64,3 +64,10 @@ The latest inspected baseline is `main` / `be68398dc428afdf3075b19b64da9481248ab
 ### 2026-12-02 — API request safety follow-up
 
 The central account API and refresh-token paths use a shared 2 MiB bounded response reader and reject malformed non-empty success payloads. Authenticated API and refresh-token requests also disable automatic HTTP redirects so bearer and refresh credentials are not replayed through an unexpected 3xx chain. Dedicated response-reader unit tests cover the response size boundary, malformed payloads, array compatibility and empty no-content behavior.
+
+ 
+## 2026-12-04 — Separate-UID TUN verification
+
+The hardening branch adds a separately installed `com.bymevpn.trafficprobe` APK with its own Android UID. The probe waits until Android exposes the expected UID-scoped default route before sending ordinary TCP, UDP and DNS traffic. In [PR run 47282399810](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810), the test passed with UID `10209` distinct from VPN service UID `10210`, confirmed `tun0` before probe traffic, observed IPv4/IPv6 and TCP/UDP/DNS packets on the real service TUN, and verified IPv4 fail-closed behavior while the debug reader drops packets. After disconnect, the probe confirmed `wlan0` and restored IPv4 connectivity. The emulator report is attached as [android-vpn-tun-integration-evidence](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810/artifacts/15815743725).
+
+This test does not start Xray and does not prove a public egress address or DNS leak resistance. IPv6 TCP was unavailable in the no-VPN baseline, so IPv6 fail-closed remains unverified. The overall disposition remains **NOT APPROVED** for unconditional production sign-off until the external gates in `docs/PRODUCTION_READINESS_GATE.md` close.

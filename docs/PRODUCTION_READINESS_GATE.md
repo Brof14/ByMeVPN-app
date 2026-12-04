@@ -1,6 +1,6 @@
 # Android production-readiness gate
 
-**Assessment date:** 2026-12-02  
+**Assessment date:** 2026-12-04  
 **Repository:** [Brof14/ByMeVPN-app](https://github.com/Brof14/ByMeVPN-app)  
 **Reviewed baseline:** `main` at `be68398dc428afdf3075b19b64da9481248abb6c` (Android v1.0.60, versionCode 62)  
 **Hardening branch:** `quality/android-production-hardening`
@@ -29,7 +29,7 @@ The fingerprint check establishes artifact integrity against the repository's re
 
 ### P0 — Xray forwarding and public egress are not proven end to end
 
-The previous concern that no separate application UID reached the real Android TUN has been addressed by a dedicated instrumentation test. The latest PR run [47280958862](https://github.com/Brof14/ByMeVPN-app/actions/runs/47280958862) passed that test: a separately installed probe package used a different Android UID, observed `tun0` as its default network before opening ordinary sockets, and its IPv4/IPv6 TCP/UDP/DNS packets were counted from the production `ByMeVpnService` TUN descriptor. The test deliberately runs without Xray and drops packets, so an IPv4 TCP connection cannot complete while the TUN is active. After disconnect, the probe sees the physical `wlan0` route and IPv4 connectivity returns.
+A dedicated instrumentation test now proves that a separately installed application UID is routed into the real Android TUN. The latest PR run [47282399810](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810) passed after the probe was hardened to wait for the expected UID default route before opening any sockets. The report confirms distinct UIDs, observes `tun0` before TCP/UDP/DNS requests while connected, and observes `wlan0` before the post-disconnect probe. The debug test intentionally does not start Xray: TUN packets are counted and dropped so fail-closed behavior can be checked without an external endpoint.
 
 This proves UID-scoped kernel routing into the service TUN and fail-closed behavior for the tested IPv4 TCP flow in the debug integration mode. It does **not** prove packet forwarding through the production Xray core, a public exit IP, or the absence of all bypass paths. The Quick Settings tile therefore continues to use **Connected**, not **Protected**.
 
@@ -122,4 +122,13 @@ The instrumentation report is available as [android-vpn-tun-integration-evidence
 
 **Explicit limitations:** baseline IPv6 TCP did not work without VPN, so IPv6 fail-closed is not established by this run. The debug test intentionally drops TUN traffic and never starts Xray; production Xray forwarding/public egress, live DNS leak resistance, dual-stack operation, and physical OEM/network-handover behavior remain open.
 
-The Android release workflows also received shell-escaping fixes: the manual direct-APK fallback checksum now prints a real newline, and the main workflow's optional OAuth fingerprint extraction and signed-entitlement PEM writing use correct shell escapes. These changes are being re-run through CI on the hardening branch.
+The Android release workflows received shell-escaping fixes: the manual direct-APK fallback checksum now prints a real newline, and the main workflow's certificate fingerprint extraction and signed-entitlement PEM writing use correct shell escapes. These changes passed the follow-up workflow run [47282399810](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810). The optional debug signing check verifies a SHA-256 certificate fingerprint; it does not claim to verify a Google OAuth SHA-1 registration.
+
+
+## 2026-12-04 — Route-readiness follow-up validated
+
+The latest hardening commit `ec6dde4db2457764ff4515e59bb7a68d33507e42` passed [PR workflow run 47282399810](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810): build/unit tests, debug and side-by-side APK builds, emulator UI/instrumentation, native AAR integrity, and app-store compliance succeeded. The signed production build was skipped because this was a normal PR run, not a signed-release dispatch.
+
+The report artifact [android-vpn-tun-integration-evidence](https://github.com/Brof14/ByMeVPN-app/actions/runs/47282399810/artifacts/15815743725) records `passed=true`, probe UID `10209`, VPN owner UID `10210`, and `32` packets (`23` IPv4, `9` IPv6, `11` TCP, `15` UDP). DNS packet counters: IPv4 TCP/53 `2`, IPv4 UDP/53 `1`, IPv6 UDP/53 `1`; separate-UID TCP destination counters: IPv4 `2`, IPv6 `2`. Crucially, `baselineNetworkReadyBeforeProbe=true`, `connectedNetworkReadyBeforeProbe=true`, `connectedNetworkInterfaceBeforeProbe=tun0`, and `postDisconnectNetworkReadyBeforeProbe=true` with `postDisconnectNetworkInterface=wlan0`. IPv4 TCP passed on the physical network, failed while the debug TUN dropped packets, and passed again after disconnect.
+
+The emulator still has no working IPv6 TCP baseline (`baselineIpv6TcpConnectedWithoutVpn=false`), so `ipv6FailClosedVerified=false`. This remains an explicit open gate, as do Xray public egress, live DNS leak validation, production key pairing, Play Billing, reproducible native build provenance, and physical-device/OEM testing.
