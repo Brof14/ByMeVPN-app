@@ -45,8 +45,10 @@ class XrayNetworkProfileConfigTest {
         assertEquals("77.88.8.8", servers.getJSONObject(0).getString("address"))
         assertEquals("77.88.8.1", servers.getJSONObject(1).getString("address"))
         assertEquals("geosite:category-ru", servers.getJSONObject(0).getJSONArray("domains").getString(0))
-        assertEquals("geoip:ru", servers.getJSONObject(0).getJSONArray("expectIPs").getString(0))
-        assertEquals("https://8.8.8.8/dns-query", servers.getString(2))
+        assertEquals("geoip:ru", servers.getJSONObject(0).getJSONArray("expectedIPs").getString(0))
+        assertEquals("ru-dns", servers.getJSONObject(0).getString("tag"))
+        assertEquals("https://8.8.8.8/dns-query", servers.getJSONObject(2).getString("address"))
+        assertEquals("remote-doh", servers.getJSONObject(2).getString("tag"))
     }
 
     @Test
@@ -64,6 +66,15 @@ class XrayNetworkProfileConfigTest {
         val ruDomainIndex = (0 until rules.length()).first {
             rules.getJSONObject(it).optJSONArray("domain")?.toString()?.contains("geosite:category-ru") == true
         }
+        val adIndex = (0 until rules.length()).first {
+            rules.getJSONObject(it).optJSONArray("domain")?.toString()?.contains("category-ads-all") == true
+        }
+        val quicIndex = (0 until rules.length()).first {
+            val rule = rules.getJSONObject(it)
+            rule.optString("network") == "udp" && rule.optString("port") == "443"
+        }
+        assertTrue(adIndex < metaIndex)
+        assertTrue(quicIndex < metaIndex)
         assertTrue(metaIndex < ruDomainIndex)
         assertTrue((0 until rules.length()).any {
             rules.getJSONObject(it).optJSONArray("domain")?.toString()?.contains("category-ads-all") == true &&
@@ -91,8 +102,21 @@ class XrayNetworkProfileConfigTest {
         val xhttp = generated.getJSONArray("outbounds").getJSONObject(0)
             .getJSONObject("streamSettings").getJSONObject("xhttpSettings")
         assertEquals(1000000, xhttp.getJSONObject("extra").getInt("scMaxEachPostBytes"))
-        assertEquals(30, xhttp.getJSONObject("extra").getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+        assertEquals(30, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+        assertFalse(xhttp.getJSONObject("extra").has("xmux"))
         JSONObject(generated.toString())
+    }
+
+    @Test
+    fun xhttpServerXmuxSettingsArePreservedAndMobileDefaultOnlyFillsMissingKeepAlive() {
+        val generated = XrayConfigGenerator.generateJson(
+            config(extra = """{"xmux":{"hKeepAlivePeriod":45},"path":"/custom"}"""),
+            mobileMode = true
+        )
+        val xhttp = generated.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("xhttpSettings")
+        assertEquals("/custom", xhttp.getString("path"))
+        assertEquals(45, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
     }
 
     @Test

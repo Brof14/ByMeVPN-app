@@ -32,9 +32,9 @@ object XrayConfigGenerator {
             put("access", "none")
         })
 
-        // 2. Split DNS: Russian domains use Yandex resolvers and are checked against
-        // geoip:ru; all other domains use the selected DoH endpoint. The default
-        // routing rule sends resolver traffic through the proxy outbound.
+        // 2. Split DNS. DNS server tags are inbound tags for their internal
+        // resolver connections: RU DNS is routed directly, remote DoH strictly
+        // through the proxy outbound.
         val remoteDoh = when (dnsMode.trim().lowercase(java.util.Locale.ROOT)) {
             "google" -> "https://8.8.8.8/dns-query"
             "adguard" -> "https://dns.adguard-dns.com/dns-query"
@@ -46,10 +46,15 @@ object XrayConfigGenerator {
                     put(JSONObject().apply {
                         put("address", resolver)
                         put("domains", JSONArray().put("geosite:category-ru"))
-                        put("expectIPs", JSONArray().put("geoip:ru"))
+                        // Xray's JSON field is named expectedIPs (not expectIPs).
+                        put("expectedIPs", JSONArray().put("geoip:ru"))
+                        put("tag", "ru-dns")
                     })
                 }
-                put(remoteDoh)
+                put(JSONObject().apply {
+                    put("address", remoteDoh)
+                    put("tag", "remote-doh")
+                })
             })
             put("queryStrategy", "UseIP")
         })
@@ -341,20 +346,20 @@ object XrayConfigGenerator {
                 put("outboundTag", "dns-out")
             })
 
-            // Meta traffic must be handled before the Russian IP bypass. Meta CDN
-            // ranges can overlap geoip:ru and must never be sent to direct by mistake.
+            // Explicitly route resolver traffic: the RU DNS upstream is direct,
+            // while every remote DoH request is forced through the proxy.
             put(JSONObject().apply {
                 put("type", "field")
-                put("domain", JSONArray().apply {
-                    put("geosite:instagram")
-                    put("geosite:facebook")
-                    put("domain:instagram.com")
-                    put("domain:cdninstagram.com")
-                    put("domain:fbcdn.net")
-                })
+                put("inboundTag", JSONArray().put("ru-dns"))
+                put("outboundTag", "direct")
+            })
+            put(JSONObject().apply {
+                put("type", "field")
+                put("inboundTag", JSONArray().put("remote-doh"))
                 put("outboundTag", "proxy")
             })
 
+            // Blocking rules take precedence over destination exceptions.
             if (adBlockingEnabled) {
                 put(JSONObject().apply {
                     put("type", "field")
@@ -372,6 +377,20 @@ object XrayConfigGenerator {
                     put("outboundTag", "block")
                 })
             }
+
+            // Meta traffic must be handled before the Russian domain/IP bypass.
+            // Meta CDN ranges can overlap geoip:ru and must never be sent direct.
+            put(JSONObject().apply {
+                put("type", "field")
+                put("domain", JSONArray().apply {
+                    put("geosite:instagram")
+                    put("geosite:facebook")
+                    put("domain:instagram.com")
+                    put("domain:cdninstagram.com")
+                    put("domain:fbcdn.net")
+                })
+                put("outboundTag", "proxy")
+            })
 
             if (bypassRussianTraffic) {
                 put(JSONObject().apply {
@@ -423,6 +442,7 @@ object XrayConfigGenerator {
             val parsed = runCatching { JSONObject(rawExtra) }.getOrNull()
             if (parsed != null) {
                 val isFullXhttpSettings = parsed.has("extra") ||
+                    parsed.has("xmux") ||
                     parsed.has("path") ||
                     parsed.has("host") ||
                     parsed.has("mode")
@@ -443,11 +463,11 @@ object XrayConfigGenerator {
         if (config.transportHost.isNotBlank()) result.put("host", config.transportHost)
         if (config.transportMode.isNotBlank()) result.put("mode", config.transportMode)
         if (mobileMode) {
-            val extra = result.optJSONObject("extra") ?: JSONObject()
-            val xmux = extra.optJSONObject("xmux") ?: JSONObject()
+            // XmuxConfig is a first-class field of the XHTTP transport schema;
+            // it must be a sibling of path/host/mode, not nested in "extra".
+            val xmux = result.optJSONObject("xmux") ?: JSONObject()
             if (!xmux.has("hKeepAlivePeriod")) xmux.put("hKeepAlivePeriod", 30)
-            extra.put("xmux", xmux)
-            result.put("extra", extra)
+            result.put("xmux", xmux)
         }
         return result
     }

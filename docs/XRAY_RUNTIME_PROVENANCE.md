@@ -1,34 +1,81 @@
 # Native VPN runtime provenance
 
-The Android build includes `app/libs/libv2ray.aar` as a checked-in binary.
+## Identified upstream artifact
 
-- Archive SHA-256: `e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4`.
-- The archive contains JNI libraries for `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`.
-- The most recent commit changing the archive in the repository history is `d7715aed411add344ab9110c8da938f431a0f156`.
-- The repository history identifies an earlier restore in `a419a78aa5983096ae055398cd82dc8fa27049f0`.
+The checked-in `app/libs/libv2ray.aar` is byte-identical by SHA-256 to the official
+`libv2ray.aar` asset published by `2dust/AndroidLibXrayLite` release
+`v26.10.21`.
 
-The available repository history does not establish the upstream source revision, build inputs, toolchain, or a complete dependency inventory for this binary. Embedded version-like strings are not proof of provenance. This record is an integrity fingerprint, not a verified SBOM or a reproducible-build attestation. Those require the original build source and dependency metadata.
+- Local SHA-256: `e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4`.
+- Upstream release asset: https://github.com/2dust/AndroidLibXrayLite/releases/download/v26.10.21/libv2ray.aar
+- Upstream release page: https://github.com/2dust/AndroidLibXrayLite/releases/tag/v26.10.21
+- Release publication date: 2026-10-22.
+- Release asset size: 59,954,240 bytes.
+- GitHub release metadata reports the same `sha256:e56ec3b06485fe7b37af26948673951edf719c50d6bbc618b8539045952adde4` digest.
+- The annotated source tag `v26.10.21` resolves to `76a6e2172210613fcb4aa32b6de55bcd9452ce43`.
+- The tagged upstream `go.mod` pins `github.com/xtls/xray-core` to
+  `v1.260327.1-0.20261021115930-1b1647cd9ddf`, resolving to Xray-core commit
+  `1b1647cd9ddf0abc34b981d4611fc03bcac1ca74`.
+- The same upstream source reports `Lib v40` from `Libv2ray.checkVersionX()`.
+- JNI ABIs: `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`.
 
+The artifact identity above is verified by matching the repository's recorded local
+SHA-256 with the digest and size in the official GitHub release metadata. The
+AAR bytes were not unpacked in this editing session; this is not a new binary
+inspection or a native runtime execution.
 
-## Runtime feature verification status (2026-12-05)
+## GeoIP and GeoSite database provenance
 
-The checked-in archive can be identified by the SHA-256 fingerprint above, but this
-repository snapshot does **not** contain a trustworthy upstream Xray-core version,
-source revision, build manifest, or hashes/revision metadata for the embedded
-`geoip.dat` and `geosite.dat` files. The JNI library strings and
-`Libv2ray.checkVersionX()` runtime value have not been independently captured.
-Consequently, the exact Xray version and geo-database revisions remain **unknown**.
+The upstream tag's `gen_assets.sh` downloads:
 
-The following runtime compatibility points must not be treated as verified from the
-AAR fingerprint alone:
+- `geoip.dat` from
+  `https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat`
+- `geosite.dat` from
+  `https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat`
 
-- XHTTP `xmux` settings, including `hKeepAlivePeriod`.
-- `geosite:category-ads-all`, `geosite:instagram`, `geosite:facebook`, and
-  `geosite:category-ru` availability in the bundled domain database.
-- `geoip:ru` availability and database freshness.
+The download uses the mutable `latest` alias. The release tag does not pin a
+Loyalsoldier commit or release tag, and the historical upstream build log/release
+metadata does not record the downloaded asset hashes. Therefore the exact
+GeoIP/GeoSite database release, revision, generation date, and SHA-256 values
+inside this AAR are **not established**. Do not infer them from the AndroidLib
+release date.
 
-The Android configuration generator and unit tests can validate JSON shape and rule
-ordering, but only native initialization/connection smoke tests against this exact
-AAR can prove that the embedded core accepts the configuration. Record the runtime
-version returned by `Libv2ray.checkVersionX()`, extract the two data files from the
-AAR, and record their SHA-256 fingerprints before marking this verification complete.
+## Feature compatibility
+
+The pinned Xray-core source revision includes the XHTTP `XmuxConfig` schema.
+The field `hKeepAlivePeriod` is a first-class member of `xhttpSettings.xmux`,
+not a member of the arbitrary `extra` object. The Android generator now writes
+the mobile default at that schema location while retaining server-supplied
+`extra` values.
+
+The following still require an Android/native smoke test against the exact
+checked-in AAR before being marked runtime-verified:
+
+- XHTTP startup with `xmux.hKeepAlivePeriod` supplied by this client.
+- Presence of the `geosite:category-ru`, `geosite:category-ads-all`,
+  `geosite:instagram`, and `geosite:facebook` entries in the embedded
+  GeoSite database.
+- Presence and freshness of `geoip:ru` in the embedded GeoIP database.
+- End-to-end split-DNS leak behaviour on Wi-Fi, LTE/4G, dual-stack and IPv6-only
+  networks.
+
+JSON unit tests validate generation, field placement and routing precedence;
+they do not prove that the native core accepts a config or that DNS traffic is
+leak-free on a live network.
+
+## Reproducibility limits
+
+The source release and binary identity are tied to the exact upstream tag and
+Xray-core commit above. A byte-for-byte rebuild from that source has not been
+performed. The upstream build downloads GeoIP/GeoSite data from mutable
+`latest` URLs and installs `gomobile` using an unpinned `latest` revision.
+The Go module graph is pinned by the tagged `go.mod` and `go.sum`, but the
+entire build and embedded geo-data are not fully reproducible from the tag alone.
+
+The Android Gradle SBOM does not enumerate every Go package statically linked
+inside `libv2ray.aar`; an exhaustive native Go SBOM remains outside the current
+evidence.
+
+**Disposition:** upstream release identity, Xray-core dependency revision and
+AAR integrity fingerprint are verified. Geo-database revisions/hashes and
+native acceptance of the newly generated profiles remain **NOT VERIFIED**.
