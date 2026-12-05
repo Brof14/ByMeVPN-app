@@ -2,9 +2,16 @@ package com.example.bymevpn
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.bymevpn.data.api.VpnSessionConfig
+import com.example.bymevpn.vpn.VpnProfileMode
+import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import com.example.bymevpn.vpn.xray.XrayVpnEngine
+import libv2ray.CoreCallbackHandler
 import libv2ray.Libv2ray
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -17,4 +24,64 @@ class XrayNativeCoreSmokeTest {
         XrayVpnEngine.getInstance(context).initCoreEnv()
         assertNotNull(Libv2ray.checkVersionX())
     }
+    
+    @Test
+    fun bundledNativeCoreStartsAllVirtualProfileConfigurations() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        XrayVpnEngine.getInstance(context).initCoreEnv()
+
+        val version = Libv2ray.checkVersionX()
+        assertTrue("Unexpected native runtime version: $version", version.contains("Xray-core"))
+        android.util.Log.i("XrayNativeCoreSmokeTest", "Native runtime: $version")
+
+        val session = VpnSessionConfig(
+            protocol = "vless",
+            server = "127.0.0.1",
+            port = 443,
+            uuid = "11111111-2222-4333-8444-555555555555",
+            flow = "",
+            security = "reality",
+            serverName = "edge.example.org",
+            publicKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+            network = "xhttp",
+            transportPath = "/",
+            transportMode = "auto"
+        )
+
+        val profiles = listOf(
+            VpnProfileMode.FASTEST,
+            VpnProfileMode.MOBILE,
+            VpnProfileMode.AD_FREE
+        )
+
+        profiles.forEach { profile ->
+            val generated = XrayConfigGenerator.generateJson(
+                config = session,
+                bypassRussianTraffic = true,
+                dnsMode = "cloudflare",
+                adBlockingEnabled = profile == VpnProfileMode.AD_FREE,
+                blockQuic = profile == VpnProfileMode.MOBILE,
+                mobileMode = profile == VpnProfileMode.MOBILE
+            )
+            // Start the actual bundled core without binding Android's TUN or local
+            // SOCKS/HTTP ports. This validates native JSON/schema initialization,
+            // not live VPN egress or DNS leak behaviour.
+            generated.put("inbounds", JSONArray())
+            JSONObject(generated.toString())
+
+            val callback = object : CoreCallbackHandler {
+                override fun startup(): Long = 0L
+                override fun shutdown(): Long = 0L
+                override fun onEmitStatus(status: Long, msg: String?): Long = 0L
+            }
+            val controller = Libv2ray.newCoreController(callback)
+            try {
+                controller.startLoop(generated.toString(), 0)
+                assertTrue("Xray core did not start for $profile", controller.isRunning)
+            } finally {
+                if (controller.isRunning) controller.stopLoop()
+            }
+        }
+    }
+
 }
