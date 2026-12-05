@@ -469,8 +469,14 @@ object ApiJsonParsers {
             else -> rawNetwork
         }
         val xhttpObj = json.optJSONObject("xhttpSettings") ?: json.optJSONObject("xhttp_settings")
-        val extraObj = json.optJSONObject("extra") ?: json.optJSONObject("transport_extra")
-        val rawExtraStr = json.optString("extra").ifBlank { json.optString("transport_extra", "") }
+        val extraObj = json.optJSONObject("extra")
+            ?: json.optJSONObject("transport_extra")
+            ?: json.optJSONObject("transportExtra")
+        val rawExtraStr = json.optString("extra").ifBlank {
+            json.optString("transport_extra").ifBlank {
+                json.optString("transportExtra", "")
+            }
+        }
         val extraStr = when {
             xhttpObj != null -> JSONObject(xhttpObj.toString()).apply {
                 if (extraObj != null && !has("extra")) {
