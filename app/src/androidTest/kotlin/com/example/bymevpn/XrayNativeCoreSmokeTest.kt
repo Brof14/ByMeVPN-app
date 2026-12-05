@@ -14,6 +14,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.security.MessageDigest
 
 /** Real Android/JNI initialization smoke test; does not prove remote VPN connectivity. */
 @RunWith(AndroidJUnit4::class)
@@ -33,6 +35,22 @@ class XrayNativeCoreSmokeTest {
         val version = Libv2ray.checkVersionX()
         assertTrue("Unexpected native runtime version: $version", version.contains("Xray-core"))
         android.util.Log.i("XrayNativeCoreSmokeTest", "Native runtime: $version")
+
+        val embeddedAssetsDir = context.getDir("assets", android.content.Context.MODE_PRIVATE)
+        listOf("geoip.dat", "geosite.dat").forEach { assetName ->
+            val assetFile = File(embeddedAssetsDir, assetName)
+            assertTrue(
+                "Missing embedded Xray asset $assetName after AAR extraction",
+                assetFile.isFile && assetFile.length() > 0L
+            )
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(assetFile.readBytes())
+                .joinToString("") { byte -> "%02x".format(byte) }
+            android.util.Log.i(
+                "XrayNativeCoreSmokeTest",
+                "Embedded $assetName: bytes=${assetFile.length()}, sha256=$digest"
+            )
+        }
 
         val session = VpnSessionConfig(
             protocol = "vless",
