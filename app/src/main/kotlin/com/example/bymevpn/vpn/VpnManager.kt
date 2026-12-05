@@ -87,6 +87,11 @@ class VpnManager private constructor(private val context: Context) {
     private val subscriptionManager = SubscriptionManager.getInstance(context)
     private val settingsRepo = SettingsRepository.getInstance(context)
     private val engine = XrayVpnEngine.getInstance(context)
+    private val profileModePrefs = context.getSharedPreferences("vpn_profile_mode", Context.MODE_PRIVATE)
+    private val _selectedProfileMode = MutableStateFlow(
+        VpnProfileMode.fromStorageId(profileModePrefs.getString("selected_mode", null))
+    )
+    val selectedProfileMode: StateFlow<VpnProfileMode> = _selectedProfileMode.asStateFlow()
 
     private val _state = MutableStateFlow(VpnConnectionState.DISCONNECTED)
     val state: StateFlow<VpnConnectionState> = _state.asStateFlow()
@@ -179,25 +184,62 @@ class VpnManager private constructor(private val context: Context) {
         }
     }
 
-    suspend fun autoSelectFastestServer(): ServerNode? = withContext(Dispatchers.IO) {
+    suspend fun autoSelectFastestServer(): ServerNode? =
+        selectProfileMode(VpnProfileMode.FASTEST)
+
+    suspend fun selectProfileMode(mode: VpnProfileMode): ServerNode? = withContext(Dispatchers.IO) {
+        val previousMode = _selectedProfileMode.value
+        _selectedProfileMode.value = mode
+        profileModePrefs.edit().putString("selected_mode", mode.storageId).apply()
+
         automaticSelection = true
         _isAutomaticServerSelected.value = true
         storage.setAutomaticServerSelectionEnabled(true)
         storage.saveSelectedServerCode(null)
+
         val servers = _availableServers.value
         if (servers.isEmpty()) return@withContext null
+        val previousServerCode = _currentServer.value?.nodeCode
         val pings = refreshAllPings(force = true)
-
         val latestServers = _availableServers.value.ifEmpty { servers }
-        val winner = PingSelectionPolicy.pickBestServer(latestServers, pings)
+        val winner = PingSelectionPolicy.pickBestServer(profileCandidates(latestServers), pings)
+
         if (winner != null && (pings[winner.nodeCode] ?: winner.pingMs) <= 0) {
-            Log.i(TAG, "Automatic server selection used fallback node because latency probes did not produce a positive result")
+            Log.i(TAG, "Profile selection used fallback node because latency probes did not produce a positive result")
         }
-        winner?.also {
+        winner?.also { selected ->
             withContext(Dispatchers.Main) {
-                if (automaticSelection) applyServerSelection(it)
+                if (automaticSelection) {
+                    applyServerSelection(selected)
+                    // Applying a profile to the already active node still requires
+                    // regenerating the Xray config (DNS, ad filter, QUIC and xmux).
+                    if (previousMode != mode && previousServerCode == selected.nodeCode &&
+                        _state.value == VpnConnectionState.CONNECTED
+                    ) {
+                        switchJob?.cancel()
+                        switchJob = scope.launch {
+                            disconnectInternal()
+                            disconnectJob?.join()
+                            if (_currentServer.value?.nodeCode == selected.nodeCode) connect()
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private fun supportsXhttp(node: ServerNode): Boolean {
+        val advertised = node.network.trim().lowercase(java.util.Locale.ROOT)
+        if (advertised == "xhttp" || advertised == "splithttp") return true
+        val cached = storage.getServerConfig(node.nodeCode)?.network?.trim()?.lowercase(java.util.Locale.ROOT)
+        return cached == "xhttp" || cached == "splithttp"
+    }
+
+    private fun profileCandidates(servers: List<ServerNode>): List<ServerNode> {
+        if (_selectedProfileMode.value != VpnProfileMode.MOBILE) return servers
+        // Prefer XHTTP-capable nodes, but keep the profile usable on older backend
+        // responses and subscriptions that do not advertise transport metadata.
+        return servers.filter(::supportsXhttp).ifEmpty { servers }
     }
 
     suspend fun refreshAllPings(
@@ -366,7 +408,8 @@ class VpnManager private constructor(private val context: Context) {
                             )
                         }
                     }
-                }
+                },
+                profileMode = _selectedProfileMode.value
             )
             cachedPings + pings
         } finally {
@@ -424,7 +467,8 @@ class VpnManager private constructor(private val context: Context) {
             storage.setAutomaticServerSelectionEnabled(true)
             storage.saveSelectedServerCode(null)
         }
-        val defaultServer = preferred ?: PingSelectionPolicy.pickBestServer(sorted) ?: sorted.firstOrNull()
+        val defaultCandidates = profileCandidates(sorted)
+        val defaultServer = preferred ?: PingSelectionPolicy.pickBestServer(defaultCandidates) ?: sorted.firstOrNull()
         val currentCode = _currentServer.value?.nodeCode
         _currentServer.value = sorted.firstOrNull { it.nodeCode == currentCode } ?: defaultServer
         if (sorted.isNotEmpty() && !initialPingStarted) {
@@ -433,7 +477,7 @@ class VpnManager private constructor(private val context: Context) {
             automaticPingJob = scope.launch {
                 val pings = refreshAllPings(onlyWhenDisconnected = true)
                 if (automaticSelection && _state.value == VpnConnectionState.DISCONNECTED) {
-                    val winner = PingSelectionPolicy.pickBestServer(_availableServers.value, pings)
+                    val winner = PingSelectionPolicy.pickBestServer(profileCandidates(_availableServers.value), pings)
                     if (winner != null) applyServerSelection(winner)
                 }
             }
@@ -742,7 +786,7 @@ class VpnManager private constructor(private val context: Context) {
                 var targetServer = _currentServer.value
                 if (targetServer == null) {
                     val servers = loadServers().getOrThrow()
-                    targetServer = servers.firstOrNull()
+                    targetServer = profileCandidates(servers).firstOrNull()
                         ?: throw IllegalStateException(
                             if (com.example.bymevpn.data.LocaleManager.isRussian(context))
                                 "Не удалось получить список серверов"

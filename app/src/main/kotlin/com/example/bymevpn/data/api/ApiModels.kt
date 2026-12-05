@@ -425,8 +425,15 @@ object ApiJsonParsers {
                 else if (p.equals("vless", true)) "VLESS"
                 else "VPN"
             }
+            val configObject = obj.optJSONObject("config")
             val network = obj.optString("network").ifBlank {
-                obj.optJSONObject("config")?.optString("network", "").orEmpty()
+                configObject?.optString("network", "").orEmpty()
+            }.ifBlank {
+                obj.optString("transport").ifBlank {
+                    obj.optString("network_type").ifBlank {
+                        configObject?.optString("transport", "").orEmpty()
+                    }
+                }
             }
             val remarkStr = obj.optString("remark", "")
             val displayNameStr = obj.optString("display_name", "")
