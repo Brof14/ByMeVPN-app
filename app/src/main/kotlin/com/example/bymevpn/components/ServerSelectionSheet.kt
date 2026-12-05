@@ -46,6 +46,7 @@ import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ServerNode
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.AppGradients
+import com.example.bymevpn.vpn.VpnProfileMode
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +61,8 @@ fun ServerSelectionSheet(
     onRefresh: () -> Unit = {},
     onRefreshPing: () -> Unit = {},
     onSelectAuto: () -> Unit,
+    selectedProfileMode: VpnProfileMode = VpnProfileMode.FASTEST,
+    onSelectProfileMode: (VpnProfileMode) -> Unit = { onSelectAuto() },
     onSelectServer: (ServerNode) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -195,80 +198,102 @@ fun ServerSelectionSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(76.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(AppGradients.ActivePlanCard)
-                    .border(
-                        width = if (isAutoSelected) 1.5.dp else 1.dp,
-                        color = if (isAutoSelected) AppColors.BrandMint else AppColors.BorderAccent,
-                        shape = RoundedCornerShape(16.dp)
-                    )
-                    .selectable(selected = isAutoSelected, role = Role.RadioButton) {
-                        haptics.selection()
-                        onSelectAuto()
-                        dismissSheet()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                VpnProfileMode.values().forEach { mode ->
+                    val modeSelected = isAutoSelected && selectedProfileMode == mode
+                    val title = when (mode) {
+                        VpnProfileMode.FASTEST -> if (isRu) "🇪🇺 Авто · Самый быстрый" else "🇪🇺 Auto · Fastest"
+                        VpnProfileMode.MOBILE -> if (isRu) "🇪🇺 Авто · Мобильный интернет" else "🇪🇺 Auto · Mobile Internet"
+                        VpnProfileMode.AD_FREE -> if (isRu) "🇪🇺 Авто · Без рекламы" else "🇪🇺 Auto · Ad-free"
                     }
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(AppColors.BgSurfaceElevated)
-                        .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    SparkleStarIcon(color = AppColors.BrandMintBright, size = 20.dp)
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isRu) "Автоматически" else "Automatic",
-                        color = AppColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isAutoSelected) {
-                            selectedServer?.let { server ->
-                                val name = server.displayName.ifBlank { server.name }
-                                val ping = server.pingMs.takeIf { it > 0 }
-                                if (ping != null) {
-                                    if (isRu) "Выбран: $name · $ping мс" else "Selected: $name · $ping ms"
-                                } else {
-                                    if (isRu) "Выбран: $name" else "Selected: $name"
-                                }
-                            } ?: if (isRu) "Подбираем сервер…" else "Choosing a server…"
+                    val description = when (mode) {
+                        VpnProfileMode.FASTEST -> selectedServer?.let { server ->
+                            val ping = server.pingMs.takeIf { it > 0 }
+                            if (ping != null) {
+                                if (isRu) "Выбран: ${server.displayName.ifBlank { server.name }} · $ping мс"
+                                else "Selected: ${server.displayName.ifBlank { server.name }} · $ping ms"
+                            } else if (isRu) "Подбираем узел с минимальной задержкой…"
+                            else "Selecting the lowest-latency node…"
+                        } ?: if (isRu) "Подбирает узел с минимальной задержкой" else "Chooses the lowest-latency node"
+                        VpnProfileMode.MOBILE -> if (isRu) {
+                            "Приоритет XHTTP · блокировка UDP 443"
                         } else {
-                            if (isRu) "Подберём оптимальный маршрут" else "Auto-pick fastest route"
-                        },
-                        color = AppColors.TextSecondary,
-                        fontSize = 11.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                            "XHTTP preferred · UDP 443 blocked"
+                        }
+                        VpnProfileMode.AD_FREE -> if (isRu) {
+                            "Блокировка рекламы и трекеров"
+                        } else {
+                            "Blocks ads and trackers"
+                        }
+                    }
 
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(if (isAutoSelected) AppColors.BrandMint else Color.Transparent)
-                        .border(
-                            1.2.dp,
-                            if (isAutoSelected) AppColors.BrandMint else AppColors.TextMuted,
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isAutoSelected) {
-                        CheckmarkIcon(color = AppColors.BrandMintDark, size = 14.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(68.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AppGradients.ActivePlanCard)
+                            .border(
+                                width = if (modeSelected) 1.5.dp else 1.dp,
+                                color = if (modeSelected) AppColors.BrandMint else AppColors.BorderAccent,
+                                shape = RoundedCornerShape(16.dp)
+                            )
+                            .selectable(selected = modeSelected, role = Role.RadioButton) {
+                                haptics.selection()
+                                onSelectProfileMode(mode)
+                                dismissSheet()
+                            }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(AppColors.BgSurfaceElevated)
+                                .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            SparkleStarIcon(
+                                color = if (modeSelected) AppColors.BrandMintBright else AppColors.SkyBlue,
+                                size = 19.dp
+                            )
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                color = AppColors.TextPrimary,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = description,
+                                color = AppColors.TextSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(21.dp)
+                                .clip(CircleShape)
+                                .background(if (modeSelected) AppColors.BrandMint else Color.Transparent)
+                                .border(
+                                    1.2.dp,
+                                    if (modeSelected) AppColors.BrandMint else AppColors.TextMuted,
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (modeSelected) CheckmarkIcon(color = AppColors.BrandMintDark, size = 13.dp)
+                        }
                     }
                 }
             }

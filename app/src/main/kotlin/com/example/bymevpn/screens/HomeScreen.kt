@@ -88,6 +88,7 @@ import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.AppGradients
 import com.example.bymevpn.vpn.VpnConnectionState
 import com.example.bymevpn.vpn.VpnManager
+import com.example.bymevpn.vpn.VpnProfileMode
 import com.example.bymevpn.vpn.xray.XrayVpnEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -116,6 +117,7 @@ fun HomeScreen(
     val serversError by vpnManager.serversError.collectAsState()
     val isLoadingServers by vpnManager.isLoadingServers.collectAsState()
     val isAutoServerSelected by vpnManager.isAutomaticServerSelected.collectAsState()
+    val selectedProfileMode by vpnManager.selectedProfileMode.collectAsState()
 
     val subManager = remember { SubscriptionManager.getInstance(context) }
     val subscription by subManager.subscriptionStatus.collectAsState()
@@ -565,6 +567,8 @@ fun HomeScreen(
                 servers = availableServers,
                 selectedServer = currentServer,
                 isAutoSelected = isAutoServerSelected,
+                selectedProfileMode = selectedProfileMode,
+                onSelectProfileMode = { mode -> scope.launch { vpnManager.selectProfileMode(mode) } },
                 isLoading = isLoadingServers,
                 error = serversError,
                 onRefresh = { scope.launch { vpnManager.loadServers() } },
@@ -958,6 +962,13 @@ private fun HomeBottomDock(
     onSubscriptionClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val selectedProfileMode by VpnManager.getInstance(context).selectedProfileMode.collectAsState()
+    val profileHint = when (selectedProfileMode) {
+        VpnProfileMode.FASTEST -> if (isRu) "Не грузит на 4G/LTE — выберите «Мобильный интернет»" else "Poor on 4G/LTE? Choose “Mobile Internet”"
+        VpnProfileMode.MOBILE -> if (isRu) "Оптимизировано для нестабильного 4G/LTE" else "Optimized for unstable 4G/LTE"
+        VpnProfileMode.AD_FREE -> if (isRu) "Блокировка баннеров и трекеров" else "Banner and tracker blocking"
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -1029,6 +1040,14 @@ private fun HomeBottomDock(
                         )
                     }
                 }
+                Text(
+                    text = profileHint,
+                    color = AppColors.TextSoft,
+                    fontSize = 10.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 34.dp, top = 3.dp)
+                )
             }
 
             Box(

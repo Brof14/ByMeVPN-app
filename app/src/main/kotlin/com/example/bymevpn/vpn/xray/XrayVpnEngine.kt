@@ -120,7 +120,10 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
         config: VpnSessionConfig,
         tunFd: Int,
         bypassRussianTraffic: Boolean = true,
-        dnsMode: String = "cloudflare"
+        dnsMode: String = "cloudflare",
+        adBlockingEnabled: Boolean = false,
+        blockQuic: Boolean = false,
+        mobileMode: Boolean = false
     ): Result<Unit> = withContext(Dispatchers.IO) {
         var startupStage = "config"
         try {
@@ -137,7 +140,14 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
 
             initCoreEnv()
 
-            val xrayConfigJson = XrayConfigGenerator.generateString(config, bypassRussianTraffic = bypassRussianTraffic, dnsMode = dnsMode)
+            val xrayConfigJson = XrayConfigGenerator.generateString(
+                config = config,
+                bypassRussianTraffic = bypassRussianTraffic,
+                dnsMode = dnsMode,
+                adBlockingEnabled = adBlockingEnabled,
+                blockQuic = blockQuic,
+                mobileMode = mobileMode
+            )
             Log.d(TAG, "Starting Xray-core with TUN")
 
             // Stop any currently running instance first

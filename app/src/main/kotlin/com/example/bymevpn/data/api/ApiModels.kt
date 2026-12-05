@@ -425,8 +425,15 @@ object ApiJsonParsers {
                 else if (p.equals("vless", true)) "VLESS"
                 else "VPN"
             }
+            val configObject = obj.optJSONObject("config")
             val network = obj.optString("network").ifBlank {
-                obj.optJSONObject("config")?.optString("network", "").orEmpty()
+                configObject?.optString("network", "").orEmpty()
+            }.ifBlank {
+                obj.optString("transport").ifBlank {
+                    obj.optString("network_type").ifBlank {
+                        configObject?.optString("transport", "").orEmpty()
+                    }
+                }
             }
             val remarkStr = obj.optString("remark", "")
             val displayNameStr = obj.optString("display_name", "")
@@ -462,8 +469,14 @@ object ApiJsonParsers {
             else -> rawNetwork
         }
         val xhttpObj = json.optJSONObject("xhttpSettings") ?: json.optJSONObject("xhttp_settings")
-        val extraObj = json.optJSONObject("extra") ?: json.optJSONObject("transport_extra")
-        val rawExtraStr = json.optString("extra").ifBlank { json.optString("transport_extra", "") }
+        val extraObj = json.optJSONObject("extra")
+            ?: json.optJSONObject("transport_extra")
+            ?: json.optJSONObject("transportExtra")
+        val rawExtraStr = json.optString("extra").ifBlank {
+            json.optString("transport_extra").ifBlank {
+                json.optString("transportExtra", "")
+            }
+        }
         val extraStr = when {
             xhttpObj != null -> JSONObject(xhttpObj.toString()).apply {
                 if (extraObj != null && !has("extra")) {

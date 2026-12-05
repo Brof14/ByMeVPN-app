@@ -336,9 +336,15 @@ class SubscriptionManager private constructor(private val context: Context) {
             // A panel feed supplies node configurations, never an authenticated
             // account/device entitlement. Background imports from /servers must
             // not erase the signed snapshot while connect() is checking it.
+            // The profile selector prefers XHTTP based on the node list. Older
+            // subscription feeds may keep transport only in the per-node config.
+            val serversWithTransport = parsed.servers.map { node ->
+                val transport = parsed.configs[node.nodeCode]?.network.orEmpty()
+                if (node.network.isBlank() && transport.isNotBlank()) node.copy(network = transport) else node
+            }
             val saveResult = {
                 storage.saveServerConfigs(parsed.configs)
-                storage.saveServerNodes(parsed.servers)
+                storage.saveServerNodes(serversWithTransport)
                 if (trimmed.startsWith("https://", ignoreCase = true)) {
                     storage.saveSubscriptionUrl(trimmed, backendIssued = includeDeviceHeaders)
                     storage.setServerRefreshAttempt(System.currentTimeMillis())
