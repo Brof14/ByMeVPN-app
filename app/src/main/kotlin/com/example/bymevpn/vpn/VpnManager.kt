@@ -10,6 +10,7 @@ import android.net.VpnService
 import android.util.Log
 import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.api.ServerNode
+import com.example.bymevpn.data.api.VpnSessionConfig
 import com.example.bymevpn.data.settings.SettingsRepository
 import com.example.bymevpn.data.storage.SecureTokenStorage
 import com.example.bymevpn.data.subscription.SubscriptionManager
@@ -53,6 +54,7 @@ class VpnManager private constructor(private val context: Context) {
         private const val TAG = "VpnManager"
         private const val PING_CACHE_PREFS = "vpn_latency_cache"
         private const val PING_CACHE_PREFIX = "probe_"
+        private const val MAX_LEAST_PING_OUTBOUNDS = 8
 
         @Volatile
         private var INSTANCE: VpnManager? = null
@@ -228,19 +230,123 @@ class VpnManager private constructor(private val context: Context) {
         }
     }
 
-    private fun supportsXhttp(node: ServerNode): Boolean {
-        val advertised = node.network.trim().lowercase(java.util.Locale.ROOT)
-        if (advertised == "xhttp" || advertised == "splithttp") return true
-        val cached = storage.getServerConfig(node.nodeCode)?.network?.trim()?.lowercase(java.util.Locale.ROOT)
-        return cached == "xhttp" || cached == "splithttp"
+    private fun normalizedNetwork(value: String): String = when (value.trim().lowercase(java.util.Locale.ROOT)) {
+        "splithttp" -> "xhttp"
+        "raw" -> "raw"
+        else -> value.trim().lowercase(java.util.Locale.ROOT)
     }
 
-    private fun profileCandidates(servers: List<ServerNode>): List<ServerNode> {
-        if (_selectedProfileMode.value != VpnProfileMode.MOBILE) return servers
-        // Prefer XHTTP-capable nodes, but keep the profile usable on older backend
-        // responses and subscriptions that do not advertise transport metadata.
-        return servers.filter(::supportsXhttp).ifEmpty { servers }
+    private fun configSupportsProfile(
+        config: VpnSessionConfig,
+        mode: VpnProfileMode,
+        advertisedNetwork: String = ""
+    ): Boolean {
+        val protocol = config.protocol.trim().lowercase(java.util.Locale.ROOT)
+        val security = config.security.trim().lowercase(java.util.Locale.ROOT)
+        val network = normalizedNetwork(config.network).ifBlank {
+            normalizedNetwork(advertisedNetwork).ifBlank { "tcp" }
+        }
+        return when (mode) {
+            VpnProfileMode.FASTEST ->
+                protocol == "vless" && security == "reality" && network in setOf("tcp", "raw")
+            VpnProfileMode.MOBILE ->
+                protocol == "vless" && network == "xhttp"
+        }
     }
+
+    private fun supportsXhttp(node: ServerNode): Boolean {
+        val advertised = normalizedNetwork(node.network)
+        if (advertised == "xhttp") return true
+        val cached = storage.getServerConfig(node.nodeCode)?.network.orEmpty()
+        return normalizedNetwork(cached) == "xhttp"
+    }
+
+    private fun supportsTcpReality(node: ServerNode): Boolean {
+        storage.getServerConfig(node.nodeCode)?.let {
+            return configSupportsProfile(it, VpnProfileMode.FASTEST, node.network)
+        }
+        val network = normalizedNetwork(node.network).ifBlank { "tcp" }
+        return node.protocol.contains("Reality", ignoreCase = true) && network in setOf("tcp", "raw")
+    }
+
+    private fun profileCandidates(servers: List<ServerNode>): List<ServerNode> =
+        when (_selectedProfileMode.value) {
+            VpnProfileMode.FASTEST -> servers.filter(::supportsTcpReality)
+            VpnProfileMode.MOBILE -> servers.filter(::supportsXhttp)
+        }
+
+    /**
+     * Resolves a bounded, compatible outbound pool for Xray's leastPing balancer.
+     * The selected endpoint stays first as the deterministic fallback; other nodes
+     * are added only after their complete, profile-compatible configurations exist.
+     */
+    private suspend fun resolveBalancerCandidates(
+        primaryNode: ServerNode,
+        primaryConfig: VpnSessionConfig,
+        servers: List<ServerNode>,
+        externalProfile: Boolean
+    ): List<VpnSessionConfig> {
+        val mode = _selectedProfileMode.value
+        if (!automaticSelection || !configSupportsProfile(primaryConfig, mode, primaryNode.network)) return listOf(primaryConfig)
+
+        val candidates = profileCandidates(servers)
+            .filterNot { it.nodeCode == primaryNode.nodeCode }
+            .take(MAX_LEAST_PING_OUTBOUNDS - 1)
+        if (candidates.isEmpty()) return listOf(primaryConfig)
+
+        val accountToken = storage.getAccessToken().orEmpty()
+        val accountId = storage.getCachedUser()?.id.orEmpty()
+        val semaphore = Semaphore(3)
+        val resolved = coroutineScope {
+            candidates.map { node ->
+                async {
+                    semaphore.withPermit {
+                        val existing = storage.getServerConfig(
+                            node.nodeCode,
+                            allowStaleImportedConfig = externalProfile
+                        )
+                        val candidateConfig = if (existing != null) {
+                            existing
+                        } else if (externalProfile || accountToken.isBlank()) {
+                            null
+                        } else {
+                            try {
+                                val fresh = apiClient.createVpnSession(node.nodeCode)
+                                val saved = storage.withCurrentAccount(accountToken) {
+                                    if (storage.getCachedUser()?.id != accountId) false
+                                    else {
+                                        storage.saveServerConfig(node.nodeCode, fresh)
+                                        true
+                                    }
+                                }
+                                fresh.takeIf { saved == true }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                Log.w(TAG, "Skipping unavailable balancer candidate (" + error.javaClass.simpleName + ")")
+                                null
+                            }
+                        }
+                        node to candidateConfig
+                    }
+                }
+            }.awaitAll()
+        }
+
+        val primaryKey = configIdentity(primaryConfig)
+        val pool = resolved.mapNotNull { (node, candidate) ->
+            candidate?.takeIf { configSupportsProfile(it, mode, node.network) }
+        }
+            .distinctBy(::configIdentity)
+            .filterNot { configIdentity(it) == primaryKey }
+        return listOf(primaryConfig) + pool
+    }
+
+    private fun configIdentity(config: VpnSessionConfig): String =
+        listOf(
+            config.protocol, config.server, config.port.toString(), config.uuid,
+            config.security, config.network, config.serverName, config.publicKey, config.shortId
+        ).joinToString("\u0000")
 
     suspend fun refreshAllPings(
         onlyWhenDisconnected: Boolean = false,
@@ -786,12 +892,18 @@ class VpnManager private constructor(private val context: Context) {
                 var targetServer = _currentServer.value
                 if (targetServer == null) {
                     val servers = loadServers().getOrThrow()
-                    targetServer = profileCandidates(servers).firstOrNull()
+                    val selectableServers = if (automaticSelection) profileCandidates(servers) else servers
+                    targetServer = selectableServers.firstOrNull()
                         ?: throw IllegalStateException(
-                            if (com.example.bymevpn.data.LocaleManager.isRussian(context))
-                                "Не удалось получить список серверов"
-                            else
-                                "No servers available"
+                            if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "Нет доступных XHTTP-узлов для мобильного режима"
+                                else "Нет доступных TCP Reality-узлов для автоматического режима"
+                            } else {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "No XHTTP nodes are available for Mobile Internet mode"
+                                else "No TCP Reality nodes are available for Fastest mode"
+                            }
                         )
                     _currentServer.value = targetServer
                 }
@@ -831,10 +943,41 @@ class VpnManager private constructor(private val context: Context) {
                         )
                     }
                     val preferredCode = targetServer.nodeCode
-                    targetServer = mergedServers.firstOrNull { it.nodeCode == preferredCode }
-                        ?: latestServers.firstOrNull { it.nodeCode == preferredCode }
-                        ?: mergedServers.first()
+                    val selectableServers = if (automaticSelection) profileCandidates(mergedServers) else mergedServers
+                    targetServer = selectableServers.firstOrNull { it.nodeCode == preferredCode }
+                        ?: (if (automaticSelection) PingSelectionPolicy.pickBestServer(selectableServers)
+                        else mergedServers.firstOrNull { it.nodeCode == preferredCode })
+                        ?: throw IllegalStateException(
+                            if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "Нет доступных XHTTP-узлов для мобильного режима"
+                                else "Нет доступных TCP Reality-узлов для автоматического режима"
+                            } else {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "No XHTTP nodes are available for Mobile Internet mode"
+                                else "No TCP Reality nodes are available for Fastest mode"
+                            }
+                        )
                     setServers(mergedServers)
+                    _currentServer.value = targetServer
+                }
+
+                // A cached currentServer can predate the selected profile. Revalidate it
+                // even when the API refresh failed and the cached endpoint list is used.
+                if (automaticSelection && profileCandidates(_availableServers.value).none { it.nodeCode == targetServer.nodeCode }) {
+                    val compatibleServers = profileCandidates(_availableServers.value)
+                    targetServer = PingSelectionPolicy.pickBestServer(compatibleServers)
+                        ?: throw IllegalStateException(
+                            if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "Нет доступных XHTTP-узлов для мобильного режима"
+                                else "Нет доступных TCP Reality-узлов для автоматического режима"
+                            } else {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "No XHTTP nodes are available for Mobile Internet mode"
+                                else "No TCP Reality nodes are available for Fastest mode"
+                            }
+                        )
                     _currentServer.value = targetServer
                 }
 
@@ -892,12 +1035,22 @@ class VpnManager private constructor(private val context: Context) {
                     throw RuntimeException(msg, e)
                 }
 
-                // 5. Start foreground Android VpnService which builds TUN and launches native Xray-core
+                // 5. Resolve a bounded, compatible outbound pool for automatic profiles.
+                // Manual country selection intentionally remains a single-endpoint config.
+                val outboundPool = resolveBalancerCandidates(
+                    primaryNode = targetServer,
+                    primaryConfig = sessionConfig,
+                    servers = _availableServers.value.ifEmpty { storage.getServerNodes() },
+                    externalProfile = externalProfile
+                )
+
+                // 6. Start foreground Android VpnService and native Xray-core.
                 coroutineContext.ensureActive()
                 ByMeVpnService.start(
                     context = context,
                     server = targetServer,
-                    sessionConfig = sessionConfig
+                    sessionConfig = sessionConfig,
+                    candidateConfigs = outboundPool
                 )
 
             } catch (e: CancellationException) {

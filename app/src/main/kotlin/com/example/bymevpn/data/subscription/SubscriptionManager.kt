@@ -7,6 +7,7 @@ import com.example.bymevpn.data.api.ApiConfig
 import com.example.bymevpn.data.api.ApiError
 import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.api.SubscriptionStatus
+import com.example.bymevpn.data.api.ServerNode
 import com.example.bymevpn.data.storage.SecureTokenStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +85,39 @@ internal object SubscriptionFetchPolicy {
     }
 }
 
+
+/**
+ * The public manual picker intentionally exposes one primary non-XHTTP node per
+ * supported country. All subscription nodes remain stored for automatic pools.
+ */
+internal object ManualServerChoicesPolicy {
+    private data class CountryChoice(val code: String, val nameRu: String, val nameEn: String)
+
+    private val countries = listOf(
+        CountryChoice("DE", "Германия", "Germany"),
+        CountryChoice("PL", "Польша", "Poland"),
+        CountryChoice("ES", "Испания", "Spain")
+    )
+
+    fun select(
+        servers: List<ServerNode>,
+        isRussian: Boolean,
+        isXhttp: (ServerNode) -> Boolean
+    ): List<ServerNode> = countries.mapNotNull { country ->
+        servers.asSequence()
+            .filter { it.countryCode.trim().equals(country.code, ignoreCase = true) }
+            .filterNot(isXhttp)
+            .sortedWith(
+                compareBy<ServerNode> { if (it.protocol.contains("Reality", ignoreCase = true)) 0 else 1 }
+                    .thenBy { if (it.pingMs > 0) 0 else 1 }
+                    .thenBy { if (it.pingMs > 0) it.pingMs else Int.MAX_VALUE }
+                    .thenBy { it.nodeCode }
+            )
+            .firstOrNull()
+            ?.copy(displayName = if (isRussian) country.nameRu else country.nameEn)
+    }
+}
+
 /**
  * Manages the current subscription, offline entitlement evaluation, and trial activation.
  * Offline rule:
@@ -122,6 +156,18 @@ class SubscriptionManager private constructor(private val context: Context) {
 
     private val _lastRefreshError = MutableStateFlow<SubscriptionRefreshError?>(null)
     val lastRefreshError: StateFlow<SubscriptionRefreshError?> = _lastRefreshError.asStateFlow()
+
+    /**
+     * Returns the deliberately small public picker list. XHTTP nodes are kept in
+     * storage and remain available to the mobile automatic profile only.
+     */
+    fun getManualServerChoices(servers: List<ServerNode>, isRussian: Boolean): List<ServerNode> =
+        ManualServerChoicesPolicy.select(servers, isRussian) { node ->
+            val advertised = node.network.trim().lowercase(java.util.Locale.ROOT)
+            val configured = storage.getServerConfig(node.nodeCode)?.network.orEmpty()
+                .trim().lowercase(java.util.Locale.ROOT)
+            advertised in setOf("xhttp", "splithttp") || configured in setOf("xhttp", "splithttp")
+        }
 
     /**
      * Checks if the user is authorized to connect to VPN tunnels right now.

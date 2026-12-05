@@ -204,7 +204,6 @@ fun ServerSelectionSheet(
                     val title = when (mode) {
                         VpnProfileMode.FASTEST -> if (isRu) "🇪🇺 Авто · Самый быстрый" else "🇪🇺 Auto · Fastest"
                         VpnProfileMode.MOBILE -> if (isRu) "🇪🇺 Авто · Мобильный интернет" else "🇪🇺 Auto · Mobile Internet"
-                        VpnProfileMode.AD_FREE -> if (isRu) "🇪🇺 Авто · Без рекламы" else "🇪🇺 Auto · Ad-free"
                     }
                     val description = when (mode) {
                         VpnProfileMode.FASTEST -> selectedServer?.let { server ->
@@ -216,14 +215,9 @@ fun ServerSelectionSheet(
                             else "Selecting the lowest-latency node…"
                         } ?: if (isRu) "Подбирает узел с минимальной задержкой" else "Chooses the lowest-latency node"
                         VpnProfileMode.MOBILE -> if (isRu) {
-                            "Приоритет XHTTP · блокировка UDP 443"
+                            "Оптимизировано для нестабильного 4G/LTE"
                         } else {
-                            "XHTTP preferred · UDP 443 blocked"
-                        }
-                        VpnProfileMode.AD_FREE -> if (isRu) {
-                            "Блокировка рекламы и трекеров"
-                        } else {
-                            "Blocks ads and trackers"
+                            "Optimized for unstable 4G/LTE"
                         }
                     }
 

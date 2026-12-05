@@ -121,9 +121,11 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
         tunFd: Int,
         bypassRussianTraffic: Boolean = true,
         dnsMode: String = "cloudflare",
-        adBlockingEnabled: Boolean = false,
+        adBlockingEnabled: Boolean = true,
         blockQuic: Boolean = false,
-        mobileMode: Boolean = false
+        mobileMode: Boolean = false,
+        candidateConfigs: List<VpnSessionConfig> = listOf(config),
+        useLeastPingBalancer: Boolean = false
     ): Result<Unit> = withContext(Dispatchers.IO) {
         var startupStage = "config"
         try {
@@ -146,7 +148,9 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
                 dnsMode = dnsMode,
                 adBlockingEnabled = adBlockingEnabled,
                 blockQuic = blockQuic,
-                mobileMode = mobileMode
+                mobileMode = mobileMode,
+                candidateConfigs = candidateConfigs,
+                useLeastPingBalancer = useLeastPingBalancer
             )
             Log.d(TAG, "Starting Xray-core with TUN")
 

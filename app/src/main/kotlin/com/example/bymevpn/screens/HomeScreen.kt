@@ -120,6 +120,9 @@ fun HomeScreen(
     val selectedProfileMode by vpnManager.selectedProfileMode.collectAsState()
 
     val subManager = remember { SubscriptionManager.getInstance(context) }
+    val manualServerChoices = remember(availableServers, isRu) {
+        subManager.getManualServerChoices(availableServers, isRu)
+    }
     val subscription by subManager.subscriptionStatus.collectAsState()
     val isCheckingSubscription by subManager.isSyncing.collectAsState()
     val lastSubscriptionRefreshError by subManager.lastRefreshError.collectAsState()
@@ -564,7 +567,7 @@ fun HomeScreen(
         if (showServerSheet) {
             ServerSelectionSheet(
                 onDismissRequest = { showServerSheet = false },
-                servers = availableServers,
+                servers = manualServerChoices,
                 selectedServer = currentServer,
                 isAutoSelected = isAutoServerSelected,
                 selectedProfileMode = selectedProfileMode,
@@ -967,7 +970,6 @@ private fun HomeBottomDock(
     val profileHint = when (selectedProfileMode) {
         VpnProfileMode.FASTEST -> if (isRu) "Не грузит на 4G/LTE — выберите «Мобильный интернет»" else "Poor on 4G/LTE? Choose “Mobile Internet”"
         VpnProfileMode.MOBILE -> if (isRu) "Оптимизировано для нестабильного 4G/LTE" else "Optimized for unstable 4G/LTE"
-        VpnProfileMode.AD_FREE -> if (isRu) "Блокировка баннеров и трекеров" else "Banner and tracker blocking"
     }
     Column(
         modifier = modifier

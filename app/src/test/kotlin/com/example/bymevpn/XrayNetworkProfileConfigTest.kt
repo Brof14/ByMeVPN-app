@@ -52,7 +52,7 @@ class XrayNetworkProfileConfigTest {
     }
 
     @Test
-    fun metaRoutingPrecedesRussianBypassAndAdAndQuicRulesAreOptIn() {
+    fun metaRoutingPrecedesRussianBypassAndAdBlockingWhileQuicRemainsOptIn() {
         val enabled = XrayConfigGenerator.generateJson(
             config("tcp"),
             bypassRussianTraffic = true,
@@ -120,18 +120,87 @@ class XrayNetworkProfileConfigTest {
     }
 
     @Test
-    fun fastestAndAdFreeProfilesProduceValidJsonWithoutQuicBlocking() {
-        val fastest = XrayConfigGenerator.generateJson(config("tcp"))
-        val adFree = XrayConfigGenerator.generateJson(config("tcp"), adBlockingEnabled = true)
-        JSONObject(fastest.toString())
-        JSONObject(adFree.toString())
-        val rules = adFree.getJSONObject("routing").getJSONArray("rules")
-        assertTrue((0 until rules.length()).any {
-            rules.getJSONObject(it).optJSONArray("domain")?.toString()?.contains("category-ads-all") == true
-        })
+    fun adBlockingIsEnabledByDefaultAndCanBeDisabledForPartnerLinks() {
+        val defaultConfig = XrayConfigGenerator.generateJson(config("tcp"))
+        val disabledConfig = XrayConfigGenerator.generateJson(config("tcp"), adBlockingEnabled = false)
+        JSONObject(defaultConfig.toString())
+        JSONObject(disabledConfig.toString())
+
+        fun hasAdRule(json: JSONObject): Boolean {
+            val rules = json.getJSONObject("routing").getJSONArray("rules")
+            return (0 until rules.length()).any {
+                rules.getJSONObject(it).optJSONArray("domain")?.toString()?.contains("category-ads-all") == true &&
+                    rules.getJSONObject(it).optString("outboundTag") == "block"
+            }
+        }
+
+        assertTrue(hasAdRule(defaultConfig))
+        assertFalse(hasAdRule(disabledConfig))
+        val rules = defaultConfig.getJSONObject("routing").getJSONArray("rules")
         assertFalse((0 until rules.length()).any {
             rules.getJSONObject(it).optString("network") == "udp" &&
                 rules.getJSONObject(it).optString("port") == "443"
         })
+    }
+
+    @Test
+    fun fastestAndMobilePoolsEmitLeastPingBalancerAndBurstObservatory() {
+        val tcpPrimary = config("tcp")
+        val tcpSecondary = tcpPrimary.copy(server = "edge2.example.org", serverName = "edge2.example.org")
+        val fastest = XrayConfigGenerator.generateJson(
+            config = tcpPrimary,
+            candidateConfigs = listOf(tcpPrimary, tcpSecondary),
+            useLeastPingBalancer = true
+        )
+        JSONObject(fastest.toString())
+        assertPoolConfig(fastest, listOf("proxy-node-0", "proxy-node-1"))
+
+        val mobilePrimary = config("xhttp")
+        val mobileSecondary = mobilePrimary.copy(server = "mobile2.example.org", serverName = "mobile2.example.org")
+        val mobile = XrayConfigGenerator.generateJson(
+            config = mobilePrimary,
+            candidateConfigs = listOf(mobilePrimary, mobileSecondary),
+            useLeastPingBalancer = true,
+            mobileMode = true
+        )
+        JSONObject(mobile.toString())
+        assertPoolConfig(mobile, listOf("proxy-node-0", "proxy-node-1"))
+        val outbounds = mobile.getJSONArray("outbounds")
+        for (index in 0 until 2) {
+            val xhttp = outbounds.getJSONObject(index).getJSONObject("streamSettings").getJSONObject("xhttpSettings")
+            assertEquals(30, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+        }
+    }
+
+    @Test
+    fun aSingleCountryConfigDoesNotCreateAnUnnecessaryBalancer() {
+        val single = XrayConfigGenerator.generateJson(config("tcp"), useLeastPingBalancer = true)
+        JSONObject(single.toString())
+        assertFalse(single.has("burstObservatory"))
+        assertFalse(single.getJSONObject("routing").has("balancers"))
+        assertEquals("proxy", single.getJSONArray("outbounds").getJSONObject(0).getString("tag"))
+    }
+
+    private fun assertPoolConfig(json: JSONObject, expectedTags: List<String>) {
+        val outbounds = json.getJSONArray("outbounds")
+        assertEquals(expectedTags.size + 3, outbounds.length())
+        assertEquals(expectedTags, (0 until expectedTags.size).map { outbounds.getJSONObject(it).getString("tag") })
+
+        val observatory = json.getJSONObject("burstObservatory")
+        assertEquals("proxy-node-", observatory.getJSONArray("subjectSelector").getString(0))
+        val pingConfig = observatory.getJSONObject("pingConfig")
+        assertEquals("https://www.gstatic.com/generate_204", pingConfig.getString("destination"))
+        assertEquals("15s", pingConfig.getString("interval"))
+        assertEquals("3s", pingConfig.getString("timeout"))
+
+        val routing = json.getJSONObject("routing")
+        val balancers = routing.getJSONArray("balancers")
+        val balancer = balancers.getJSONObject(0)
+        assertEquals("proxy-balancer", balancer.getString("tag"))
+        assertEquals("proxy-node-", balancer.getJSONArray("selector").getString(0))
+        assertEquals("proxy-node-0", balancer.getString("fallbackTag"))
+        assertEquals("leastPing", balancer.getJSONObject("strategy").getString("type"))
+        val rules = routing.getJSONArray("rules")
+        assertTrue((0 until rules.length()).any { rules.getJSONObject(it).optString("balancerTag") == "proxy-balancer" })
     }
 }

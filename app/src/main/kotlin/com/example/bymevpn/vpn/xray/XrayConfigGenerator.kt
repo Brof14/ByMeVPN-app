@@ -20,10 +20,22 @@ object XrayConfigGenerator {
         config: VpnSessionConfig,
         bypassRussianTraffic: Boolean = false,
         dnsMode: String = "cloudflare",
-        adBlockingEnabled: Boolean = false,
+        adBlockingEnabled: Boolean = true,
         blockQuic: Boolean = false,
-        mobileMode: Boolean = false
+        mobileMode: Boolean = false,
+        candidateConfigs: List<VpnSessionConfig> = listOf(config),
+        useLeastPingBalancer: Boolean = false
     ): JSONObject {
+        val poolConfigs = (candidateConfigs.ifEmpty { listOf(config) })
+            .let { candidates -> if (candidates.firstOrNull() == config) candidates else listOf(config) + candidates }
+            .distinctBy { candidate ->
+                listOf(
+                    candidate.protocol, candidate.server, candidate.port, candidate.uuid,
+                    candidate.security, candidate.network, candidate.serverName, candidate.publicKey, candidate.shortId
+                ).joinToString("\u0000")
+            }
+            .take(8)
+        val balancingActive = useLeastPingBalancer && poolConfigs.size > 1
         val root = JSONObject()
 
         // 1. Log configuration
@@ -333,7 +345,50 @@ object XrayConfigGenerator {
             put("protocol", "blackhole")
         })
 
-        root.put("outbounds", outboundsArray)
+        if (balancingActive) {
+            val pooledOutbounds = JSONArray()
+            poolConfigs.forEachIndexed { index, candidate ->
+                val candidateOutbound = if (index == 0) {
+                    proxyOutbound
+                } else {
+                    generateJson(
+                        config = candidate,
+                        bypassRussianTraffic = bypassRussianTraffic,
+                        dnsMode = dnsMode,
+                        adBlockingEnabled = adBlockingEnabled,
+                        blockQuic = blockQuic,
+                        mobileMode = mobileMode,
+                        candidateConfigs = listOf(candidate),
+                        useLeastPingBalancer = false
+                    ).getJSONArray("outbounds").getJSONObject(0)
+                }
+                candidateOutbound.put("tag", "proxy-node-$index")
+                pooledOutbounds.put(candidateOutbound)
+            }
+            for (index in 1 until outboundsArray.length()) {
+                pooledOutbounds.put(outboundsArray.getJSONObject(index))
+            }
+            root.put("outbounds", pooledOutbounds)
+            root.put("burstObservatory", JSONObject().apply {
+                put("subjectSelector", JSONArray().put("proxy-node-"))
+                put("pingConfig", JSONObject().apply {
+                    put("destination", "https://www.gstatic.com/generate_204")
+                    put("interval", "15s")
+                    put("sampling", 1)
+                    put("timeout", "3s")
+                })
+            })
+        } else {
+            root.put("outbounds", outboundsArray)
+        }
+
+        fun routeViaProxy(rule: JSONObject) {
+            if (balancingActive) {
+                rule.put("balancerTag", "proxy-balancer")
+            } else {
+                rule.put("outboundTag", "proxy")
+            }
+        }
 
         // 6. Routing Rules
         val rulesArray = JSONArray().apply {
@@ -356,7 +411,7 @@ object XrayConfigGenerator {
             put(JSONObject().apply {
                 put("type", "field")
                 put("inboundTag", JSONArray().put("remote-doh"))
-                put("outboundTag", "proxy")
+                routeViaProxy(this)
             })
 
             // Blocking rules take precedence over destination exceptions.
@@ -389,7 +444,7 @@ object XrayConfigGenerator {
                     put("domain:cdninstagram.com")
                     put("domain:fbcdn.net")
                 })
-                put("outboundTag", "proxy")
+                routeViaProxy(this)
             })
 
             if (bypassRussianTraffic) {
@@ -423,13 +478,21 @@ object XrayConfigGenerator {
             put(JSONObject().apply {
                 put("type", "field")
                 put("network", "tcp,udp")
-                put("outboundTag", "proxy")
+                routeViaProxy(this)
             })
         }
 
         root.put("routing", JSONObject().apply {
             put("domainStrategy", "IPIfNonMatch")
             put("rules", rulesArray)
+            if (balancingActive) {
+                put("balancers", JSONArray().put(JSONObject().apply {
+                    put("tag", "proxy-balancer")
+                    put("selector", JSONArray().put("proxy-node-"))
+                    put("fallbackTag", "proxy-node-0")
+                    put("strategy", JSONObject().put("type", "leastPing"))
+                }))
+            }
         })
 
         return root
@@ -480,9 +543,11 @@ object XrayConfigGenerator {
         bypassRussianTraffic: Boolean = false,
         indentSpaces: Int = 2,
         dnsMode: String = "cloudflare",
-        adBlockingEnabled: Boolean = false,
+        adBlockingEnabled: Boolean = true,
         blockQuic: Boolean = false,
-        mobileMode: Boolean = false
+        mobileMode: Boolean = false,
+        candidateConfigs: List<VpnSessionConfig> = listOf(config),
+        useLeastPingBalancer: Boolean = false
     ): String {
         return generateJson(
             config = config,
@@ -490,7 +555,9 @@ object XrayConfigGenerator {
             dnsMode = dnsMode,
             adBlockingEnabled = adBlockingEnabled,
             blockQuic = blockQuic,
-            mobileMode = mobileMode
+            mobileMode = mobileMode,
+            candidateConfigs = candidateConfigs,
+            useLeastPingBalancer = useLeastPingBalancer
         ).toString(indentSpaces)
     }
 }

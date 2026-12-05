@@ -48,10 +48,29 @@ not a member of the arbitrary `extra` object. The Android generator now writes
 the mobile default at that schema location while retaining server-supplied
 `extra` values.
 
-The following still require an Android/native smoke test against the exact
-checked-in AAR before being marked runtime-verified:
+The pinned Xray-core revision contains the routing balancer's `leastPing`
+strategy and the `burstObservatory` implementation. ByMeVPN uses prefix-tagged
+candidate outbounds, a `leastPing` balancer, a deterministic fallback outbound,
+and a 15-second burst-observation interval with one sample and a 3-second timeout.
+The balancer selects a preferred outbound for new flows; it cannot move an
+already-established TCP/TLS flow to another node.
 
-- XHTTP startup with `xmux.hKeepAlivePeriod` supplied by this client.
+An Android emulator instrumentation test against the exact checked-in AAR
+now starts the native core with all of the following generated configurations:
+
+- A multi-outbound TCP Reality pool using `leastPing` + `burstObservatory`.
+- A multi-outbound XHTTP pool with `xmux.hKeepAlivePeriod: 30` and
+  `leastPing` + `burstObservatory`.
+- A single-country outbound without an unnecessary balancer.
+
+The smoke test ran on Android Emulator API 35 in GitHub Actions run
+`47555667491` for ByMeVPN commit
+`f37e8484c320a385cd6e365ac0b514bc4363433f`: all 7 instrumentation tests
+passed, with 0 skipped and 0 failed. This verifies native configuration startup,
+not live egress, live failover or DNS leak behaviour.
+
+The following still require independent verification:
+
 - Presence of the `geosite:category-ru`, `geosite:category-ads-all`,
   `geosite:instagram`, and `geosite:facebook` entries in the embedded
   GeoSite database.
@@ -76,6 +95,4 @@ The Android Gradle SBOM does not enumerate every Go package statically linked
 inside `libv2ray.aar`; an exhaustive native Go SBOM remains outside the current
 evidence.
 
-**Disposition:** upstream release identity, Xray-core dependency revision and
-AAR integrity fingerprint are verified. Geo-database revisions/hashes and
-native acceptance of the newly generated profiles remain **NOT VERIFIED**.
+**Disposition:** upstream release identity, Xray-core dependency revision, AAR integrity fingerprint and native startup of the generated profile/balancer configurations are verified. Geo-database revisions/hashes and live DNS/failover behaviour remain **NOT VERIFIED**.

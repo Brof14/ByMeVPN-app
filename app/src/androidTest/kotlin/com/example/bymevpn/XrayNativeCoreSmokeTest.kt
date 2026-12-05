@@ -3,7 +3,6 @@ package com.example.bymevpn
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.bymevpn.data.api.VpnSessionConfig
-import com.example.bymevpn.vpn.VpnProfileMode
 import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import com.example.bymevpn.vpn.xray.XrayVpnEngine
 import libv2ray.CoreCallbackHandler
@@ -66,24 +65,30 @@ class XrayNativeCoreSmokeTest {
             transportMode = "auto"
         )
 
-        val profiles = listOf(
-            VpnProfileMode.FASTEST,
-            VpnProfileMode.MOBILE,
-            VpnProfileMode.AD_FREE
+        val fastestTcp = session.copy(network = "tcp", flow = "xtls-rprx-vision")
+        val fastestTcpSecondary = fastestTcp.copy(server = "127.0.0.2", serverName = "edge2.example.org")
+        val mobileXhttp = session.copy(network = "xhttp", flow = "", transportMode = "auto")
+        val mobileXhttpSecondary = mobileXhttp.copy(server = "127.0.0.3", serverName = "edge3.example.org")
+        val scenarios = listOf(
+            Triple("fastest-pool", listOf(fastestTcp, fastestTcpSecondary), false),
+            Triple("mobile-xhttp-pool", listOf(mobileXhttp, mobileXhttpSecondary), true),
+            Triple("single-country", listOf(fastestTcp), false)
         )
 
-        profiles.forEach { profile ->
+        scenarios.forEach { (name, candidates, mobileMode) ->
             val generated = XrayConfigGenerator.generateJson(
-                config = session,
+                config = candidates.first(),
                 bypassRussianTraffic = true,
                 dnsMode = "cloudflare",
-                adBlockingEnabled = profile == VpnProfileMode.AD_FREE,
-                blockQuic = profile == VpnProfileMode.MOBILE,
-                mobileMode = profile == VpnProfileMode.MOBILE
+                adBlockingEnabled = true,
+                blockQuic = mobileMode,
+                mobileMode = mobileMode,
+                candidateConfigs = candidates,
+                useLeastPingBalancer = candidates.size > 1
             )
             // Start the actual bundled core without binding Android's TUN or local
             // SOCKS/HTTP ports. This validates native JSON/schema initialization,
-            // not live VPN egress or DNS leak behaviour.
+            // not live VPN egress, live failover or DNS leak behaviour.
             generated.put("inbounds", JSONArray())
             JSONObject(generated.toString())
 
@@ -95,7 +100,7 @@ class XrayNativeCoreSmokeTest {
             val controller = Libv2ray.newCoreController(callback)
             try {
                 controller.startLoop(generated.toString(), 0)
-                assertTrue("Xray core did not start for $profile", controller.isRunning)
+                assertTrue("Xray core did not start for $name", controller.isRunning)
             } finally {
                 if (controller.isRunning) controller.stopLoop()
             }

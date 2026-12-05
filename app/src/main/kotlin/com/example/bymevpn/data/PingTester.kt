@@ -91,7 +91,7 @@ object PingTester {
                             // Probe through the configured proxy outbound; never start a second TUN.
                             val generated = XrayConfigGenerator.generateJson(
                                 config = config,
-                                adBlockingEnabled = profileMode == VpnProfileMode.AD_FREE,
+                                adBlockingEnabled = true,
                                 blockQuic = profileMode == VpnProfileMode.MOBILE,
                                 mobileMode = profileMode == VpnProfileMode.MOBILE
                             )

@@ -238,6 +238,24 @@ fun AdvancedSettingsScreen(
                         },
                         showBottomDivider = true
                     )
+                    ByMeSettingRow(
+                        title = if (isRu) "Блокировка рекламы" else "Ad blocking",
+                        subtitle = if (isRu)
+                            "Для партнёрских ссылок отключите и переподключитесь"
+                        else
+                            "Turn off, then reconnect for partner links",
+                        icon = { ShieldSecurityIcon(color = AppColors.SkyBlue, size = 20.dp) },
+                        trailing = {
+                            ByMeToggle(
+                                checked = settings.adBlockingEnabled,
+                                onCheckedChange = { checked ->
+                                    haptics.selection()
+                                    scope.launch { settingsRepo.updateAdBlocking(checked) }
+                                }
+                            )
+                        },
+                        showBottomDivider = true
+                    )
                     val excludedCount = settings.excludedApps.size
                     val splitSubtitle = when {
                         settings.splitTunnelingEnabled && excludedCount > 0 ->

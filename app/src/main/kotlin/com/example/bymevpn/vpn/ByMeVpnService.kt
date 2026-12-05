@@ -82,11 +82,20 @@ class ByMeVpnService : VpnService() {
         @Volatile
         var pendingSessionConfig: VpnSessionConfig? = null
 
-        fun start(context: Context, server: ServerNode, sessionConfig: VpnSessionConfig) {
+        @Volatile
+        var pendingSessionConfigs: List<VpnSessionConfig> = emptyList()
+
+        fun start(
+            context: Context,
+            server: ServerNode,
+            sessionConfig: VpnSessionConfig,
+            candidateConfigs: List<VpnSessionConfig> = listOf(sessionConfig)
+        ) {
             val epoch = synchronized(this) {
                 requestEpoch += 1
                 activeServer = server
                 pendingSessionConfig = sessionConfig
+                pendingSessionConfigs = candidateConfigs.ifEmpty { listOf(sessionConfig) }.toList()
                 requestEpoch
             }
             val intent = Intent(context, ByMeVpnService::class.java).apply {
@@ -331,15 +340,21 @@ class ByMeVpnService : VpnService() {
                     Log.i(TAG, "TUN interface established (fd=$tunFd). Starting native Xray-core...")
 
                     val engine = XrayVpnEngine.getInstance(applicationContext)
-                    val profileMode = VpnManager.getInstance(applicationContext).selectedProfileMode.value
+                    val vpnManager = VpnManager.getInstance(applicationContext)
+                    val profileMode = vpnManager.selectedProfileMode.value
+                    val mobileProfile = vpnManager.isAutomaticServerSelected.value &&
+                        profileMode == VpnProfileMode.MOBILE
+                    val candidateConfigs = pendingSessionConfigs.ifEmpty { listOf(config) }
                     val result = engine.startTunnel(
                         config = config,
                         tunFd = tunFd,
                         bypassRussianTraffic = settings.bypassRussianTraffic,
                         dnsMode = settings.dnsMode,
-                        adBlockingEnabled = profileMode == VpnProfileMode.AD_FREE,
-                        blockQuic = profileMode == VpnProfileMode.MOBILE,
-                        mobileMode = profileMode == VpnProfileMode.MOBILE
+                        adBlockingEnabled = settings.adBlockingEnabled,
+                        blockQuic = mobileProfile,
+                        mobileMode = mobileProfile,
+                        candidateConfigs = candidateConfigs,
+                        useLeastPingBalancer = candidateConfigs.size > 1
                     )
 
                     if (connectEpoch != requestEpoch) {
@@ -392,6 +407,7 @@ class ByMeVpnService : VpnService() {
                     tunnelConnectedElapsedRealtimeMs = 0L
                     activeServer = null
                     pendingSessionConfig = null
+                    pendingSessionConfigs = emptyList()
                     VpnManager.getInstance(applicationContext).onTunnelDisconnected()
                   }
                 }

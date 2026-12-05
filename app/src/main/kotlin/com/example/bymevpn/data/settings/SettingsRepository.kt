@@ -26,7 +26,8 @@ data class AppSettings(
     val language: String = "system", // ru | en | system
     val showSpeedInNotification: Boolean = true,
     val connectionNotifications: Boolean = true,
-    val dnsMode: String = "cloudflare" // cloudflare | adguard | google
+    val dnsMode: String = "cloudflare", // cloudflare | adguard | google
+    val adBlockingEnabled: Boolean = true
 )
 
 class SettingsRepository(private val context: Context) {
@@ -45,6 +46,7 @@ class SettingsRepository(private val context: Context) {
         private val KEY_SHOW_SPEED = booleanPreferencesKey("show_speed")
         private val KEY_NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
         private val KEY_DNS_MODE = stringPreferencesKey("dns_mode")
+        private val KEY_AD_BLOCKING = booleanPreferencesKey("ad_blocking_enabled")
 
         @Volatile
         private var INSTANCE: SettingsRepository? = null
@@ -68,12 +70,17 @@ class SettingsRepository(private val context: Context) {
             language = prefs[KEY_LANGUAGE] ?: "system",
             showSpeedInNotification = prefs[KEY_SHOW_SPEED] ?: true,
             connectionNotifications = prefs[KEY_NOTIF_ENABLED] ?: true,
-            dnsMode = prefs[KEY_DNS_MODE] ?: "cloudflare"
+            dnsMode = prefs[KEY_DNS_MODE] ?: "cloudflare",
+            adBlockingEnabled = prefs[KEY_AD_BLOCKING] ?: true
         )
     }
 
     suspend fun updateDnsMode(mode: String) {
         context.dataStore.edit { it[KEY_DNS_MODE] = mode }
+    }
+
+    suspend fun updateAdBlocking(enabled: Boolean) {
+        context.dataStore.edit { it[KEY_AD_BLOCKING] = enabled }
     }
 
     suspend fun updateBypassRussianTraffic(enabled: Boolean) {
