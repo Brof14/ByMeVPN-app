@@ -2,6 +2,7 @@ package com.example.bymevpn.data
 
 import com.example.bymevpn.data.api.VpnSessionConfig
 import com.example.bymevpn.vpn.PingSelectionPolicy
+import com.example.bymevpn.vpn.VpnProfileMode
 import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +26,8 @@ object PingTester {
     internal const val MAX_CONCURRENT_PROBES = 4
     private const val PER_URL_TIMEOUT_MS = 2_400L
     private val probeUrls = listOf(
-        "https://cp.cloudflare.com/generate_204",
-        "https://www.google.com/generate_204"
+        "https://www.gstatic.com/generate_204",
+        "https://cp.cloudflare.com/generate_204"
     )
     private val nativeProbeExecutor = ThreadPoolExecutor(
         MAX_CONCURRENT_PROBES * probeUrls.size,
@@ -76,7 +77,8 @@ object PingTester {
     suspend fun measureTunnelDelays(
         targets: List<Pair<String, VpnSessionConfig>>,
         onChecking: suspend (String) -> Unit = {},
-        onMeasured: suspend (String, Int) -> Unit = { _, _ -> }
+        onMeasured: suspend (String, Int) -> Unit = { _, _ -> },
+        profileMode: VpnProfileMode = VpnProfileMode.FASTEST
     ): Map<String, Int> = withContext(Dispatchers.IO) {
         val semaphore = Semaphore(MAX_CONCURRENT_PROBES)
         coroutineScope {
@@ -87,7 +89,12 @@ object PingTester {
                         onChecking(nodeCode)
                         val delay = try {
                             // Probe through the configured proxy outbound; never start a second TUN.
-                            val generated = XrayConfigGenerator.generateJson(config)
+                            val generated = XrayConfigGenerator.generateJson(
+                                config = config,
+                                adBlockingEnabled = profileMode == VpnProfileMode.AD_FREE,
+                                blockQuic = profileMode == VpnProfileMode.MOBILE,
+                                mobileMode = profileMode == VpnProfileMode.MOBILE
+                            )
                             val outbound = generated.getJSONArray("outbounds").getJSONObject(0)
                             val probeConfig = JSONObject().put("outbounds", JSONArray().put(outbound)).toString()
                             val samples = probeTargetUrlsConcurrently { url ->
