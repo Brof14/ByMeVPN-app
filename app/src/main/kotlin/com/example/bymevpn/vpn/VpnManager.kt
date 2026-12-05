@@ -236,10 +236,16 @@ class VpnManager private constructor(private val context: Context) {
         else -> value.trim().lowercase(java.util.Locale.ROOT)
     }
 
-    private fun configSupportsProfile(config: VpnSessionConfig, mode: VpnProfileMode): Boolean {
+    private fun configSupportsProfile(
+        config: VpnSessionConfig,
+        mode: VpnProfileMode,
+        advertisedNetwork: String = ""
+    ): Boolean {
         val protocol = config.protocol.trim().lowercase(java.util.Locale.ROOT)
         val security = config.security.trim().lowercase(java.util.Locale.ROOT)
-        val network = normalizedNetwork(config.network.ifBlank { "tcp" })
+        val network = normalizedNetwork(config.network).ifBlank {
+            normalizedNetwork(advertisedNetwork).ifBlank { "tcp" }
+        }
         return when (mode) {
             VpnProfileMode.FASTEST ->
                 protocol == "vless" && security == "reality" && network in setOf("tcp", "raw")
@@ -256,7 +262,9 @@ class VpnManager private constructor(private val context: Context) {
     }
 
     private fun supportsTcpReality(node: ServerNode): Boolean {
-        storage.getServerConfig(node.nodeCode)?.let { return configSupportsProfile(it, VpnProfileMode.FASTEST) }
+        storage.getServerConfig(node.nodeCode)?.let {
+            return configSupportsProfile(it, VpnProfileMode.FASTEST, node.network)
+        }
         val network = normalizedNetwork(node.network).ifBlank { "tcp" }
         return node.protocol.contains("Reality", ignoreCase = true) && network in setOf("tcp", "raw")
     }
@@ -279,7 +287,7 @@ class VpnManager private constructor(private val context: Context) {
         externalProfile: Boolean
     ): List<VpnSessionConfig> {
         val mode = _selectedProfileMode.value
-        if (!automaticSelection || !configSupportsProfile(primaryConfig, mode)) return listOf(primaryConfig)
+        if (!automaticSelection || !configSupportsProfile(primaryConfig, mode, primaryNode.network)) return listOf(primaryConfig)
 
         val candidates = profileCandidates(servers)
             .filterNot { it.nodeCode == primaryNode.nodeCode }
@@ -297,33 +305,38 @@ class VpnManager private constructor(private val context: Context) {
                             node.nodeCode,
                             allowStaleImportedConfig = externalProfile
                         )
-                        if (existing != null) return@withPermit existing
-                        if (externalProfile || accountToken.isBlank()) return@withPermit null
-
-                        try {
-                            val fresh = apiClient.createVpnSession(node.nodeCode)
-                            val saved = storage.withCurrentAccount(accountToken) {
-                                if (storage.getCachedUser()?.id != accountId) false
-                                else {
-                                    storage.saveServerConfig(node.nodeCode, fresh)
-                                    true
-                                }
-                            }
-                            fresh.takeIf { saved == true }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Exception) {
-                            Log.w(TAG, "Skipping unavailable balancer candidate (" + error.javaClass.simpleName + ")")
+                        val candidateConfig = if (existing != null) {
+                            existing
+                        } else if (externalProfile || accountToken.isBlank()) {
                             null
+                        } else {
+                            try {
+                                val fresh = apiClient.createVpnSession(node.nodeCode)
+                                val saved = storage.withCurrentAccount(accountToken) {
+                                    if (storage.getCachedUser()?.id != accountId) false
+                                    else {
+                                        storage.saveServerConfig(node.nodeCode, fresh)
+                                        true
+                                    }
+                                }
+                                fresh.takeIf { saved == true }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                Log.w(TAG, "Skipping unavailable balancer candidate (" + error.javaClass.simpleName + ")")
+                                null
+                            }
                         }
+                        node to candidateConfig
                     }
                 }
             }.awaitAll()
         }
 
         val primaryKey = configIdentity(primaryConfig)
-        val pool = resolved.filterNotNull()
-            .filter { configSupportsProfile(it, mode) }
+        val pool = resolved.mapNotNull { (node, candidate) ->
+            candidate?.takeIf { configSupportsProfile(it, mode, node.network) }
+        }
             .distinctBy(::configIdentity)
             .filterNot { configIdentity(it) == primaryKey }
         return listOf(primaryConfig) + pool
