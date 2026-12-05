@@ -932,14 +932,39 @@ class VpnManager private constructor(private val context: Context) {
                     val preferredCode = targetServer.nodeCode
                     val selectableServers = if (automaticSelection) profileCandidates(mergedServers) else mergedServers
                     targetServer = selectableServers.firstOrNull { it.nodeCode == preferredCode }
-                        ?: if (automaticSelection) PingSelectionPolicy.pickBestServer(selectableServers)
-                        else mergedServers.firstOrNull { it.nodeCode == preferredCode }
-                    ?: throw IllegalStateException(
-                        if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
-                            "No XHTTP nodes are available for Mobile Internet mode"
-                        else "No TCP Reality nodes are available for Fastest mode"
-                    )
+                        ?: (if (automaticSelection) PingSelectionPolicy.pickBestServer(selectableServers)
+                        else mergedServers.firstOrNull { it.nodeCode == preferredCode })
+                        ?: throw IllegalStateException(
+                            if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "Нет доступных XHTTP-узлов для мобильного режима"
+                                else "Нет доступных TCP Reality-узлов для автоматического режима"
+                            } else {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "No XHTTP nodes are available for Mobile Internet mode"
+                                else "No TCP Reality nodes are available for Fastest mode"
+                            }
+                        )
                     setServers(mergedServers)
+                    _currentServer.value = targetServer
+                }
+
+                // A cached currentServer can predate the selected profile. Revalidate it
+                // even when the API refresh failed and the cached endpoint list is used.
+                if (automaticSelection && profileCandidates(_availableServers.value).none { it.nodeCode == targetServer.nodeCode }) {
+                    val compatibleServers = profileCandidates(_availableServers.value)
+                    targetServer = PingSelectionPolicy.pickBestServer(compatibleServers)
+                        ?: throw IllegalStateException(
+                            if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "Нет доступных XHTTP-узлов для мобильного режима"
+                                else "Нет доступных TCP Reality-узлов для автоматического режима"
+                            } else {
+                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                    "No XHTTP nodes are available for Mobile Internet mode"
+                                else "No TCP Reality nodes are available for Fastest mode"
+                            }
+                        )
                     _currentServer.value = targetServer
                 }
 
