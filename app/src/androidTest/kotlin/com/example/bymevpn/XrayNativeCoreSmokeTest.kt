@@ -3,7 +3,6 @@ package com.example.bymevpn
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.bymevpn.data.api.VpnSessionConfig
-import com.example.bymevpn.vpn.VpnProfileMode
 import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import com.example.bymevpn.vpn.xray.XrayVpnEngine
 import libv2ray.CoreCallbackHandler

@@ -52,7 +52,7 @@ class XrayNetworkProfileConfigTest {
     }
 
     @Test
-    fun metaRoutingPrecedesRussianBypassAndAdAndQuicRulesAreOptIn() {
+    fun metaRoutingPrecedesRussianBypassAndAdBlockingWhileQuicRemainsOptIn() {
         val enabled = XrayConfigGenerator.generateJson(
             config("tcp"),
             bypassRussianTraffic = true,

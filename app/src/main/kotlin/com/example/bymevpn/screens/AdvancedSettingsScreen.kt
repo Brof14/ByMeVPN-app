@@ -241,9 +241,9 @@ fun AdvancedSettingsScreen(
                     ByMeSettingRow(
                         title = if (isRu) "Блокировка рекламы" else "Ad blocking",
                         subtitle = if (isRu)
-                            "Отключите для партнёрских и кэшбэк-ссылок"
+                            "Для партнёрских ссылок отключите и переподключитесь"
                         else
-                            "Turn off for partner and cashback links",
+                            "Turn off, then reconnect for partner links",
                         icon = { ShieldSecurityIcon(color = AppColors.SkyBlue, size = 20.dp) },
                         trailing = {
                             ByMeToggle(

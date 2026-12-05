@@ -163,9 +163,10 @@ class SubscriptionManager private constructor(private val context: Context) {
      */
     fun getManualServerChoices(servers: List<ServerNode>, isRussian: Boolean): List<ServerNode> =
         ManualServerChoicesPolicy.select(servers, isRussian) { node ->
-            val network = node.network.trim().lowercase(java.util.Locale.ROOT)
-                .ifBlank { storage.getServerConfig(node.nodeCode)?.network.orEmpty().trim().lowercase(java.util.Locale.ROOT) }
-            network == "xhttp" || network == "splithttp"
+            val advertised = node.network.trim().lowercase(java.util.Locale.ROOT)
+            val configured = storage.getServerConfig(node.nodeCode)?.network.orEmpty()
+                .trim().lowercase(java.util.Locale.ROOT)
+            advertised in setOf("xhttp", "splithttp") || configured in setOf("xhttp", "splithttp")
         }
 
     /**

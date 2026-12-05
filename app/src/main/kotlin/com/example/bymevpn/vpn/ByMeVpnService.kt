@@ -340,7 +340,10 @@ class ByMeVpnService : VpnService() {
                     Log.i(TAG, "TUN interface established (fd=$tunFd). Starting native Xray-core...")
 
                     val engine = XrayVpnEngine.getInstance(applicationContext)
-                    val profileMode = VpnManager.getInstance(applicationContext).selectedProfileMode.value
+                    val vpnManager = VpnManager.getInstance(applicationContext)
+                    val profileMode = vpnManager.selectedProfileMode.value
+                    val mobileProfile = vpnManager.isAutomaticServerSelected.value &&
+                        profileMode == VpnProfileMode.MOBILE
                     val candidateConfigs = pendingSessionConfigs.ifEmpty { listOf(config) }
                     val result = engine.startTunnel(
                         config = config,
@@ -348,8 +351,8 @@ class ByMeVpnService : VpnService() {
                         bypassRussianTraffic = settings.bypassRussianTraffic,
                         dnsMode = settings.dnsMode,
                         adBlockingEnabled = settings.adBlockingEnabled,
-                        blockQuic = profileMode == VpnProfileMode.MOBILE,
-                        mobileMode = profileMode == VpnProfileMode.MOBILE,
+                        blockQuic = mobileProfile,
+                        mobileMode = mobileProfile,
                         candidateConfigs = candidateConfigs,
                         useLeastPingBalancer = candidateConfigs.size > 1
                     )
