@@ -203,9 +203,6 @@ jobs:
 
           **Ограничение балансировки:** смена preferred outbound применяется к новым соединениям; уже установленные TCP/TLS-сессии не мигрируют между серверами без переподключения.
 
-          **Для установки напрямую:** скачайте универсальный APK — файл `ByMeVPN-v...apk` без суффикса архитектуры. Для меньшего размера можно выбрать `arm64-v8a`.
-
-          Файл `.aab` предназначен для Google Play Console, а не для ручной установки. SHA256, SBOM, сведения о native runtime и `update.json` приложены к релизу.
           EOF
           gh release create "v$VERSION" dist/*.apk dist/*.aab dist/update.json \
             dist/SHA256SUMS.txt dist/*-sbom.cdx.json dist/*-native-runtime-provenance.md \
