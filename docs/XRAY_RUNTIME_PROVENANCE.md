@@ -48,10 +48,18 @@ not a member of the arbitrary `extra` object. The Android generator now writes
 the mobile default at that schema location while retaining server-supplied
 `extra` values.
 
+The pinned Xray-core revision contains the routing balancer's `leastPing`
+strategy and the `burstObservatory` implementation. ByMeVPN uses prefix-tagged
+candidate outbounds, a `leastPing` balancer, a deterministic fallback outbound,
+and a 15-second burst-observation interval with one sample and a 3-second timeout.
+The balancer selects a preferred outbound for new flows; it cannot move an
+already-established TCP/TLS flow to another node.
+
 The following still require an Android/native smoke test against the exact
 checked-in AAR before being marked runtime-verified:
 
 - XHTTP startup with `xmux.hKeepAlivePeriod` supplied by this client.
+- Native startup of the generated `leastPing` + `burstObservatory` configurations.
 - Presence of the `geosite:category-ru`, `geosite:category-ads-all`,
   `geosite:instagram`, and `geosite:facebook` entries in the embedded
   GeoSite database.

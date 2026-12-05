@@ -6,8 +6,7 @@ package com.example.bymevpn.vpn
  */
 enum class VpnProfileMode(val storageId: String) {
     FASTEST("fastest"),
-    MOBILE("mobile"),
-    AD_FREE("ad_free");
+    MOBILE("mobile");
 
     companion object {
         fun fromStorageId(value: String?): VpnProfileMode =
