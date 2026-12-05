@@ -16,7 +16,14 @@ object XrayConfigGenerator {
     /**
      * Generates a complete, valid Xray JSON client config object from VpnSessionConfig.
      */
-    fun generateJson(config: VpnSessionConfig, bypassRussianTraffic: Boolean = false, dnsMode: String = "cloudflare"): JSONObject {
+    fun generateJson(
+        config: VpnSessionConfig,
+        bypassRussianTraffic: Boolean = false,
+        dnsMode: String = "cloudflare",
+        adBlockingEnabled: Boolean = false,
+        blockQuic: Boolean = false,
+        mobileMode: Boolean = false
+    ): JSONObject {
         val root = JSONObject()
 
         // 1. Log configuration
@@ -25,16 +32,31 @@ object XrayConfigGenerator {
             put("access", "none")
         })
 
-        // 2. DNS configuration (Fast UDP DNS routed via proxy, UseIPv4 prevents AAAA hangs)
+        // 2. Split DNS. DNS server tags are inbound tags for their internal
+        // resolver connections: RU DNS is routed directly, remote DoH strictly
+        // through the proxy outbound.
+        val remoteDoh = when (dnsMode.trim().lowercase(java.util.Locale.ROOT)) {
+            "google" -> "https://8.8.8.8/dns-query"
+            "adguard" -> "https://dns.adguard-dns.com/dns-query"
+            else -> "https://1.1.1.1/dns-query"
+        }
         root.put("dns", JSONObject().apply {
             put("servers", JSONArray().apply {
-                when (dnsMode) {
-                    "adguard" -> { put("94.140.14.14"); put("94.140.15.15") }
-                    "google" -> { put("8.8.8.8"); put("8.8.4.4") }
-                    else -> { put("1.1.1.1"); put("8.8.8.8"); put("77.88.8.8") }
+                listOf("77.88.8.8", "77.88.8.1").forEach { resolver ->
+                    put(JSONObject().apply {
+                        put("address", resolver)
+                        put("domains", JSONArray().put("geosite:category-ru"))
+                        // Xray's JSON field is named expectedIPs (not expectIPs).
+                        put("expectedIPs", JSONArray().put("geoip:ru"))
+                        put("tag", "ru-dns")
+                    })
                 }
+                put(JSONObject().apply {
+                    put("address", remoteDoh)
+                    put("tag", "remote-doh")
+                })
             })
-            put("queryStrategy", "UseIPv4")
+            put("queryStrategy", "UseIP")
         })
 
         // 3. Stats & Policy
@@ -82,6 +104,7 @@ object XrayConfigGenerator {
                     put("destOverride", JSONArray().apply {
                         put("http")
                         put("tls")
+                        put("quic")
                     })
                     put("routeOnly", true)
                 })
@@ -103,6 +126,7 @@ object XrayConfigGenerator {
                     put("destOverride", JSONArray().apply {
                         put("http")
                         put("tls")
+                        put("quic")
                     })
                     put("routeOnly", true)
                 })
@@ -116,6 +140,15 @@ object XrayConfigGenerator {
                 put("protocol", "http")
                 put("settings", JSONObject().apply {
                     put("userLevel", 8)
+                })
+                put("sniffing", JSONObject().apply {
+                    put("enabled", true)
+                    put("destOverride", JSONArray().apply {
+                        put("http")
+                        put("tls")
+                        put("quic")
+                    })
+                    put("routeOnly", true)
                 })
             })
         }
@@ -231,7 +264,7 @@ object XrayConfigGenerator {
                         })
                     }
                     if (network == "xhttp") {
-                        put("xhttpSettings", buildXhttpSettings(config))
+                        put("xhttpSettings", buildXhttpSettings(config, mobileMode))
                     }
                     if (network == "ws") {
                         put("wsSettings", JSONObject().apply {
@@ -313,7 +346,51 @@ object XrayConfigGenerator {
                 put("outboundTag", "dns-out")
             })
 
-            // Do not block UDP/443 globally: some applications require QUIC and have no TCP fallback.
+            // Explicitly route resolver traffic: the RU DNS upstream is direct,
+            // while every remote DoH request is forced through the proxy.
+            put(JSONObject().apply {
+                put("type", "field")
+                put("inboundTag", JSONArray().put("ru-dns"))
+                put("outboundTag", "direct")
+            })
+            put(JSONObject().apply {
+                put("type", "field")
+                put("inboundTag", JSONArray().put("remote-doh"))
+                put("outboundTag", "proxy")
+            })
+
+            // Blocking rules take precedence over destination exceptions.
+            if (adBlockingEnabled) {
+                put(JSONObject().apply {
+                    put("type", "field")
+                    put("domain", JSONArray().put("geosite:category-ads-all"))
+                    put("outboundTag", "block")
+                })
+            }
+
+            // QUIC blocking is opt-in and is enabled by the Mobile Internet profile.
+            if (blockQuic) {
+                put(JSONObject().apply {
+                    put("type", "field")
+                    put("network", "udp")
+                    put("port", "443")
+                    put("outboundTag", "block")
+                })
+            }
+
+            // Meta traffic must be handled before the Russian domain/IP bypass.
+            // Meta CDN ranges can overlap geoip:ru and must never be sent direct.
+            put(JSONObject().apply {
+                put("type", "field")
+                put("domain", JSONArray().apply {
+                    put("geosite:instagram")
+                    put("geosite:facebook")
+                    put("domain:instagram.com")
+                    put("domain:cdninstagram.com")
+                    put("domain:fbcdn.net")
+                })
+                put("outboundTag", "proxy")
+            })
 
             if (bypassRussianTraffic) {
                 put(JSONObject().apply {
@@ -358,13 +435,14 @@ object XrayConfigGenerator {
         return root
     }
 
-    private fun buildXhttpSettings(config: VpnSessionConfig): JSONObject {
+    private fun buildXhttpSettings(config: VpnSessionConfig, mobileMode: Boolean): JSONObject {
         val result = JSONObject()
         val rawExtra = config.transportExtra.trim()
         if (rawExtra.isNotEmpty()) {
             val parsed = runCatching { JSONObject(rawExtra) }.getOrNull()
             if (parsed != null) {
                 val isFullXhttpSettings = parsed.has("extra") ||
+                    parsed.has("xmux") ||
                     parsed.has("path") ||
                     parsed.has("host") ||
                     parsed.has("mode")
@@ -384,13 +462,35 @@ object XrayConfigGenerator {
         if (config.transportPath.isNotBlank()) result.put("path", config.transportPath)
         if (config.transportHost.isNotBlank()) result.put("host", config.transportHost)
         if (config.transportMode.isNotBlank()) result.put("mode", config.transportMode)
+        if (mobileMode) {
+            // XmuxConfig is a first-class field of the XHTTP transport schema;
+            // it must be a sibling of path/host/mode, not nested in "extra".
+            val xmux = result.optJSONObject("xmux") ?: JSONObject()
+            if (!xmux.has("hKeepAlivePeriod")) xmux.put("hKeepAlivePeriod", 30)
+            result.put("xmux", xmux)
+        }
         return result
     }
 
     /**
      * Converts to formatted JSON string.
      */
-    fun generateString(config: VpnSessionConfig, bypassRussianTraffic: Boolean = false, indentSpaces: Int = 2, dnsMode: String = "cloudflare"): String {
-        return generateJson(config, bypassRussianTraffic, dnsMode).toString(indentSpaces)
+    fun generateString(
+        config: VpnSessionConfig,
+        bypassRussianTraffic: Boolean = false,
+        indentSpaces: Int = 2,
+        dnsMode: String = "cloudflare",
+        adBlockingEnabled: Boolean = false,
+        blockQuic: Boolean = false,
+        mobileMode: Boolean = false
+    ): String {
+        return generateJson(
+            config = config,
+            bypassRussianTraffic = bypassRussianTraffic,
+            dnsMode = dnsMode,
+            adBlockingEnabled = adBlockingEnabled,
+            blockQuic = blockQuic,
+            mobileMode = mobileMode
+        ).toString(indentSpaces)
     }
 }

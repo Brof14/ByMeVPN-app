@@ -25,10 +25,12 @@ class DnsModePolicyTest {
         val servers = dns.getJSONArray("servers")
 
         assertEquals(3, servers.length())
-        assertEquals("1.1.1.1", servers.getString(0))
-        assertEquals("8.8.8.8", servers.getString(1))
-        assertEquals("77.88.8.8", servers.getString(2))
-        assertEquals("UseIPv4", dns.getString("queryStrategy"))
+        assertEquals("77.88.8.8", servers.getJSONObject(0).getString("address"))
+        assertEquals("77.88.8.1", servers.getJSONObject(1).getString("address"))
+        assertEquals("https://1.1.1.1/dns-query", servers.getJSONObject(2).getString("address"))
+        assertEquals("ru-dns", servers.getJSONObject(0).getString("tag"))
+        assertEquals("remote-doh", servers.getJSONObject(2).getString("tag"))
+        assertEquals("UseIP", dns.getString("queryStrategy"))
     }
 
     @Test
@@ -37,10 +39,12 @@ class DnsModePolicyTest {
         val dns = json.getJSONObject("dns")
         val servers = dns.getJSONArray("servers")
 
-        assertEquals(2, servers.length())
-        assertEquals("94.140.14.14", servers.getString(0))
-        assertEquals("94.140.15.15", servers.getString(1))
-        assertEquals("UseIPv4", dns.getString("queryStrategy"))
+        assertEquals(3, servers.length())
+        assertEquals("77.88.8.8", servers.getJSONObject(0).getString("address"))
+        assertEquals("77.88.8.1", servers.getJSONObject(1).getString("address"))
+        assertEquals("https://dns.adguard-dns.com/dns-query", servers.getJSONObject(2).getString("address"))
+        assertEquals("remote-doh", servers.getJSONObject(2).getString("tag"))
+        assertEquals("UseIP", dns.getString("queryStrategy"))
     }
 
     @Test
@@ -49,10 +53,11 @@ class DnsModePolicyTest {
         val dns = json.getJSONObject("dns")
         val servers = dns.getJSONArray("servers")
 
-        assertEquals(2, servers.length())
-        assertEquals("8.8.8.8", servers.getString(0))
-        assertEquals("8.8.4.4", servers.getString(1))
-        assertEquals("UseIPv4", dns.getString("queryStrategy"))
+        assertEquals(3, servers.length())
+        assertEquals("77.88.8.8", servers.getJSONObject(0).getString("address"))
+        assertEquals("77.88.8.1", servers.getJSONObject(1).getString("address"))
+        assertEquals("https://8.8.8.8/dns-query", servers.getJSONObject(2).getString("address"))
+        assertEquals("UseIP", dns.getString("queryStrategy"))
     }
 
     @Test
@@ -62,7 +67,7 @@ class DnsModePolicyTest {
         val servers = dns.getJSONArray("servers")
 
         assertEquals(3, servers.length())
-        assertEquals("1.1.1.1", servers.getString(0))
+        assertEquals("https://1.1.1.1/dns-query", servers.getJSONObject(2).getString("address"))
     }
 
     @Test
@@ -79,5 +84,7 @@ class DnsModePolicyTest {
         val sniffing = tun.getJSONObject("sniffing")
         assertTrue(sniffing.getBoolean("enabled"))
         assertTrue(sniffing.getBoolean("routeOnly"))
+        assertEquals("quic", sniffing.getJSONArray("destOverride").getString(2))
+        assertTrue(inbounds.getJSONObject(2).getJSONObject("sniffing").getBoolean("enabled"))
     }
 }

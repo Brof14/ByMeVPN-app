@@ -78,6 +78,63 @@ class ApiModelsTest {
     }
 
     @Test
+    fun serverParserRetainsXhttpTransportMetadataAcrossApiShapes() {
+        val servers = ApiJsonParsers.parseServers(
+            JSONArray(
+                """
+                [
+                  {"node_code":"top","network":"xhttp"},
+                  {"node_code":"nested","config":{"network":"splithttp"}},
+                  {"node_code":"transport","transport":"xhttp"},
+                  {"node_code":"network-type","network_type":"xhttp"}
+                ]
+                """.trimIndent()
+            )
+        )
+        assertEquals(listOf("xhttp", "splithttp", "xhttp", "xhttp"), servers.map { it.network })
+    }
+
+    @Test
+    fun vpnSessionParserPreservesSnakeCaseAndCamelCaseTransportExtra() {
+        val base = """
+            {
+              "server":"edge.example.org",
+              "port":443,
+              "uuid":"11111111-2222-4333-8444-555555555555",
+              "security":"reality",
+              "server_name":"edge.example.org",
+              "public_key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+              "network":"xhttp"
+            }
+        """.trimIndent()
+        val snake = ApiJsonParsers.parseVpnSessionConfig(
+            JSONObject(base).put(
+                "transport_extra",
+                JSONObject().put("scMaxEachPostBytes", 1000000)
+                    .put("xmux", JSONObject().put("hKeepAlivePeriod", 45))
+            )
+        )
+        val camel = ApiJsonParsers.parseVpnSessionConfig(
+            JSONObject(base).put(
+                "transportExtra",
+                JSONObject().put("path", "/custom").put("xmux", JSONObject().put("hKeepAlivePeriod", 60))
+            )
+        )
+
+        val snakeSettings = com.example.bymevpn.vpn.xray.XrayConfigGenerator.generateJson(snake)
+            .getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("xhttpSettings")
+        assertEquals(1000000, snakeSettings.getInt("scMaxEachPostBytes"))
+        assertEquals(45, snakeSettings.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+
+        val camelSettings = com.example.bymevpn.vpn.xray.XrayConfigGenerator.generateJson(camel)
+            .getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("xhttpSettings")
+        assertEquals("/custom", camelSettings.getString("path"))
+        assertEquals(60, camelSettings.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+    }
+
+    @Test
     fun serverParserUsesNonBlankNodeCodeAndSkipsMissingOrDuplicateIds() {
         val servers = ApiJsonParsers.parseServers(
             JSONArray(

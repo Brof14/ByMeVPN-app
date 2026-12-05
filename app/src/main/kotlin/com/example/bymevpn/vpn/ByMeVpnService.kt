@@ -331,7 +331,16 @@ class ByMeVpnService : VpnService() {
                     Log.i(TAG, "TUN interface established (fd=$tunFd). Starting native Xray-core...")
 
                     val engine = XrayVpnEngine.getInstance(applicationContext)
-                    val result = engine.startTunnel(config, tunFd, bypassRussianTraffic = settings.bypassRussianTraffic, dnsMode = settings.dnsMode)
+                    val profileMode = VpnManager.getInstance(applicationContext).selectedProfileMode.value
+                    val result = engine.startTunnel(
+                        config = config,
+                        tunFd = tunFd,
+                        bypassRussianTraffic = settings.bypassRussianTraffic,
+                        dnsMode = settings.dnsMode,
+                        adBlockingEnabled = profileMode == VpnProfileMode.AD_FREE,
+                        blockQuic = profileMode == VpnProfileMode.MOBILE,
+                        mobileMode = profileMode == VpnProfileMode.MOBILE
+                    )
 
                     if (connectEpoch != requestEpoch) {
                         // A stop was requested while the core was starting; never expose a stale tunnel.
@@ -522,22 +531,10 @@ class ByMeVpnService : VpnService() {
                 .addRoute("::", 0)
                 .setBlocking(false)
 
-            // DNS: Direct queries to real public DNS servers; TUN captures UDP:53 and Xray intercepts via dns-out
-            when (settings.dnsMode) {
-                "adguard" -> {
-                    builder.addDnsServer("94.140.14.14")
-                    builder.addDnsServer("94.140.15.15")
-                }
-                "google" -> {
-                    builder.addDnsServer("8.8.8.8")
-                    builder.addDnsServer("8.8.4.4")
-                }
-                else -> {
-                    builder.addDnsServer("1.1.1.1")
-                    builder.addDnsServer("8.8.8.8")
-                    builder.addDnsServer("77.88.8.8")
-                }
-            }
+            // These are Android's virtual DNS endpoints. UDP/TCP 53 from TUN is
+            // intercepted by Xray's dns-out and resolved through the split-DNS policy.
+            builder.addDnsServer("77.88.8.8")
+            builder.addDnsServer("77.88.8.1")
 
             // Apply Split-tunneling if enabled in AppSettings
             if (settings.splitTunnelingEnabled && settings.excludedApps.isNotEmpty()) {
