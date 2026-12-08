@@ -60,6 +60,65 @@ class AppUpdateManifestTest {
     }
 
     @Test
+    fun arm64DeviceSelectsTheCompactArm64ReleaseAsset() {
+        val arm64Url = "https://github.com/Brof14/ByMeVPN-app/releases/download/v1.0.65/ByMeVPN-v1.0.65-arm64-v8a.apk"
+        val manifest = """
+            {
+              "version_code": 67,
+              "version_name": "1.0.65",
+              "download_url": "$arm64Url",
+              "sha256": "$checksum",
+              "abi_downloads": {
+                "arm64-v8a": {
+                  "download_url": "$arm64Url",
+                  "sha256": "$checksum"
+                }
+              }
+            }
+        """.trimIndent()
+
+        val update = parseUpdateManifest(
+            manifest,
+            currentVersionCode = 66,
+            currentVersion = "1.0.64",
+            expectedHost = "github.com",
+            supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
+        )
+
+        assertNotNull(update)
+        assertEquals(arm64Url, update?.downloadUrl)
+    }
+
+    @Test
+    fun unsupportedAbiDoesNotFallBackToArm64RootUrl() {
+        val arm64Url = "https://github.com/Brof14/ByMeVPN-app/releases/download/v1.0.65/ByMeVPN-v1.0.65-arm64-v8a.apk"
+        val manifest = """
+            {
+              "version_code": 67,
+              "version_name": "1.0.65",
+              "download_url": "$arm64Url",
+              "sha256": "$checksum",
+              "abi_downloads": {
+                "arm64-v8a": {
+                  "download_url": "$arm64Url",
+                  "sha256": "$checksum"
+                }
+              }
+            }
+        """.trimIndent()
+
+        val update = parseUpdateManifest(
+            manifest,
+            currentVersionCode = 66,
+            currentVersion = "1.0.64",
+            expectedHost = "github.com",
+            supportedAbis = listOf("armeabi-v7a", "x86")
+        )
+
+        assertNull(update)
+    }
+
+    @Test
     fun githubHostDoesNotTrustNonReleasePaths() {
         val update = parseUpdateManifest(
             manifest(url = "https://github.com/Brof14/ByMeVPN-app/releases/latest/download/ByMeVPN.apk"),
