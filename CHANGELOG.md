@@ -5,7 +5,7 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
-## [1.0.63] - 2026-12-08
+## [1.0.64] - 2026-12-08
 
 ### Android battery and idle-network optimization
 - Reduced Xray traffic-stat sampling to once every 15 seconds, VPN health probes to once every 10 minutes, burst-observatory checks to once every 5 minutes, and notification speed refreshes to once every 60 seconds.
