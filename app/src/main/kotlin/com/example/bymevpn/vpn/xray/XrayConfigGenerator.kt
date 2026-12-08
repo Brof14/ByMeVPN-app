@@ -116,7 +116,7 @@ object XrayConfigGenerator {
                     put("destOverride", JSONArray().apply {
                         put("http")
                         put("tls")
-                        put("quic")
+                        if (!blockQuic) put("quic")
                     })
                     put("routeOnly", true)
                 })
@@ -133,15 +133,7 @@ object XrayConfigGenerator {
                     put("udp", true)
                     put("userLevel", 8)
                 })
-                put("sniffing", JSONObject().apply {
-                    put("enabled", true)
-                    put("destOverride", JSONArray().apply {
-                        put("http")
-                        put("tls")
-                        put("quic")
-                    })
-                    put("routeOnly", true)
-                })
+
             })
 
             // HTTP inbound
@@ -528,8 +520,11 @@ object XrayConfigGenerator {
         if (mobileMode) {
             // XmuxConfig is a first-class field of the XHTTP transport schema;
             // it must be a sibling of path/host/mode, not nested in "extra".
+            // Idle H2/H3 keep-alive frames periodically wake the mobile radio.
+            // Disable idle-only keep-alives in the battery-oriented mobile profile;
+            // active traffic is unaffected, while an expired idle session is reopened on demand.
             val xmux = result.optJSONObject("xmux") ?: JSONObject()
-            if (!xmux.has("hKeepAlivePeriod")) xmux.put("hKeepAlivePeriod", 30)
+            xmux.put("hKeepAlivePeriod", -1)
             result.put("xmux", xmux)
         }
         return result
