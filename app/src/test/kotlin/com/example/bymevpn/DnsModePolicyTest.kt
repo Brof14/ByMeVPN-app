@@ -3,6 +3,7 @@ package com.example.bymevpn
 import com.example.bymevpn.data.api.VpnSessionConfig
 import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,6 +86,7 @@ class DnsModePolicyTest {
         assertTrue(sniffing.getBoolean("enabled"))
         assertTrue(sniffing.getBoolean("routeOnly"))
         assertEquals("quic", sniffing.getJSONArray("destOverride").getString(2))
-        assertTrue(inbounds.getJSONObject(2).getJSONObject("sniffing").getBoolean("enabled"))
+        assertFalse(inbounds.getJSONObject(1).has("sniffing"))
+        assertFalse(inbounds.getJSONObject(2).has("sniffing"))
     }
 }
