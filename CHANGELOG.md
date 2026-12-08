@@ -5,6 +5,13 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
+## [1.0.65] - 2026-12-08
+
+### ARM64-only direct installer and safe in-app updates
+- GitHub Releases publish one direct-install APK: `arm64-v8a`. The universal, 32-bit ARM and x86 APK installers are no longer distributed.
+- The release update manifest advertises only the ARM64 asset. Devices without ARM64 support are not offered an incompatible update.
+- The Google Play bundle remains a separate distribution artifact; it is not a manual APK installer.
+
 ## [1.0.64] - 2026-12-08
 
 ### Android battery and idle-network optimization
