@@ -145,15 +145,7 @@ object XrayConfigGenerator {
                 put("settings", JSONObject().apply {
                     put("userLevel", 8)
                 })
-                put("sniffing", JSONObject().apply {
-                    put("enabled", true)
-                    put("destOverride", JSONArray().apply {
-                        put("http")
-                        put("tls")
-                        put("quic")
-                    })
-                    put("routeOnly", true)
-                })
+
             })
         }
         root.put("inbounds", inboundsArray)
