@@ -43,9 +43,8 @@ android {
         buildConfigField("String", "SERVER_ES256_PUBLIC_KEY", "\"$escapedEntitlementPublicKey\"")
     }
 
-    // Enable per-ABI splits (+ universal APK) for release builds so CI and
-    // direct-APK update flows receive compact ABI packages, while keeping
-    // assembleDebug outputting the standard single app-debug.apk.
+    // Direct releases intentionally ship only the compact ARM64-v8a APK.
+    // Play bundles remain unsplit so Play can generate device-specific APKs.
     val enableAbiSplits = gradle.startParameter.taskNames.any {
         it.contains("Release", ignoreCase = true)
     } || providers.gradleProperty("enableAbiSplits").orNull == "true"
@@ -54,8 +53,8 @@ android {
         abi {
             isEnable = enableAbiSplits
             reset()
-            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
-            isUniversalApk = true
+            include("arm64-v8a")
+            isUniversalApk = false
         }
     }
 
