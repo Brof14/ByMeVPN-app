@@ -116,7 +116,7 @@ class XrayNetworkProfileConfigTest {
     }
 
     @Test
-    fun mobileProfileAddsDefaultXmuxKeepAliveWithoutDroppingServerTransportExtra() {
+    fun mobileProfileDisablesIdleXmuxKeepAliveWithoutDroppingTransportExtra() {
         val generated = XrayConfigGenerator.generateJson(
             config(extra = """{"extra":{"scMaxEachPostBytes":1000000}}"""),
             mobileMode = true
@@ -130,7 +130,7 @@ class XrayNetworkProfileConfigTest {
     }
 
     @Test
-    fun xhttpServerXmuxSettingsArePreservedAndMobileDefaultOnlyFillsMissingKeepAlive() {
+    fun xhttpServerXmuxSettingsArePreservedOutsideMobileBatteryProfile() {
         val generated = XrayConfigGenerator.generateJson(
             config(extra = """{"xmux":{"hKeepAlivePeriod":45},"path":"/custom"}""")
         )
@@ -202,7 +202,7 @@ class XrayNetworkProfileConfigTest {
         val outbounds = mobile.getJSONArray("outbounds")
         for (index in 0 until 2) {
             val xhttp = outbounds.getJSONObject(index).getJSONObject("streamSettings").getJSONObject("xhttpSettings")
-            assertEquals(30, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+            assertEquals(-1, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
         }
     }
 
