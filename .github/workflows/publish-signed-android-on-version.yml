@@ -127,22 +127,19 @@ jobs:
         run: |
           set -euo pipefail
           apk_dir="app/build/outputs/apk/release"
-          test -n "$(find "$apk_dir" -maxdepth 1 -name '*.apk' -print -quit)"
+          apk="$apk_dir/app-arm64-v8a-release.apk"
+          test -s "$apk"
+          # The direct distribution channel ships exactly one installer: ARM64-v8a.
+          test "$(find "$apk_dir" -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$sdk"
           apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$apksigner"
-          for apk in "$apk_dir"/*.apk; do
-            output="$("$apksigner" verify --print-certs "$apk")"
-            actual="$(printf '%s\n' "$output" | sed -nE 's/.*SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
-            test "$actual" = "$EXPECTED_CERT_SHA256"
-          done
+          output="$("$apksigner" verify --print-certs "$apk")"
+          actual="$(printf '%s\n' "$output" | sed -nE 's/.*SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
+          test "$actual" = "$EXPECTED_CERT_SHA256"
           mkdir -p dist
-          mkdir -p dist
-          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            cp "$apk_dir/app-$abi-release.apk" "dist/ByMeVPN-v$VERSION-$abi.apk"
-          done
-          cp "$apk_dir/app-universal-release.apk" "dist/ByMeVPN-v$VERSION.apk"
+          cp "$apk" "dist/ByMeVPN-v$VERSION-arm64-v8a.apk"
           aab="app/build/outputs/bundle/play/app-play.aab"
           test -s "$aab"
           jarsigner -verify "$aab"
@@ -165,17 +162,15 @@ jobs:
                   "download_url": f"https://github.com/Brof14/ByMeVPN-app/releases/download/v{version_name}/{name}",
                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
               }
-          universal = f"ByMeVPN-v{version_name}.apk"
+          arm64 = f"ByMeVPN-v{version_name}-arm64-v8a.apk"
+          arm64_asset = asset(arm64)
           manifest = {
               "version_name": version_name,
               "version_code": version_code,
-              "download_url": asset(universal)["download_url"],
-              "sha256": asset(universal)["sha256"],
-              "abi_downloads": {
-                  abi: asset(f"ByMeVPN-v{version_name}-{abi}.apk")
-                  for abi in ("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
-              } | {"universal": asset(universal)},
-              "release_notes": f"ByMeVPN {version_name} — снижена фоновая активность: статистика обновляется раз в 15 секунд, проверка туннеля раз в 10 минут, Xray Observatory раз в 5 минут, уведомление скорости раз в 60 секунд. В мобильном XHTTP-профиле отключены idle H2/H3 keep-alive-пакеты; активная передача не ограничивается. Сохранены автоматические режимы, leastPing, Split-DNS и маршрутизация Meta/Instagram."
+              "download_url": arm64_asset["download_url"],
+              "sha256": arm64_asset["sha256"],
+              "abi_downloads": {"arm64-v8a": arm64_asset},
+              "release_notes": f"ByMeVPN {version_name} — единственный прямой установщик: ARM64-v8a. Снижена фоновая активность: статистика обновляется раз в 15 секунд, проверка туннеля раз в 10 минут, Xray Observatory раз в 5 минут, уведомление скорости раз в 60 секунд. В мобильном XHTTP-профиле отключены idle H2/H3 keep-alive-пакеты; активная передача не ограничивается. Сохранены автоматические режимы, leastPing, Split-DNS и маршрутизация Meta/Instagram."
           }
           Path("dist/update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n",
@@ -193,13 +188,13 @@ jobs:
           cat > dist/release-notes.md <<'EOF'
           **Пять пунктов выбора серверов:** «Авто · Самый быстрый», «Авто · Мобильный интернет», Германия, Польша и Испания. Ручной список показывает основные серверы стран; XHTTP-узлы используются только внутри мобильного авто-режима.
 
-          **Балансировка:** оба автоматических режима используют отдельные совместимые пулы outbound-узлов с Xray `leastPing` и `burstObservatory` (проверка каждые 15 секунд, timeout 3 секунды). Для мобильного режима используется XHTTP с xmux и `hKeepAlivePeriod: 30`.
+          **Балансировка:** оба автоматических режима используют отдельные совместимые пулы outbound-узлов с Xray `leastPing` и `burstObservatory` (проверка каждые 5 минут, timeout 3 секунды). Для мобильного режима используется XHTTP с xmux без idle keep-alive-пакетов.
 
           **Блокировка рекламы:** `geosite:category-ads-all` включён по умолчанию во всех режимах и странах. Переключатель в расширенных настройках позволяет отключить его для партнёрских и кэшбэк-ссылок; после изменения требуется переподключение.
 
           **Сеть:** Split-DNS и маршрутизация Meta/Instagram сохранены. Блокировка UDP 443 применяется только в авто-режиме «Мобильный интернет».
 
-          **Установка:** скачайте универсальный APK или выберите пакет под нужную ABI. AAB предназначен для Google Play Console, а не для ручной установки. SHA256, SBOM, сведения о native runtime и `update.json` приложены к релизу.
+          **Установка напрямую:** в релизе ровно один установщик — `arm64-v8a`, для современных 64-битных Android-устройств. Он несовместим с 32-битными ARM и x86-устройствами. AAB — отдельный артефакт для Google Play Console, а не установщик APK. SHA256, SBOM, сведения о native runtime и `update.json` приложены к релизу.
 
           **Энергопотребление:** статистика Xray опрашивается раз в 15 секунд, контроль VPN — раз в 10 минут, Xray Observatory — раз в 5 минут, уведомление скорости — раз в 60 секунд. В мобильном XHTTP-профиле отключены keep-alive-пакеты простаивающих H2/H3-соединений. Активный трафик не ограничивается; после долгого простоя соединение при необходимости открывается заново. Это снижает служебную сетевую активность, но не гарантирует 4-кратное снижение общего расхода батареи без тестов на устройстве.
 
@@ -208,7 +203,7 @@ jobs:
           **Ограничение балансировки:** смена preferred outbound применяется к новым соединениям; уже установленные TCP/TLS-сессии не мигрируют между серверами без переподключения.
 
           EOF
-          gh release create "v$VERSION" dist/*.apk dist/*.aab dist/update.json \
+          gh release create "v$VERSION" dist/ByMeVPN-v$VERSION-arm64-v8a.apk dist/*.aab dist/update.json \
             dist/SHA256SUMS.txt dist/*-sbom.cdx.json dist/*-native-runtime-provenance.md \
             --target "$GITHUB_SHA" \
             --title "ByMeVPN v$VERSION (Android)" \
@@ -220,7 +215,7 @@ jobs:
         with:
           name: ByMeVPN-${{ steps.release_version.outputs.version }}-release
           path: |
-            dist/*.apk
+            dist/ByMeVPN-*-arm64-v8a.apk
             dist/*.aab
             dist/update.json
             dist/SHA256SUMS.txt

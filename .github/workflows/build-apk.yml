@@ -132,8 +132,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
-          test -n "$apk"
+          apk="app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          test -s "$apk"
+          test "$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           test -n "$sdk"
           apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"

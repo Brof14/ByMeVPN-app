@@ -256,9 +256,15 @@ internal fun parseUpdateManifest(
     val versionCode = root.optLong("version_code", 0L)
     val versionName = root.optString("version_name", "").trim()
     val abiDownloads = root.optJSONObject("abi_downloads")
-    val selectedDownload = supportedAbis.firstNotNullOfOrNull { abiDownloads?.optJSONObject(it) }
-        ?: abiDownloads?.optJSONObject("universal")
-        ?: root
+    val selectedDownload = if (abiDownloads == null) {
+        // Backward compatibility for historical manifests without ABI-specific assets.
+        root
+    } else {
+        // An ARM64-only manifest must not offer its APK to a 32-bit or x86 device.
+        supportedAbis.firstNotNullOfOrNull { abiDownloads.optJSONObject(it) }
+            ?: abiDownloads.optJSONObject("universal")
+            ?: return null
+    }
     val downloadUrl = selectedDownload.optString("download_url", "").trim()
     val checksum = selectedDownload.optString("sha256", "").trim()
     if (versionCode <= currentVersionCode || versionName.isBlank() || !checksum.matches(Regex("[a-fA-F0-9]{64}"))) return null
