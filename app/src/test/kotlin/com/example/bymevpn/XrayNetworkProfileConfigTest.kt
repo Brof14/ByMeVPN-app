@@ -23,19 +23,41 @@ class XrayNetworkProfileConfigTest {
     )
 
     @Test
-    fun allLocalInboundsUseTheSameRouteOnlySniffingOverrides() {
+    fun onlyTunInboundUsesRouteOnlySniffing() {
         val inbounds = XrayConfigGenerator.generateJson(config("tcp")).getJSONArray("inbounds")
         assertEquals(3, inbounds.length())
-        for (index in 0 until inbounds.length()) {
-            val sniffing = inbounds.getJSONObject(index).getJSONObject("sniffing")
-            assertTrue(sniffing.getBoolean("enabled"))
-            assertTrue(sniffing.getBoolean("routeOnly"))
-            assertEquals(
-                listOf("http", "tls", "quic"),
-                (0 until sniffing.getJSONArray("destOverride").length())
-                    .map { sniffing.getJSONArray("destOverride").getString(it) }
-            )
-        }
+
+        val tunSniffing = inbounds.getJSONObject(0).getJSONObject("sniffing")
+        assertTrue(tunSniffing.getBoolean("enabled"))
+        assertTrue(tunSniffing.getBoolean("routeOnly"))
+        assertEquals(
+            listOf("http", "tls", "quic"),
+            (0 until tunSniffing.getJSONArray("destOverride").length())
+                .map { tunSniffing.getJSONArray("destOverride").getString(it) }
+        )
+
+        // SOCKS/HTTP are loopback-only utility inbounds. Their destination is already
+        // supplied by the proxy request; sniffing them duplicates work without helping TUN routing.
+        assertFalse(inbounds.getJSONObject(1).has("sniffing"))
+        assertFalse(inbounds.getJSONObject(2).has("sniffing"))
+    }
+
+    @Test
+    fun mobileProfileDoesNotSniffQuicWhenUdp443IsBlocked() {
+        val json = XrayConfigGenerator.generateJson(config("tcp"), blockQuic = true)
+        val tunSniffing = json.getJSONArray("inbounds").getJSONObject(0).getJSONObject("sniffing")
+        assertEquals(
+            listOf("http", "tls"),
+            (0 until tunSniffing.getJSONArray("destOverride").length())
+                .map { tunSniffing.getJSONArray("destOverride").getString(it) }
+        )
+        val rules = json.getJSONObject("routing").getJSONArray("rules")
+        assertTrue((0 until rules.length()).any {
+            val rule = rules.getJSONObject(it)
+            rule.optString("network") == "udp" &&
+                rule.optString("port") == "443" &&
+                rule.optString("outboundTag") == "block"
+        })
     }
 
     @Test
@@ -94,7 +116,7 @@ class XrayNetworkProfileConfigTest {
     }
 
     @Test
-    fun mobileProfileAddsDefaultXmuxKeepAliveWithoutDroppingServerTransportExtra() {
+    fun mobileProfileDisablesIdleXmuxKeepAliveWithoutDroppingTransportExtra() {
         val generated = XrayConfigGenerator.generateJson(
             config(extra = """{"extra":{"scMaxEachPostBytes":1000000}}"""),
             mobileMode = true
@@ -102,16 +124,15 @@ class XrayNetworkProfileConfigTest {
         val xhttp = generated.getJSONArray("outbounds").getJSONObject(0)
             .getJSONObject("streamSettings").getJSONObject("xhttpSettings")
         assertEquals(1000000, xhttp.getJSONObject("extra").getInt("scMaxEachPostBytes"))
-        assertEquals(30, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+        assertEquals(-1, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
         assertFalse(xhttp.getJSONObject("extra").has("xmux"))
         JSONObject(generated.toString())
     }
 
     @Test
-    fun xhttpServerXmuxSettingsArePreservedAndMobileDefaultOnlyFillsMissingKeepAlive() {
+    fun xhttpServerXmuxSettingsArePreservedOutsideMobileBatteryProfile() {
         val generated = XrayConfigGenerator.generateJson(
-            config(extra = """{"xmux":{"hKeepAlivePeriod":45},"path":"/custom"}"""),
-            mobileMode = true
+            config(extra = """{"xmux":{"hKeepAlivePeriod":45},"path":"/custom"}""")
         )
         val xhttp = generated.getJSONArray("outbounds").getJSONObject(0)
             .getJSONObject("streamSettings").getJSONObject("xhttpSettings")
@@ -144,6 +165,19 @@ class XrayNetworkProfileConfigTest {
     }
 
     @Test
+    fun mobileProfileDisablesExplicitIdleKeepAliveButPreservesOtherXmuxSettings() {
+        val generated = XrayConfigGenerator.generateJson(
+            config(extra = """{"xmux":{"hKeepAlivePeriod":45,"maxConnections":2},"path":"/custom"}"""),
+            mobileMode = true
+        )
+        val xhttp = generated.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("xhttpSettings")
+        assertEquals(-1, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+        assertEquals(2, xhttp.getJSONObject("xmux").getInt("maxConnections"))
+        assertEquals("/custom", xhttp.getString("path"))
+    }
+
+    @Test
     fun fastestAndMobilePoolsEmitLeastPingBalancerAndBurstObservatory() {
         val tcpPrimary = config("tcp")
         val tcpSecondary = tcpPrimary.copy(server = "edge2.example.org", serverName = "edge2.example.org")
@@ -168,7 +202,7 @@ class XrayNetworkProfileConfigTest {
         val outbounds = mobile.getJSONArray("outbounds")
         for (index in 0 until 2) {
             val xhttp = outbounds.getJSONObject(index).getJSONObject("streamSettings").getJSONObject("xhttpSettings")
-            assertEquals(30, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
+            assertEquals(-1, xhttp.getJSONObject("xmux").getInt("hKeepAlivePeriod"))
         }
     }
 
@@ -190,7 +224,7 @@ class XrayNetworkProfileConfigTest {
         assertEquals("proxy-node-", observatory.getJSONArray("subjectSelector").getString(0))
         val pingConfig = observatory.getJSONObject("pingConfig")
         assertEquals("https://www.gstatic.com/generate_204", pingConfig.getString("destination"))
-        assertEquals("15s", pingConfig.getString("interval"))
+        assertEquals("5m", pingConfig.getString("interval"))
         assertEquals("3s", pingConfig.getString("timeout"))
 
         val routing = json.getJSONObject("routing")

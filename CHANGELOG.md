@@ -5,6 +5,14 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
+## [1.0.64] - 2026-12-08
+
+### Android battery and idle-network optimization
+- Reduced Xray traffic-stat sampling to once every 15 seconds, VPN health probes to once every 10 minutes, burst-observatory checks to once every 5 minutes, and notification speed refreshes to once every 60 seconds.
+- Disabled idle H2/H3 keep-alive frames in the automatic Mobile Internet XHTTP profile. Active traffic is not rate-limited; a connection that expires while idle is reopened when traffic resumes.
+- Kept destination sniffing on the TUN only; removed duplicate sniffing from loopback SOCKS/HTTP utility inbounds. QUIC sniffing is skipped in the profile that blocks UDP/443.
+- These changes reduce app-generated background activity. Total battery use still depends heavily on radio conditions, traffic volume, device hardware, and Android's VPN/network power attribution; no 4x saving is claimed without device measurements.
+
 ## [1.0.60] - 2026-12-02
 
 ### VPN reliability and one-tap connection

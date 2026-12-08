@@ -328,7 +328,7 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
         )
         statsJob = engineScope.launch {
             while (isActive && isRunning) {
-                delay(1000)
+                delay(15_000)
                 if (!isActive || !isRunning) break
                 try {
                     val rawStats = coreController?.queryAllOutboundTrafficStats() ?: ""

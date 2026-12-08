@@ -447,7 +447,8 @@ class ByMeVpnService : VpnService() {
         healthJob = serviceScope.launch {
             var failures = 0
             while (isActive) {
-                delay(30_000)
+                delay(600_000)
+                if (!isServiceRunning) break
                 failures = if (engine.checkConnectivity()) 0 else failures + 1
                 if (ConnectivityProbePolicy.shouldDisconnect(failures)) {
                     stopFailedTunnel(engine)
@@ -468,7 +469,7 @@ class ByMeVpnService : VpnService() {
             val manager = getSystemService(NotificationManager::class.java) ?: return@launch
             var lastPublishedText = baseText
             while (isActive && isServiceRunning) {
-                delay(1_000)
+                delay(60_000)
                 if (!isServiceRunning) break
                 val settings = runCatching { settingsRepo.settingsFlow.first() }.getOrNull() ?: continue
                 val isRu = LocaleManager.isRussian(applicationContext)
