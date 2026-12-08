@@ -1486,7 +1486,7 @@ class VpnManager private constructor(private val context: Context) {
         _connectedSeconds.value = ((android.os.SystemClock.elapsedRealtime() - startedAtMs) / 1000L).coerceAtLeast(0L)
         timerJob = scope.launch {
             while (isActive && _state.value == VpnConnectionState.CONNECTED) {
-                delay(1000)
+                delay(10_000)
                 _connectedSeconds.value = ((android.os.SystemClock.elapsedRealtime() - startedAtMs) / 1000L).coerceAtLeast(0L)
             }
         }
