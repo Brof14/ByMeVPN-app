@@ -190,7 +190,7 @@ class XrayNetworkProfileConfigTest {
         assertEquals("proxy-node-", observatory.getJSONArray("subjectSelector").getString(0))
         val pingConfig = observatory.getJSONObject("pingConfig")
         assertEquals("https://www.gstatic.com/generate_204", pingConfig.getString("destination"))
-        assertEquals("15s", pingConfig.getString("interval"))
+        assertEquals("5m", pingConfig.getString("interval"))
         assertEquals("3s", pingConfig.getString("timeout"))
 
         val routing = json.getJSONObject("routing")
