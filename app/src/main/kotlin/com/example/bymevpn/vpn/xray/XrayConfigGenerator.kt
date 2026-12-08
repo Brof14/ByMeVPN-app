@@ -373,7 +373,7 @@ object XrayConfigGenerator {
                 put("subjectSelector", JSONArray().put("proxy-node-"))
                 put("pingConfig", JSONObject().apply {
                     put("destination", "https://www.gstatic.com/generate_204")
-                    put("interval", "15s")
+                    put("interval", "5m")
                     put("sampling", 1)
                     put("timeout", "3s")
                 })
