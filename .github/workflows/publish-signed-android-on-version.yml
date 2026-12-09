@@ -260,16 +260,20 @@ jobs:
           manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
           PY
 
+            # Publish the verified replacement before deleting the original ARM64 asset.
+            # If upload fails, the original is still available for a safe retry.
             find "$dir" -maxdepth 1 -type f -name '*.apk' ! -name 'ByMeVPN.apk' -delete
             find "$dir" -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | sort | while IFS= read -r file; do
               sha256sum "$dir/$file"
             done > "$dir/SHA256SUMS.txt"
 
-            mapfile -t old_apks < <(gh release view "$tag" --json assets --jq '.assets[].name | select(endswith(".apk"))')
+            gh release upload "$tag" "$dir/ByMeVPN.apk" --clobber
+
+            mapfile -t old_apks < <(gh release view "$tag" --json assets --jq '.assets[].name | select(endswith(".apk")) | select(. != "ByMeVPN.apk")')
             for asset in "${old_apks[@]}"; do
               gh release delete-asset "$tag" "$asset" --yes
             done
-            gh release upload "$tag" "$dir/ByMeVPN.apk" "$dir/update.json" "$dir/SHA256SUMS.txt" --clobber
+            gh release upload "$tag" "$dir/update.json" "$dir/SHA256SUMS.txt" --clobber
 
             apk_names="$(gh release view "$tag" --json assets --jq '[.assets[].name | select(endswith(".apk"))] | join(",")')"
             test "$apk_names" = "ByMeVPN.apk"
