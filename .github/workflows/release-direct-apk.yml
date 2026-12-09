@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Existing version tag to rebuild and publish as a fallback
+        description: Build tag in the form android-<versionCode>
         required: true
         type: string
 
@@ -46,14 +46,13 @@ jobs:
           text = Path('app/build.gradle.kts').read_text()
           code = re.search(r'versionCode\s*=\s*(\d+)', text)
           name = re.search(r'versionName\s*=\s*"([^"]+)"', text)
-          tag = os.environ['RELEASE_REF'].removeprefix('v')
+          tag = os.environ['RELEASE_REF']
           if not code or not name or int(code.group(1)) <= 0:
               raise SystemExit('Android versionCode/versionName is missing')
-          if not re.fullmatch(r'\d+\.\d+\.\d+', tag):
-              raise SystemExit('Release tag must use vMAJOR.MINOR.PATCH')
-          if name.group(1) != tag:
-              raise SystemExit(f'Release tag v{tag} does not match app version {name.group(1)}')
-          print(f'Validated release tag v{tag} for app version {name.group(1)} (versionCode {code.group(1)})')
+          expected_tag = f"android-{code.group(1)}"
+          if tag != expected_tag:
+              raise SystemExit(f"Release tag must be {expected_tag}, not {tag}")
+          print(f"Validated {tag}: public version {name.group(1)}, versionCode {code.group(1)}")
           PY
       - name: Prepare release signing key
         env:
@@ -99,11 +98,11 @@ jobs:
           code = int(re.search(r'versionCode\s*=\s*(\d+)', gradle).group(1))
           version = re.search(r'versionName\s*=\s*"([^"]+)"', gradle).group(1)
           apk_dir = Path(os.environ['APK_DIR'])
-          name = f'ByMeVPN-v{version}-arm64-v8a.apk'
+          name = 'ByMeVPN.apk'
           target = Path('dist') / name
           shutil.copy2(apk_dir / 'app-arm64-v8a-release.apk', target)
           asset = {
-              'download_url': f'https://github.com/Brof14/ByMeVPN-app/releases/download/v{version}/{name}',
+              'download_url': f'https://github.com/Brof14/ByMeVPN-app/releases/download/{os.environ["RELEASE_REF"]}/{name}',
               'sha256': hashlib.sha256(target.read_bytes()).hexdigest(),
           }
           manifest = {
@@ -114,15 +113,17 @@ jobs:
               'abi_downloads': {'arm64-v8a': asset},
               'release_notes': f'ByMeVPN {version} — единственный прямой установщик: arm64-v8a.'
           }
-          Path('dist/update.json').write_text(json.dumps(manifest, ensure_ascii=False, separators=(',', ':')) + '\\n')
+          Path('dist/update.json').write_text(json.dumps(manifest, ensure_ascii=False, separators=(',', ':')) + '\n')
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_REF: ${{ inputs.release_tag }}
         run: |
-          gh release create "$RELEASE_REF" dist/ByMeVPN-*-arm64-v8a.apk dist/update.json \
+          test "$(find dist -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
+          gh release create "$RELEASE_REF" dist/ByMeVPN.apk dist/update.json \
             --verify-tag \
-            --title "ByMeVPN $RELEASE_REF" \
+            --title "ByMeVPN 0.0.1" \
+            --latest \
             --notes "Android использует совместимый API-контракт проверки подписки. Запрос Google nonce предварительно загружается, подтверждение Telegram проверяется чаще."
       - uses: actions/upload-artifact@v4
         with:

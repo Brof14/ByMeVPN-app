@@ -285,7 +285,10 @@ internal fun String.isTrustedUpdateUrl(expectedHost: String = "bymevpn.duckdns.o
         uri.userInfo == null && (uri.port == -1 || uri.port == 443)
     val legacyBymeOrigin = expectedHost.equals("bymevpn.duckdns.org", ignoreCase = true) &&
         uri.host.equals(expectedHost, ignoreCase = true)
-    val githubRelease = uri.host.equals("github.com", ignoreCase = true) &&
+    val legacyGithubRelease = uri.host.equals("github.com", ignoreCase = true) &&
         uri.path.matches(Regex("/Brof14/ByMeVPN-app/releases/download/v\\d+\\.\\d+\\.\\d+/ByMeVPN-v\\d+\\.\\d+\\.\\d+(-(arm64-v8a|armeabi-v7a|x86|x86_64))?\\.apk"))
+    val stableGithubRelease = uri.host.equals("github.com", ignoreCase = true) &&
+        uri.path.matches(Regex("/Brof14/ByMeVPN-app/releases/download/android-\\d+/ByMeVPN\\.apk"))
+    val githubRelease = legacyGithubRelease || stableGithubRelease
     secureOrigin && (legacyBymeOrigin || githubRelease)
 }.getOrDefault(false)
