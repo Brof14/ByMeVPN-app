@@ -1,0 +1,26 @@
+name: Normalize legacy Android release assets
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/scripts/normalize-android-release-assets.sh
+      - .github/workflows/normalize-android-release-assets.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bymevpn-android-release-asset-normalization
+  cancel-in-progress: false
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Normalize current direct releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/normalize-android-release-assets.sh
