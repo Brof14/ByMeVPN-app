@@ -1,6 +1,6 @@
 # Direct Android distribution
 
-Every GitHub Release publishes exactly one direct installer, named `ByMeVPN.apk`. The APK contains only the `arm64-v8a` native runtime; 32-bit ARM and x86 devices are intentionally unsupported by direct distribution. The Play-format AAB is separate and is not an installable APK. The direct APK checks `update.json` in the latest GitHub Release. Before handing an update to Android's installer, it checks the checksum, package ID, signing certificate, and that the installed `versionCode` is older.
+From release `v1.0.64` onward, each current direct distribution release publishes exactly one installer, named `ByMeVPN.apk`. Older historical releases before `v1.0.64` retain their original assets. The APK contains only the `arm64-v8a` native runtime; 32-bit ARM and x86 devices are intentionally unsupported by direct distribution. The Play-format AAB is separate and is not an installable APK. The direct APK checks `update.json` in the latest GitHub Release. Before handing an update to Android's installer, it checks the checksum, package ID, signing certificate, and that the installed `versionCode` is older.
 
 ## First release setup
 
