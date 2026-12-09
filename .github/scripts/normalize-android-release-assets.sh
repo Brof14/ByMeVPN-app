@@ -22,18 +22,19 @@ for spec in "${MIGRATIONS[@]}"; do
   trap cleanup EXIT
 
   assets_json="$(gh api "repos/$REPO/releases/tags/$tag")"
-  source_name="$(printf '%s' "$assets_json" | jq -r --arg legacy_name "ByMeVPN-$version-arm64-v8a.apk" '
-    if any(.assets[]; .name == "ByMeVPN.apk")
-    then "ByMeVPN.apk"
-    else $legacy_name
-    end
-  ')"
-  source_url="$(printf '%s' "$assets_json" | jq -r --arg name "$source_name" '.assets[] | select(.name == $name) | .browser_download_url')"
+  has_generic="$(printf '%s' "$assets_json" | jq -r 'any(.assets[]; .name == "ByMeVPN.apk")')"
+  if [ "$has_generic" = "true" ]; then
+    source_name="ByMeVPN.apk"
+  else
+    source_name="ByMeVPN-$version-arm64-v8a.apk"
+  fi
+  source_url="https://github.com/$REPO/releases/download/$tag/$source_name"
 
-  test -n "$source_url" && test "$source_url" != "null"
+  test -n "$source_url"
   echo "Downloading source installer: $source_name"
-  curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
-    "$source_url" -o "$workdir/$source_name"
+  printf 'Source URL: %q\n' "$source_url"
+  curl --fail --location --retry 3 --silent --show-error \
+    --url "$source_url" --output "$workdir/$source_name"
 
   actual_sha="$(sha256sum "$workdir/$source_name" | cut -d ' ' -f 1)"
   echo "Source SHA-256: $actual_sha"
@@ -44,7 +45,7 @@ for spec in "${MIGRATIONS[@]}"; do
   fi
 
   echo "Downloading non-APK release assets"
-  while IFS=$'\t' read -r asset_name asset_url; do
+  while IFS= read -r asset_name; do
     [ -n "$asset_name" ] || continue
     case "$asset_name" in
       "$source_name"|ByMeVPN.apk|SHA256SUMS.txt|*.apk) continue ;;
@@ -52,9 +53,10 @@ for spec in "${MIGRATIONS[@]}"; do
     case "$asset_name" in
       */*|"") echo "Unsafe release asset name: $asset_name" >&2; exit 1 ;;
     esac
-    curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
-      "$asset_url" -o "$workdir/$asset_name"
-  done < <(printf '%s' "$assets_json" | jq -r '.assets[] | [.name, .browser_download_url] | @tsv')
+    asset_url="https://github.com/$REPO/releases/download/$tag/$asset_name"
+    curl --fail --location --retry 3 --silent --show-error \
+      --url "$asset_url" --output "$workdir/$asset_name"
+  done < <(printf '%s' "$assets_json" | jq -r '.assets[].name')
 
   test -s "$workdir/update.json"
   export APK_SHA="$actual_sha"
