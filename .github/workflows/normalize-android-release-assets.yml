@@ -7,6 +7,10 @@ on:
     paths:
       - .github/scripts/normalize-android-release-assets.sh
       - .github/workflows/normalize-android-release-assets.yml
+  pull_request:
+    paths:
+      - .github/scripts/normalize-android-release-assets.sh
+      - .github/workflows/normalize-android-release-assets.yml
 
 permissions:
   contents: write
@@ -16,7 +20,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate migration script syntax
+        run: bash -n .github/scripts/normalize-android-release-assets.sh
+
   normalize:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
