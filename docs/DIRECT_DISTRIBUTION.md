@@ -1,6 +1,6 @@
 # Direct Android distribution
 
-The direct APK checks `update.json` in the latest GitHub Release and accepts the corresponding GitHub release APK. Before handing an APK to Android's installer, it checks the checksum, package ID, signing certificate, and that the installed version is older.
+Every GitHub Release publishes exactly one direct installer, named `ByMeVPN.apk`. The APK contains only the `arm64-v8a` native runtime; 32-bit ARM and x86 devices are intentionally unsupported by direct distribution. The Play-format AAB is separate and is not an installable APK. The direct APK checks `update.json` in the latest GitHub Release. Before handing an update to Android's installer, it checks the checksum, package ID, signing certificate, and that the installed `versionCode` is older.
 
 ## First release setup
 
@@ -8,7 +8,7 @@ The direct APK checks `update.json` in the latest GitHub Release and accepts the
 2. Create the release signing keystore on a trusted local computer. Keep an encrypted offline backup. Never commit the keystore or its passwords.
 3. Add GitHub Actions repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. `KEYSTORE_BASE64` is the base64-encoded keystore file.
    If the backend returns ES256-signed offline entitlements, also set the GitHub Actions repository variable `SERVER_ES256_PUBLIC_KEY` to the matching PEM public key. The app fails closed for a signed entitlement when this value is absent; never substitute a generated or unrelated key.
-4. Increase Android `versionCode` and `versionName` for each release. The version-bump workflow on `main` signs and verifies the APK, then publishes it with `SHA256SUMS.txt` and `update.json` to GitHub Releases.
+4. Keep Android `versionName` at `0.0.1` for ordinary releases; change it only for a major product-level version change. Increase `versionCode` for every release. The workflow creates the unique technical tag `android-<versionCode>` while keeping the public release title `ByMeVPN 0.0.1`, signs and verifies the ARM64 APK, and publishes it as `ByMeVPN.apk` with `SHA256SUMS.txt` and `update.json` to GitHub Releases. The Play AAB remains a separate artifact.
 
 ## What users see
 
