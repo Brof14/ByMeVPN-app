@@ -85,7 +85,7 @@ jobs:
               stream.write(f"code={code.group(1)}\n")
               stream.write(f"tag={tag}\n")
           PY
-          tag="${{ steps.release_version.outputs.tag }}"
+          tag="android-${{ steps.version_change.outputs.code }}"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists. Refusing to overwrite it."
             exit 1
