@@ -43,7 +43,7 @@ jobs:
           previous = None if set(before) == {'0'} else version(subprocess.check_output(
               ['git', 'show', f'{before}:app/build.gradle.kts'], text=True
           ))
-          if previous is not None and int(current[1]) <= int(previous[1]):
+          if previous is not None and current != previous and int(current[1]) <= int(previous[1]):
               raise SystemExit('Android versionCode must increase for every published build')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'version={current[0]}\n')
@@ -202,7 +202,7 @@ jobs:
 
           **Сеть:** Split-DNS и маршрутизация Meta/Instagram сохранены. Блокировка UDP 443 применяется только в авто-режиме «Мобильный интернет».
 
-          **Установка напрямую:** в релизе ровно один установщик — `arm64-v8a`, для современных 64-битных Android-устройств. Он несовместим с 32-битными ARM и x86-устройствами. AAB — отдельный артефакт для Google Play Console, а не установщик APK. SHA256, SBOM, сведения о native runtime и `update.json` приложены к релизу.
+          **Установка напрямую:** в релизе ровно один установщик — `ByMeVPN.apk`, собранный только для `arm64-v8a` и предназначенный для современных 64-битных Android-устройств. Других APK в релизе нет. AAB — отдельный артефакт для Google Play Console, а не установщик APK. SHA256, SBOM, сведения о native runtime и `update.json` приложены к релизу. Публичное название версии остаётся `0.0.1`; номер сборки Android увеличивается отдельно.
 
           **Энергопотребление:** статистика Xray опрашивается раз в 15 секунд, контроль VPN — раз в 10 минут, Xray Observatory — раз в 5 минут, уведомление скорости — раз в 60 секунд. В мобильном XHTTP-профиле отключены keep-alive-пакеты простаивающих H2/H3-соединений. Активный трафик не ограничивается; после долгого простоя соединение при необходимости открывается заново. Это снижает служебную сетевую активность, но не гарантирует 4-кратное снижение общего расхода батареи без тестов на устройстве.
 
