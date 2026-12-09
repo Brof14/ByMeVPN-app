@@ -43,8 +43,11 @@ jobs:
           previous = None if set(before) == {'0'} else version(subprocess.check_output(
               ['git', 'show', f'{before}:app/build.gradle.kts'], text=True
           ))
+          if previous is not None and int(current[1]) <= int(previous[1]):
+              raise SystemExit('Android versionCode must increase for every published build')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'version={current[0]}\n')
+              output.write(f'code={current[1]}\n')
               output.write(f'changed={str(current != previous).lower()}\n')
           PY
       - uses: actions/setup-java@v4
@@ -76,11 +79,13 @@ jobs:
           code = re.search(r'versionCode\s*=\s*(\d+)', content)
           if not name or not code or int(code.group(1)) < 20:
               raise SystemExit("Expected a new Android versionName and versionCode >= 20")
+          tag=f"android-{code.group(1)}"
           with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
               stream.write(f"version={name.group(1)}\n")
               stream.write(f"code={code.group(1)}\n")
+              stream.write(f"tag={tag}\n")
           PY
-          tag="v${{ steps.version_change.outputs.version }}"
+          tag="${{ steps.release_version.outputs.tag }}"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists. Refusing to overwrite it."
             exit 1
@@ -123,6 +128,7 @@ jobs:
         if: steps.version_change.outputs.changed == 'true'
         env:
           VERSION: ${{ steps.release_version.outputs.version }}
+          TAG: ${{ steps.release_version.outputs.tag }}
           EXPECTED_CERT_SHA256: 0C2160CEDAFAAE98B32AAF83F8B22229A67C98513DF93A8FE759EA910B177222
         run: |
           set -euo pipefail
@@ -139,7 +145,7 @@ jobs:
           actual="$(printf '%s\n' "$output" | sed -nE 's/.*SHA-256 digest: ([0-9a-fA-F:]+).*/\1/p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')"
           test "$actual" = "$EXPECTED_CERT_SHA256"
           mkdir -p dist
-          cp "$apk" "dist/ByMeVPN-v$VERSION-arm64-v8a.apk"
+          cp "$apk" "dist/ByMeVPN.apk"
           aab="app/build/outputs/bundle/play/app-play.aab"
           test -s "$aab"
           jarsigner -verify "$aab"
@@ -149,20 +155,21 @@ jobs:
           cp build/reports/cyclonedx/bom.json "dist/ByMeVPN-v$VERSION-sbom.cdx.json"
           cp docs/XRAY_RUNTIME_PROVENANCE.md "dist/ByMeVPN-v$VERSION-native-runtime-provenance.md"
           sha256sum dist/*.apk dist/*.aab dist/*.json dist/*.md > dist/SHA256SUMS.txt
-          VERSION="$VERSION" python3 - <<'PY'
+          VERSION="$VERSION" TAG="$TAG" python3 - <<'PY'
           import hashlib, json, os, re
           from pathlib import Path
 
           gradle = Path("app/build.gradle.kts").read_text()
           version_name = re.search(r'versionName\s*=\s*"([^"]+)"', gradle).group(1)
           version_code = int(re.search(r"versionCode\s*=\s*(\d+)", gradle).group(1))
+          tag = os.environ["TAG"]
           def asset(name):
               path = Path("dist") / name
               return {
-                  "download_url": f"https://github.com/Brof14/ByMeVPN-app/releases/download/v{version_name}/{name}",
+                  "download_url": f"https://github.com/Brof14/ByMeVPN-app/releases/download/{tag}/{name}",
                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
               }
-          arm64 = f"ByMeVPN-v{version_name}-arm64-v8a.apk"
+          arm64 = "ByMeVPN.apk"
           arm64_asset = asset(arm64)
           manifest = {
               "version_name": version_name,
@@ -183,6 +190,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.release_version.outputs.version }}
+          TAG: ${{ steps.release_version.outputs.tag }}
         run: |
           set -euo pipefail
           cat > dist/release-notes.md <<'EOF'
@@ -203,19 +211,76 @@ jobs:
           **Ограничение балансировки:** смена preferred outbound применяется к новым соединениям; уже установленные TCP/TLS-сессии не мигрируют между серверами без переподключения.
 
           EOF
-          gh release create "v$VERSION" dist/ByMeVPN-v$VERSION-arm64-v8a.apk dist/*.aab dist/update.json \
+          gh release create "$TAG" dist/ByMeVPN.apk dist/*.aab dist/update.json \
             dist/SHA256SUMS.txt dist/*-sbom.cdx.json dist/*-native-runtime-provenance.md \
             --target "$GITHUB_SHA" \
-            --title "ByMeVPN v$VERSION (Android)" \
+            --title "ByMeVPN $VERSION" \
             --notes-file dist/release-notes.md
 
-      - name: Upload signed APKs and release metadata as Actions artifact
+      - name: Normalize existing public releases to one ARM64 installer
+        if: steps.version_change.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # v1.0.64 remains byte-for-byte identical to the exact ARM64 APK requested.
+          for spec in \
+            "v1.0.64|1.0.64|a33dcc3b923c88a422e383ade0f57cac95f55b8c61ad14fcc56514241eb40989" \
+            "v1.0.65|1.0.65|f18190d3a4a5e0bb1bb11c1f7c577c26f196ceaf0f0b8b1cdffbd924e774045d"; do
+            IFS='|' read -r tag version expected_sha <<< "$spec"
+            dir="$(mktemp -d "$RUNNER_TEMP/bymevpn-normalize.XXXXXX")"
+            gh release download "$tag" --dir "$dir"
+
+            if [ -s "$dir/ByMeVPN.apk" ]; then
+              source_apk="$dir/ByMeVPN.apk"
+            else
+              source_apk="$dir/ByMeVPN-$version-arm64-v8a.apk"
+            fi
+            test -s "$source_apk"
+            actual_sha="$(sha256sum "$source_apk" | cut -d ' ' -f 1)"
+            test "$actual_sha" = "$expected_sha"
+            if [ "$source_apk" != "$dir/ByMeVPN.apk" ]; then
+              cp "$source_apk" "$dir/ByMeVPN.apk"
+            fi
+
+            export APK_SHA="$actual_sha" APK_URL="https://github.com/Brof14/ByMeVPN-app/releases/download/$tag/ByMeVPN.apk" MANIFEST_DIR="$dir"
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          directory = Path(os.environ["MANIFEST_DIR"])
+          manifest_path = directory / "update.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          asset = {"download_url": os.environ["APK_URL"], "sha256": os.environ["APK_SHA"]}
+          manifest["download_url"] = asset["download_url"]
+          manifest["sha256"] = asset["sha256"]
+          manifest["abi_downloads"] = {"arm64-v8a": asset}
+          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+          PY
+
+            find "$dir" -maxdepth 1 -type f -name '*.apk' ! -name 'ByMeVPN.apk' -delete
+            find "$dir" -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | sort | while IFS= read -r file; do
+              sha256sum "$dir/$file"
+            done > "$dir/SHA256SUMS.txt"
+
+            mapfile -t old_apks < <(gh release view "$tag" --json assets --jq '.assets[].name | select(endswith(".apk"))')
+            for asset in "${old_apks[@]}"; do
+              gh release delete-asset "$tag" "$asset" --yes
+            done
+            gh release upload "$tag" "$dir/ByMeVPN.apk" "$dir/update.json" "$dir/SHA256SUMS.txt" --clobber
+
+            apk_names="$(gh release view "$tag" --json assets --jq '[.assets[].name | select(endswith(".apk"))] | join(",")')"
+            test "$apk_names" = "ByMeVPN.apk"
+          done
+
+      - name: Upload signed APK and release metadata as Actions artifact
         if: steps.version_change.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ByMeVPN-${{ steps.release_version.outputs.version }}-release
+          name: ByMeVPN-${{ steps.release_version.outputs.version }}-build-${{ steps.release_version.outputs.code }}-release
           path: |
-            dist/ByMeVPN-*-arm64-v8a.apk
+            dist/ByMeVPN.apk
             dist/*.aab
             dist/update.json
             dist/SHA256SUMS.txt
