@@ -223,66 +223,7 @@ jobs:
         if: steps.version_change.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          # v1.0.64 remains byte-for-byte identical to the exact ARM64 APK requested.
-          for spec in \
-            "v1.0.64|1.0.64|a33dcc3b923c88a422e383ade0f57cac95f55b8c61ad14fcc56514241eb40989" \
-            "v1.0.65|1.0.65|f18190d3a4a5e0bb1bb11c1f7c577c26f196ceaf0f0b8b1cdffbd924e774045d"; do
-            IFS='|' read -r tag version expected_sha <<< "$spec"
-            dir="$(mktemp -d "$RUNNER_TEMP/bymevpn-normalize.XXXXXX")"
-            gh release download "$tag" --dir "$dir"
-
-            if [ -s "$dir/ByMeVPN.apk" ]; then
-              source_apk="$dir/ByMeVPN.apk"
-            else
-              source_apk="$dir/ByMeVPN-$version-arm64-v8a.apk"
-            fi
-            test -s "$source_apk"
-            actual_sha="$(sha256sum "$source_apk" | cut -d ' ' -f 1)"
-            test "$actual_sha" = "$expected_sha"
-            if [ "$source_apk" != "$dir/ByMeVPN.apk" ]; then
-              cp "$source_apk" "$dir/ByMeVPN.apk"
-            fi
-
-            export APK_SHA="$actual_sha" APK_URL="https://github.com/Brof14/ByMeVPN-app/releases/download/$tag/ByMeVPN.apk" MANIFEST_DIR="$dir"
-            python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          directory = Path(os.environ["MANIFEST_DIR"])
-          manifest_path = directory / "update.json"
-          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-          asset = {"download_url": os.environ["APK_URL"], "sha256": os.environ["APK_SHA"]}
-          manifest["download_url"] = asset["download_url"]
-          manifest["sha256"] = asset["sha256"]
-          manifest["abi_downloads"] = {"arm64-v8a": asset}
-          manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-          PY
-
-            # Publish the verified replacement before deleting the original ARM64 asset.
-            # If upload fails, the original is still available for a safe retry.
-            find "$dir" -maxdepth 1 -type f -name '*.apk' ! -name 'ByMeVPN.apk' -delete
-            (
-              cd "$dir"
-              find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | sort | while IFS= read -r file; do
-                sha256sum "$file"
-              done
-            ) > "$dir/SHA256SUMS.txt"
-            (cd "$dir" && sha256sum -c SHA256SUMS.txt)
-
-            gh release upload "$tag" "$dir/ByMeVPN.apk" --clobber
-
-            mapfile -t old_apks < <(gh release view "$tag" --json assets --jq '.assets[].name | select(endswith(".apk")) | select(. != "ByMeVPN.apk")')
-            for asset in "${old_apks[@]}"; do
-              gh release delete-asset "$tag" "$asset" --yes
-            done
-            gh release upload "$tag" "$dir/update.json" "$dir/SHA256SUMS.txt" --clobber
-
-            apk_names="$(gh release view "$tag" --json assets --jq '[.assets[].name | select(endswith(".apk"))] | join(",")')"
-            test "$apk_names" = "ByMeVPN.apk"
-          done
+        run: bash .github/scripts/normalize-android-release-assets.sh
 
       - name: Upload signed APK and release metadata as Actions artifact
         if: steps.version_change.outputs.changed == 'true'
