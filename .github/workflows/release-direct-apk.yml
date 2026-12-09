@@ -123,6 +123,7 @@ jobs:
           gh release create "$RELEASE_REF" dist/ByMeVPN.apk dist/update.json \
             --verify-tag \
             --title "ByMeVPN 0.0.1" \
+            --latest \
             --notes "Android использует совместимый API-контракт проверки подписки. Запрос Google nonce предварительно загружается, подтверждение Telegram проверяется чаще."
       - uses: actions/upload-artifact@v4
         with:
