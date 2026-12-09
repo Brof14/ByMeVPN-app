@@ -94,6 +94,14 @@ PY
   echo "Uploading verified replacement installer"
   gh release upload "$tag" "$workdir/ByMeVPN.apk" --clobber
 
+  # Verify the uploaded replacement before touching any existing installer assets.
+  uploaded_json="$(gh api "repos/$REPO/releases/tags/$tag")"
+  uploaded_digest="$(printf '%s' "$uploaded_json" | jq -r '.assets[] | select(.name == "ByMeVPN.apk") | .digest')"
+  test "$uploaded_digest" = "sha256:$expected_sha"
+
+  # Publish the matching update manifest and portable checksums before deleting old APKs.
+  gh release upload "$tag" "$workdir/update.json" "$workdir/SHA256SUMS.txt" --clobber
+
   mapfile -t old_apks < <(
     gh release view "$tag" --json assets --jq \
       '.assets[].name | select(endswith(".apk")) | select(. != "ByMeVPN.apk")'
@@ -102,8 +110,6 @@ PY
     echo "Removing obsolete installer asset: $old_apk"
     gh release delete-asset "$tag" "$old_apk" --yes
   done
-
-  gh release upload "$tag" "$workdir/update.json" "$workdir/SHA256SUMS.txt" --clobber
 
   final_json="$(gh api "repos/$REPO/releases/tags/$tag")"
   apk_names="$(printf '%s' "$final_json" | jq -r '[.assets[].name | select(endswith(".apk"))] | join(",")')"
