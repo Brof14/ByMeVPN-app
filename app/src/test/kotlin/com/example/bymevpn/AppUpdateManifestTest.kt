@@ -61,10 +61,10 @@ class AppUpdateManifestTest {
 
     @Test
     fun acceptsStableByMeVPNApkOnBuildNumberReleaseTag() {
-        val url = "https://github.com/Brof14/ByMeVPN-app/releases/download/android-68/ByMeVPN.apk"
+        val url = "https://github.com/Brof14/ByMeVPN-app/releases/download/android-69/ByMeVPN.apk"
         val manifest = """
             {
-              "version_code": 68,
+              "version_code": 69,
               "version_name": "0.0.1",
               "download_url": "$url",
               "sha256": "$checksum",
@@ -79,7 +79,7 @@ class AppUpdateManifestTest {
 
         val update = parseUpdateManifest(
             manifest,
-            currentVersionCode = 67,
+            currentVersionCode = 68,
             currentVersion = "1.0.65",
             expectedHost = "github.com",
             supportedAbis = listOf("arm64-v8a")
@@ -87,7 +87,7 @@ class AppUpdateManifestTest {
 
         assertNotNull(update)
         assertEquals("0.0.1", update?.latestVersion)
-        assertEquals(68L, update?.versionCode)
+        assertEquals(69L, update?.versionCode)
         assertEquals(url, update?.downloadUrl)
     }
 

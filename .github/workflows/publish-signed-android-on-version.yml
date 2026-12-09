@@ -85,7 +85,7 @@ jobs:
               stream.write(f"code={code.group(1)}\n")
               stream.write(f"tag={tag}\n")
           PY
-          tag="${{ steps.release_version.outputs.tag }}"
+          tag="android-${{ steps.version_change.outputs.code }}"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists. Refusing to overwrite it."
             exit 1
@@ -154,7 +154,8 @@ jobs:
           cp "$aab" "dist/ByMeVPN-v$VERSION-play.aab"
           cp build/reports/cyclonedx/bom.json "dist/ByMeVPN-v$VERSION-sbom.cdx.json"
           cp docs/XRAY_RUNTIME_PROVENANCE.md "dist/ByMeVPN-v$VERSION-native-runtime-provenance.md"
-          sha256sum dist/*.apk dist/*.aab dist/*.json dist/*.md > dist/SHA256SUMS.txt
+          (cd dist && sha256sum *.apk *.aab *.json *.md) > dist/SHA256SUMS.txt
+          (cd dist && sha256sum -c SHA256SUMS.txt)
           VERSION="$VERSION" TAG="$TAG" python3 - <<'PY'
           import hashlib, json, os, re
           from pathlib import Path
@@ -263,9 +264,13 @@ jobs:
             # Publish the verified replacement before deleting the original ARM64 asset.
             # If upload fails, the original is still available for a safe retry.
             find "$dir" -maxdepth 1 -type f -name '*.apk' ! -name 'ByMeVPN.apk' -delete
-            find "$dir" -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | sort | while IFS= read -r file; do
-              sha256sum "$dir/$file"
-            done > "$dir/SHA256SUMS.txt"
+            (
+              cd "$dir"
+              find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | sort | while IFS= read -r file; do
+                sha256sum "$file"
+              done
+            ) > "$dir/SHA256SUMS.txt"
+            (cd "$dir" && sha256sum -c SHA256SUMS.txt)
 
             gh release upload "$tag" "$dir/ByMeVPN.apk" --clobber
 
