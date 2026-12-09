@@ -9,6 +9,7 @@ MIGRATIONS=(
 
 command -v gh >/dev/null
 command -v curl >/dev/null
+command -v jq >/dev/null
 command -v sha256sum >/dev/null
 gh auth status
 
@@ -21,10 +22,10 @@ for spec in "${MIGRATIONS[@]}"; do
   trap cleanup EXIT
 
   assets_json="$(gh api "repos/$REPO/releases/tags/$tag")"
-  source_name="$(printf '%s' "$assets_json" | jq -r '
+  source_name="$(printf '%s' "$assets_json" | jq -r --arg legacy_name "ByMeVPN-$version-arm64-v8a.apk" '
     if any(.assets[]; .name == "ByMeVPN.apk")
     then "ByMeVPN.apk"
-    else "ByMeVPN-'$version'-arm64-v8a.apk"
+    else $legacy_name
     end
   ')"
   source_url="$(printf '%s' "$assets_json" | jq -r --arg name "$source_name" '.assets[] | select(.name == $name) | .browser_download_url')"
