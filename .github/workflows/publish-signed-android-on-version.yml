@@ -215,6 +215,7 @@ jobs:
             dist/SHA256SUMS.txt dist/*-sbom.cdx.json dist/*-native-runtime-provenance.md \
             --target "$GITHUB_SHA" \
             --title "ByMeVPN $VERSION" \
+            --latest \
             --notes-file dist/release-notes.md
 
       - name: Normalize existing public releases to one ARM64 installer
