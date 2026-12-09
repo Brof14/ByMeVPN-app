@@ -38,12 +38,12 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 67
-        versionName = "1.0.65"
+        versionCode = 68
+        versionName = "0.0.1"
         buildConfigField("String", "SERVER_ES256_PUBLIC_KEY", "\"$escapedEntitlementPublicKey\"")
     }
 
-    // Direct releases intentionally ship only the compact ARM64-v8a APK.
+    // Direct releases intentionally ship one compact ARM64-v8a APK named ByMeVPN.apk.
     // Play bundles remain unsplit so Play can generate device-specific APKs.
     val enableAbiSplits = gradle.startParameter.taskNames.any {
         it.contains("Release", ignoreCase = true)
