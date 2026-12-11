@@ -140,7 +140,6 @@ class VpnManager private constructor(private val context: Context) {
     private var switchJob: Job? = null
     private var disconnectJob: Job? = null
     private var automaticPingJob: Job? = null
-    private var initialPingStarted = false
     @Volatile private var connectionRequested = false
     @Volatile private var activeReconnectLoop = false
     @Volatile private var reconnectAttemptSignal: CompletableDeferred<Boolean>? = null
@@ -576,12 +575,29 @@ class VpnManager private constructor(private val context: Context) {
         val defaultCandidates = profileCandidates(sorted)
         val defaultServer = preferred ?: PingSelectionPolicy.pickBestServer(defaultCandidates) ?: sorted.firstOrNull()
         val currentCode = _currentServer.value?.nodeCode
-        _currentServer.value = sorted.firstOrNull { it.nodeCode == currentCode } ?: defaultServer
-        if (sorted.isNotEmpty() && !initialPingStarted) {
-            initialPingStarted = true
+        val currentServer = sorted.firstOrNull { it.nodeCode == currentCode }
+        val tunnelInTransitionOrActive = _state.value in setOf(
+            VpnConnectionState.CONNECTING,
+            VpnConnectionState.CONNECTED,
+            VpnConnectionState.DISCONNECTING
+        )
+        // In automatic mode, a stale currentServer must not pin the next connection
+        // to an older node. Preserve it only while it represents an active tunnel.
+        _currentServer.value = if (tunnelInTransitionOrActive && currentServer != null) {
+            currentServer
+        } else {
+            defaultServer
+        }
+
+        // Probe in the background without blocking the UI. Keep this job alive when
+        // a connection starts so the connection flow can consume the best measurements
+        // already available instead of cancelling the work and using the first node.
+        if (sorted.isNotEmpty() && automaticSelection &&
+            _state.value !in setOf(VpnConnectionState.CONNECTED, VpnConnectionState.DISCONNECTING)
+        ) {
             automaticPingJob?.cancel()
             automaticPingJob = scope.launch {
-                val pings = refreshAllPings(onlyWhenDisconnected = true)
+                val pings = refreshAllPings(allowWhileConnecting = true)
                 if (automaticSelection && _state.value == VpnConnectionState.DISCONNECTED) {
                     val winner = PingSelectionPolicy.pickBestServer(profileCandidates(_availableServers.value), pings)
                     if (winner != null) applyServerSelection(winner)
@@ -828,8 +844,9 @@ class VpnManager private constructor(private val context: Context) {
     }
 
     private fun connectInternal(fromReconnect: Boolean) {
-        automaticPingJob?.cancel()
-        automaticPingJob = null
+        // Do not cancel the in-flight latency probe here: it is the only source of
+        // fresh comparative measurements when the user connects immediately after
+        // the server list becomes available.
         connectionRequested = true
         _state.value = VpnConnectionState.CONNECTING
         if (!fromReconnect) _errorMessage.value = null
@@ -944,10 +961,11 @@ class VpnManager private constructor(private val context: Context) {
                     }
                     val preferredCode = targetServer.nodeCode
                     val selectableServers = if (automaticSelection) profileCandidates(mergedServers) else mergedServers
-                    targetServer = selectableServers.firstOrNull { it.nodeCode == preferredCode }
-                        ?: (if (automaticSelection) PingSelectionPolicy.pickBestServer(selectableServers)
-                        else mergedServers.firstOrNull { it.nodeCode == preferredCode })
-                        ?: throw IllegalStateException(
+                    targetServer = (if (automaticSelection) {
+                        PingSelectionPolicy.pickBestServer(selectableServers)
+                    } else {
+                        selectableServers.firstOrNull { it.nodeCode == preferredCode }
+                    }) ?: throw IllegalStateException(
                             if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
                                 if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
                                     "Нет доступных XHTTP-узлов для мобильного режима"
@@ -979,6 +997,23 @@ class VpnManager private constructor(private val context: Context) {
                             }
                         )
                     _currentServer.value = targetServer
+                }
+
+                if (automaticSelection) {
+                    // Give the already-running background probe a short head start.
+                    // A hard timeout keeps connection startup bounded on slow mobile
+                    // networks; any successful samples are still used immediately.
+                    val pendingProbe = automaticPingJob
+                    if (pendingProbe?.isActive == true) {
+                        withTimeoutOrNull(2_500L) { pendingProbe.join() }
+                    }
+                    val measuredBest = PingSelectionPolicy.pickBestServer(
+                        profileCandidates(_availableServers.value)
+                    )
+                    if (measuredBest != null && measuredBest.pingMs > 0) {
+                        targetServer = measuredBest
+                        _currentServer.value = measuredBest
+                    }
                 }
 
                 // 4. Use the freshly imported subscription/API session (if present);
