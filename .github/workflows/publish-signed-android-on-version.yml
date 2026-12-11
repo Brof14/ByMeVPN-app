@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - app/build.gradle.kts
+      - .github/workflows/publish-signed-android-on-version.yml
+      - .github/scripts/normalize-android-release-assets.sh
 
 permissions:
   contents: write
@@ -219,11 +221,6 @@ jobs:
             --latest \
             --notes-file dist/release-notes.md
 
-      - name: Normalize existing public releases to one ARM64 installer
-        if: steps.version_change.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/normalize-android-release-assets.sh
 
       - name: Upload signed APK and release metadata as Actions artifact
         if: steps.version_change.outputs.changed == 'true'
