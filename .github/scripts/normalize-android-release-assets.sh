@@ -28,12 +28,9 @@ for spec in "${MIGRATIONS[@]}"; do
     else $legacy_name
     end
   ')"
-  source_url="$(printf '%s' "$assets_json" | jq -r --arg name "$source_name" '.assets[] | select(.name == $name) | .browser_download_url')"
-
-  test -n "$source_url" && test "$source_url" != "null"
   echo "Downloading source installer: $source_name"
-  curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
-    "$source_url" -o "$workdir/$source_name"
+  gh release download "$tag" --pattern "$source_name" --dir "$workdir" --clobber
+  test -s "$workdir/$source_name"
 
   actual_sha="$(sha256sum "$workdir/$source_name" | cut -d ' ' -f 1)"
   echo "Source SHA-256: $actual_sha"
@@ -44,7 +41,7 @@ for spec in "${MIGRATIONS[@]}"; do
   fi
 
   echo "Downloading non-APK release assets"
-  while IFS=$'\t' read -r asset_name asset_url; do
+  while IFS= read -r asset_name; do
     [ -n "$asset_name" ] || continue
     case "$asset_name" in
       "$source_name"|ByMeVPN.apk|SHA256SUMS.txt|*.apk) continue ;;
@@ -52,9 +49,8 @@ for spec in "${MIGRATIONS[@]}"; do
     case "$asset_name" in
       */*|"") echo "Unsafe release asset name: $asset_name" >&2; exit 1 ;;
     esac
-    curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
-      "$asset_url" -o "$workdir/$asset_name"
-  done < <(printf '%s' "$assets_json" | jq -r '.assets[] | [.name, .browser_download_url] | @tsv')
+    gh release download "$tag" --pattern "$asset_name" --dir "$workdir" --clobber
+  done < <(printf '%s' "$assets_json" | jq -r '.assets[].name')
 
   test -s "$workdir/update.json"
   export APK_SHA="$actual_sha"
