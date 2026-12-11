@@ -398,25 +398,6 @@ object XrayConfigGenerator {
                 routeViaProxy(this)
             })
 
-            // Blocking rules take precedence over destination exceptions.
-            if (adBlockingEnabled) {
-                put(JSONObject().apply {
-                    put("type", "field")
-                    put("domain", JSONArray().put("geosite:category-ads-all"))
-                    put("outboundTag", "block")
-                })
-            }
-
-            // QUIC blocking is opt-in and is enabled by the Mobile Internet profile.
-            if (blockQuic) {
-                put(JSONObject().apply {
-                    put("type", "field")
-                    put("network", "udp")
-                    put("port", "443")
-                    put("outboundTag", "block")
-                })
-            }
-
             // Meta traffic must be handled before the Russian domain/IP bypass.
             // Meta CDN ranges can overlap geoip:ru and must never be sent direct.
             put(JSONObject().apply {
@@ -431,6 +412,9 @@ object XrayConfigGenerator {
                 routeViaProxy(this)
             })
 
+            // Russian domains and destination IP ranges are direct by default.
+            // Keep these exceptions ahead of ad blocking so Russian website traffic
+            // does not unexpectedly traverse the proxy or get blocked by ad rules.
             if (bypassRussianTraffic) {
                 put(JSONObject().apply {
                     put("type", "field")
@@ -441,6 +425,24 @@ object XrayConfigGenerator {
                     put("type", "field")
                     put("ip", JSONArray().put("geoip:ru"))
                     put("outboundTag", "direct")
+                })
+            }
+
+            // Apply ad and optional QUIC blocking only after explicit routing exceptions.
+            if (adBlockingEnabled) {
+                put(JSONObject().apply {
+                    put("type", "field")
+                    put("domain", JSONArray().put("geosite:category-ads-all"))
+                    put("outboundTag", "block")
+                })
+            }
+
+            if (blockQuic) {
+                put(JSONObject().apply {
+                    put("type", "field")
+                    put("network", "udp")
+                    put("port", "443")
+                    put("outboundTag", "block")
                 })
             }
 
