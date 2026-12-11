@@ -22,7 +22,7 @@ for spec in "${MIGRATIONS[@]}"; do
   trap cleanup EXIT
 
   assets_json="$(gh api "repos/$REPO/releases/tags/$tag")"
-  source_name="$(printf '%s' "$assets_json" | jq -r --arg legacy_name "ByMeVPN-$version-arm64-v8a.apk" '
+  source_name="$(printf '%s' "$assets_json" | jq -r --arg legacy_name "ByMeVPN-v$version-arm64-v8a.apk" '
     if any(.assets[]; .name == "ByMeVPN.apk")
     then "ByMeVPN.apk"
     else $legacy_name
