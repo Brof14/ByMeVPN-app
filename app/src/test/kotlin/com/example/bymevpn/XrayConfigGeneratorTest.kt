@@ -5,6 +5,7 @@ import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class XrayConfigGeneratorTest {
@@ -64,6 +65,72 @@ class XrayConfigGeneratorTest {
         val disabled = XrayConfigGenerator.generateJson(config, bypassRussianTraffic = false).getJSONObject("routing").getJSONArray("rules").toString()
         org.junit.Assert.assertTrue(enabled.contains("geosite:category-ru") && enabled.contains("geoip:ru"))
         org.junit.Assert.assertFalse(disabled.contains("geosite:category-ru") || disabled.contains("geoip:ru"))
+    }
+
+    @Test
+    fun russianDestinationsAreDirectBeforeAdBlockingWhileMetaStaysProxied() {
+        val config = VpnSessionConfig(
+            server = "example.org",
+            port = 443,
+            uuid = "test",
+            serverName = "example.org",
+            publicKey = "test"
+        )
+        val json = XrayConfigGenerator.generateJson(
+            config,
+            bypassRussianTraffic = true,
+            adBlockingEnabled = true
+        )
+        val rules = json.getJSONObject("routing").getJSONArray("rules")
+
+        fun indexOfRule(predicate: (org.json.JSONObject) -> Boolean): Int =
+            (0 until rules.length()).first { predicate(rules.getJSONObject(it)) }
+
+        val metaIndex = indexOfRule {
+            it.optJSONArray("domain")?.toString()?.contains("geosite:instagram") == true
+        }
+        val russianDomainIndex = indexOfRule {
+            it.optJSONArray("domain")?.toString()?.contains("geosite:category-ru") == true
+        }
+        val russianIpIndex = indexOfRule {
+            it.optJSONArray("ip")?.toString()?.contains("geoip:ru") == true
+        }
+        val adBlockIndex = indexOfRule {
+            it.optJSONArray("domain")?.toString()?.contains("geosite:category-ads-all") == true
+        }
+
+        assertTrue(metaIndex < russianDomainIndex)
+        assertTrue(russianDomainIndex < adBlockIndex)
+        assertTrue(russianIpIndex < adBlockIndex)
+        assertEquals("proxy", rules.getJSONObject(metaIndex).optString("outboundTag"))
+        assertEquals("direct", rules.getJSONObject(russianDomainIndex).optString("outboundTag"))
+        assertEquals("direct", rules.getJSONObject(russianIpIndex).optString("outboundTag"))
+    }
+
+    @Test
+    fun russianDnsUsesDirectResolversAndRemoteDnsUsesProxy() {
+        val config = VpnSessionConfig(
+            server = "example.org",
+            port = 443,
+            uuid = "test",
+            serverName = "example.org",
+            publicKey = "test"
+        )
+        val json = XrayConfigGenerator.generateJson(config, bypassRussianTraffic = true)
+        val dnsServers = json.getJSONObject("dns").getJSONArray("servers")
+        val ruDns = (0 until dnsServers.length())
+            .map { dnsServers.getJSONObject(it) }
+            .first { it.optString("tag") == "ru-dns" }
+        assertEquals("77.88.8.8", ruDns.getString("address"))
+        assertEquals("geoip:ru", ruDns.getJSONArray("expectedIPs").getString(0))
+
+        val rules = json.getJSONObject("routing").getJSONArray("rules")
+        fun routeForInbound(tag: String) = (0 until rules.length())
+            .map { rules.getJSONObject(it) }
+            .first { it.optJSONArray("inboundTag")?.toString()?.contains(tag) == true }
+
+        assertEquals("direct", routeForInbound("ru-dns").optString("outboundTag"))
+        assertEquals("proxy", routeForInbound("remote-doh").optString("outboundTag"))
     }
 
     @Test

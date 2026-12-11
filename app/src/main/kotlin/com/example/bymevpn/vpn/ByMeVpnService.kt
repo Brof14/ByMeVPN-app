@@ -53,6 +53,7 @@ class ByMeVpnService : VpnService() {
 
     companion object {
         private const val TAG = "ByMeVpnService"
+        const val ACTION_PREPARE = "com.example.bymevpn.ACTION_PREPARE"
         const val ACTION_CONNECT = "com.example.bymevpn.ACTION_CONNECT"
         const val ACTION_DISCONNECT = "com.example.bymevpn.ACTION_DISCONNECT"
 
@@ -113,6 +114,27 @@ class ByMeVpnService : VpnService() {
             } catch (e: Exception) {
                 Log.e(TAG, "VPN service start failed: ${e.javaClass.simpleName}")
                 VpnManager.getInstance(context).onTunnelFailed("Failed to start VPN service: ${e.message}")
+            }
+        }
+
+        /**
+         * Promotes the VPN service to foreground immediately from a user-initiated
+         * Quick Settings click, before account checks or endpoint requests begin.
+         */
+        fun prepareForConnect(context: Context): Boolean {
+            val intent = Intent(context, ByMeVpnService::class.java).apply {
+                action = ACTION_PREPARE
+            }
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "VPN foreground preparation failed: ${e.javaClass.simpleName}")
+                false
             }
         }
 
@@ -279,6 +301,18 @@ class ByMeVpnService : VpnService() {
         }
 
         when (action) {
+            ACTION_PREPARE -> {
+                // A prepared-but-not-connected service must never restore a stale tunnel.
+                setRestoreAfterRestart(false)
+                val isRu = LocaleManager.isRussian(applicationContext)
+                startForegroundCompat(
+                    buildNotification(
+                        title = "ByMeVPN",
+                        text = if (isRu) "Подключение…" else "Connecting…"
+                    )
+                )
+                return START_NOT_STICKY
+            }
             ACTION_CONNECT -> {
                 val connectEpoch = intent.getLongExtra(EXTRA_CONNECT_EPOCH, -1L)
                 if (connectEpoch != requestEpoch) return START_NOT_STICKY
@@ -286,11 +320,12 @@ class ByMeVpnService : VpnService() {
                 val serverCountry = intent.getStringExtra(EXTRA_SERVER_COUNTRY) ?: ""
                 val isRu = LocaleManager.isRussian(applicationContext)
                 val notifTitle = if (serverCountry.isNotEmpty()) "ByMeVPN • $serverCountry" else "ByMeVPN"
-                val notifBaseText = if (isRu) "Подключено: $serverName" else "Connected: $serverName"
+                val notifConnectingText = if (isRu) "Подключение: $serverName…" else "Connecting: $serverName…"
+                val notifConnectedText = if (isRu) "Подключено: $serverName" else "Connected: $serverName"
 
                 val notif = buildNotification(
                     title = notifTitle,
-                    text = notifBaseText
+                    text = notifConnectingText
                 )
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -371,8 +406,14 @@ class ByMeVpnService : VpnService() {
                         setRestoreAfterRestart(true)
                         Log.i(TAG, "Xray core started and proxy connectivity check passed")
                         VpnManager.getInstance(applicationContext).onTunnelConnected(activeServer)
+                        if (canPostNotifications()) {
+                            getSystemService(NotificationManager::class.java)?.notify(
+                                NOTIFICATION_ID,
+                                buildNotification(notifTitle, notifConnectedText)
+                            )
+                        }
                         startHealthMonitor(engine)
-                        startNotificationStatsMonitor(engine, settingsRepo, notifTitle, notifBaseText)
+                        startNotificationStatsMonitor(engine, settingsRepo, notifTitle, notifConnectedText)
                     } else {
                         setRestoreAfterRestart(false)
                         tunnelConnectedElapsedRealtimeMs = 0L

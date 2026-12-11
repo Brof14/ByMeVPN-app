@@ -52,6 +52,40 @@ class PingSelectionPolicyTest {
     }
 
     @Test
+    fun automaticSelectionReevaluatesStaleCurrentNodeWhenDisconnected() {
+        val stale = node("stale", pingMs = 95)
+        val fastest = node("fastest", pingMs = 24)
+
+        val selected = PingSelectionPolicy.chooseCurrentServer(
+            servers = listOf(stale, fastest),
+            currentCode = "stale",
+            defaultServer = PingSelectionPolicy.pickBestServer(listOf(stale, fastest)),
+            automaticSelection = true,
+            tunnelActive = false
+        )
+
+        assertEquals("fastest", selected?.nodeCode)
+    }
+
+    @Test
+    fun automaticSelectionPreservesLiveTunnelAndManualSelectionStaysPinned() {
+        val current = node("current", pingMs = 95)
+        val faster = node("faster", pingMs = 24)
+        val servers = listOf(current, faster)
+        val best = PingSelectionPolicy.pickBestServer(servers)
+
+        val active = PingSelectionPolicy.chooseCurrentServer(
+            servers, "current", best, automaticSelection = true, tunnelActive = true
+        )
+        val manual = PingSelectionPolicy.chooseCurrentServer(
+            servers, "current", best, automaticSelection = false, tunnelActive = false
+        )
+
+        assertEquals("current", active?.nodeCode)
+        assertEquals("current", manual?.nodeCode)
+    }
+
+    @Test
     fun pickBestServerSkipsPreviouslyFailedWhenHealthyMeasuredExists() {
         val failedFast = node("de-fail", pingMs = 20, connectionCheck = -1)
         val healthy = node("fi-ok", pingMs = 75, connectionCheck = 0)
