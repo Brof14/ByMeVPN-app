@@ -32,6 +32,22 @@ internal object PingSelectionPolicy {
         }
     }
 
+    /**
+     * Keeps a manually selected node pinned, and keeps the live node stable while
+     * a tunnel is active. When automatic selection is enabled and disconnected,
+     * always re-evaluate the best available node instead of retaining a stale choice.
+     */
+    fun chooseCurrentServer(
+        servers: List<ServerNode>,
+        currentCode: String?,
+        defaultServer: ServerNode?,
+        automaticSelection: Boolean,
+        tunnelActive: Boolean
+    ): ServerNode? {
+        val current = servers.firstOrNull { it.nodeCode == currentCode }
+        return if (current != null && (!automaticSelection || tunnelActive)) current else defaultServer
+    }
+
     fun pickBestServer(
         servers: List<ServerNode>,
         measuredPings: Map<String, Int> = emptyMap()
