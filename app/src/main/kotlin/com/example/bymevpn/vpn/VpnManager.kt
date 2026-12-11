@@ -575,19 +575,18 @@ class VpnManager private constructor(private val context: Context) {
         val defaultCandidates = profileCandidates(sorted)
         val defaultServer = preferred ?: PingSelectionPolicy.pickBestServer(defaultCandidates) ?: sorted.firstOrNull()
         val currentCode = _currentServer.value?.nodeCode
-        val currentServer = sorted.firstOrNull { it.nodeCode == currentCode }
         val tunnelInTransitionOrActive = _state.value in setOf(
             VpnConnectionState.CONNECTING,
             VpnConnectionState.CONNECTED,
             VpnConnectionState.DISCONNECTING
         )
-        // In automatic mode, a stale currentServer must not pin the next connection
-        // to an older node. Preserve it only while it represents an active tunnel.
-        _currentServer.value = if (tunnelInTransitionOrActive && currentServer != null) {
-            currentServer
-        } else {
-            defaultServer
-        }
+        _currentServer.value = PingSelectionPolicy.chooseCurrentServer(
+            servers = sorted,
+            currentCode = currentCode,
+            defaultServer = defaultServer,
+            automaticSelection = automaticSelection,
+            tunnelActive = tunnelInTransitionOrActive
+        ) ?: defaultServer
 
         // Probe in the background without blocking the UI. Keep this job alive when
         // a connection starts so the connection flow can consume the best measurements
