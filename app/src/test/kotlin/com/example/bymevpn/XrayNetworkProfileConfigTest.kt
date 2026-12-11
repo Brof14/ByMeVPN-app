@@ -95,9 +95,11 @@ class XrayNetworkProfileConfigTest {
             val rule = rules.getJSONObject(it)
             rule.optString("network") == "udp" && rule.optString("port") == "443"
         }
-        assertTrue(adIndex < metaIndex)
-        assertTrue(quicIndex < metaIndex)
         assertTrue(metaIndex < ruDomainIndex)
+        assertTrue(ruDomainIndex < adIndex)
+        assertTrue(adIndex < quicIndex)
+        assertEquals("proxy", rules.getJSONObject(metaIndex).optString("outboundTag"))
+        assertEquals("direct", rules.getJSONObject(ruDomainIndex).optString("outboundTag"))
         assertTrue((0 until rules.length()).any {
             rules.getJSONObject(it).optJSONArray("domain")?.toString()?.contains("category-ads-all") == true &&
                 rules.getJSONObject(it).optString("outboundTag") == "block"
