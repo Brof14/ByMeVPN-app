@@ -302,6 +302,8 @@ class ByMeVpnService : VpnService() {
 
         when (action) {
             ACTION_PREPARE -> {
+                // A prepared-but-not-connected service must never restore a stale tunnel.
+                setRestoreAfterRestart(false)
                 val isRu = LocaleManager.isRussian(applicationContext)
                 startForegroundCompat(
                     buildNotification(
