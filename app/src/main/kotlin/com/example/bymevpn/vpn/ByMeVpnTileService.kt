@@ -11,8 +11,6 @@ import androidx.annotation.RequiresApi
 import com.example.bymevpn.MainActivity
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.storage.SecureTokenStorage
-import com.example.bymevpn.data.subscription.SubscriptionManager
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,6 +20,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Android Quick Settings Tile for one-tap VPN control from the notification shade.
+ *
+ * The click path deliberately performs no subscription or server-list HTTP calls.
+ * The foreground VPN service is started immediately; VpnManager then performs the
+ * authoritative entitlement checks and loads fresh endpoint data in the background.
  */
 @RequiresApi(Build.VERSION_CODES.N)
 class ByMeVpnTileService : TileService() {
@@ -42,7 +44,6 @@ class ByMeVpnTileService : TileService() {
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var stateObserver: Job? = null
-    private var startFromTileJob: Job? = null
 
     override fun onStartListening() {
         super.onStartListening()
@@ -62,7 +63,6 @@ class ByMeVpnTileService : TileService() {
 
     override fun onDestroy() {
         stateObserver?.cancel()
-        startFromTileJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -78,7 +78,6 @@ class ByMeVpnTileService : TileService() {
 
     private fun handleTileClick() {
         val vpnManager = VpnManager.getInstance(applicationContext)
-        // Android may keep the VPN service alive while this tile's process state is recreated.
         vpnManager.syncWithServiceState()
 
         when (vpnManager.state.value) {
@@ -87,50 +86,29 @@ class ByMeVpnTileService : TileService() {
                 updateTileState()
             }
             VpnConnectionState.DISCONNECTING -> updateTileState()
-            VpnConnectionState.DISCONNECTED, VpnConnectionState.ERROR -> startVpnFromTile(vpnManager)
+            VpnConnectionState.DISCONNECTED, VpnConnectionState.ERROR -> startVpnFromTile()
         }
     }
 
-    private fun startVpnFromTile(vpnManager: VpnManager) {
+    private fun startVpnFromTile() {
         val context = applicationContext
         val storage = SecureTokenStorage.getInstance(context)
 
         // The first Android VPN consent and required disclosure must be completed in-app.
-        // Once accepted, routine Quick Settings connections stay outside MainActivity.
         if (!VpnManager.isVpnPrepared(context) || !storage.isVpnDisclosureAccepted()) {
             openAppFromTile()
             return
         }
-        if (startFromTileJob?.isActive == true) return
 
-        startFromTileJob = serviceScope.launch {
-            try {
-                val subscription = SubscriptionManager.getInstance(context)
-                val hasAccess = subscription.canConnect() ||
-                    (subscription.refreshStatus(forceBackend = true).isSuccess && subscription.canConnect())
-                if (!hasAccess) {
-                    openAppFromTile()
-                    return@launch
-                }
-
-                // Cold start: load account or imported-profile nodes without opening the main screen.
-                if (vpnManager.availableServers.value.isEmpty()) {
-                    val loaded = vpnManager.loadServers()
-                    if (loaded.isFailure || vpnManager.availableServers.value.isEmpty()) {
-                        openAppFromTile()
-                        return@launch
-                    }
-                }
-
-                VpnManager.startVpn(context)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                openAppFromTile()
-            } finally {
-                updateTileState()
-            }
+        // Start the foreground service while this click is still a user-initiated
+        // operation. Network authorization and endpoint loading happen afterwards.
+        if (!ByMeVpnService.prepareForConnect(context)) {
+            openAppFromTile()
+            return
         }
+
+        VpnManager.startVpn(context)
+        updateTileState()
     }
 
     private fun openAppFromTile() {
