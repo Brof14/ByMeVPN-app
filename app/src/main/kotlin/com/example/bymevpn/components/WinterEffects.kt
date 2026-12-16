@@ -72,7 +72,7 @@ private val SnowParticles = listOf(
 )
 
 @Composable
-fun WinterSnowfall(modifier: Modifier = Modifier) {
+fun WinterSnowfall(modifier: Modifier = Modifier, storm: Boolean = false) {
     val context = LocalContext.current
     val lifecycleOwner = remember(context) { context.findLifecycleOwner() }
     var isForeground by remember(lifecycleOwner) {
@@ -94,12 +94,12 @@ fun WinterSnowfall(modifier: Modifier = Modifier) {
     }
 
     if (isForeground) {
-        WinterSnowCanvas(modifier)
+        WinterSnowCanvas(modifier, storm)
     }
 }
 
 @Composable
-private fun WinterSnowCanvas(modifier: Modifier) {
+private fun WinterSnowCanvas(modifier: Modifier, storm: Boolean) {
     val transition = rememberInfiniteTransition(label = "winter-snow")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -113,15 +113,17 @@ private fun WinterSnowCanvas(modifier: Modifier) {
     Canvas(modifier = modifier.fillMaxSize()) {
         SnowParticles.forEach { particle ->
             val progress = (phase * particle.speed + particle.offset) % 1f
-            val radius = particle.radiusDp.dp.toPx()
+            val stormScale = if (storm) 2.8f else 1f
+            val radius = particle.radiusDp.dp.toPx() * if (storm) 1.28f else 1f
             val x = particle.x * size.width +
-                sin(phase * (2f * PI.toFloat()) + particle.windPhase) * particle.driftDp.dp.toPx()
+                sin(phase * (2f * PI.toFloat()) + particle.windPhase) * particle.driftDp.dp.toPx() * stormScale
             val y = progress * (size.height + radius * 2f) - radius
 
             val core = Offset(x, y)
-            val color = Color(0xFFF4FAFF).copy(alpha = particle.alpha.coerceAtLeast(0.16f))
+            val color = Color(0xFFF4FAFF).copy(alpha = (stormAlpha * if (storm) 1.8f else 1f).coerceAtMost(0.95f))
             val arm = radius * if (particle.radiusDp >= 1.5f) 2.15f else 1.35f
             val stroke = (radius * 0.34f).coerceAtLeast(0.55.dp.toPx())
+            val stormAlpha = if (storm) 1f else particle.alpha
             // Six-armed crystalline flake: three intersecting axes and short
             // split branches near each tip. Fixed particle count keeps drawing cheap.
             val rotation = sin(phase * (2f * PI.toFloat()) + particle.windPhase) * 0.28f
@@ -141,6 +143,15 @@ private fun WinterSnowCanvas(modifier: Modifier) {
                 }
             }
             drawCircle(Color.White.copy(alpha = color.alpha), radius = stroke * 0.9f, center = core)
+            if (storm && particle.radiusDp >= 1.35f) {
+                val gust = 12.dp.toPx() + particle.driftDp.dp.toPx() * 2f
+                drawLine(
+                    Color(0xFFBBD8E8).copy(alpha = 0.22f),
+                    Offset(x - gust * 2.2f, y - radius * 0.45f),
+                    Offset(x + gust, y + radius * 0.45f),
+                    strokeWidth = (radius * 0.28f).coerceAtLeast(0.5.dp.toPx())
+                )
+            }
         }
     }
 }
