@@ -999,13 +999,9 @@ class VpnManager private constructor(private val context: Context) {
                 }
 
                 if (automaticSelection) {
-                    // Give the already-running background probe a short head start.
-                    // A hard timeout keeps connection startup bounded on slow mobile
-                    // networks; any successful samples are still used immediately.
-                    val pendingProbe = automaticPingJob
-                    if (pendingProbe?.isActive == true) {
-                        withTimeoutOrNull(2_500L) { pendingProbe.join() }
-                    }
+                    // Latency probes are diagnostics, not a prerequisite for connecting.
+                    // Use measurements already available and never delay tunnel startup
+                    // while a background probe is still running.
                     val measuredBest = PingSelectionPolicy.pickBestServer(
                         profileCandidates(_availableServers.value)
                     )

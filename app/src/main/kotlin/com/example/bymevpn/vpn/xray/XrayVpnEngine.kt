@@ -32,6 +32,11 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -43,6 +48,11 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
 
     companion object {
         private const val TAG = "XrayVpnEngine"
+        private val connectivityProbeExecutor = Executors.newFixedThreadPool(
+            ConnectivityProbePolicy.targets.size
+        ) { runnable ->
+            Thread(runnable, "ByMeVPN-connectivity-probe").apply { isDaemon = true }
+        }
 
         @Volatile
         private var INSTANCE: XrayVpnEngine? = null
@@ -235,47 +245,84 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
         }
     }
 
-    private fun probeAnyProxyTarget(): Boolean =
-        ConnectivityProbePolicy.anyTargetReachable(::probeProxy)
+    /**
+     * Test independent destinations concurrently. The first successful HTTPS probe
+     * is enough to confirm the tunnel; a slow or filtered first destination must not
+     * serialize the checks for every other destination.
+     */
+    private fun probeAnyProxyTarget(): Boolean {
+        val activeSockets = ConcurrentHashMap.newKeySet<Socket>()
+        val completion = ExecutorCompletionService<Boolean>(connectivityProbeExecutor)
+        val probes = ConnectivityProbePolicy.targets.map { host ->
+            completion.submit(Callable {
+                val socket = Socket()
+                activeSockets.add(socket)
+                try {
+                    probeProxy(host, socket)
+                } finally {
+                    activeSockets.remove(socket)
+                    runCatching { socket.close() }
+                }
+            })
+        }
 
-    private fun probeProxy(host: String): Boolean {
         return try {
-            Socket().use { socket ->
-                socket.connect(InetSocketAddress("127.0.0.1", XrayConfigGenerator.SOCKS_LOCAL_PORT), 4000)
-                socket.soTimeout = 6000
-                val input = socket.getInputStream()
-                val output = socket.getOutputStream()
-                output.write(byteArrayOf(5, 1, 0))
-                output.flush()
-                check(input.read() == 5 && input.read() == 0)
-                val hostBytes = host.toByteArray(Charsets.US_ASCII)
-                output.write(byteArrayOf(5, 1, 0, 3, hostBytes.size.toByte()))
-                output.write(hostBytes)
-                output.write(byteArrayOf(1, 0xbb.toByte()))
-                output.flush()
-                val reply = ByteArray(4)
-                java.io.DataInputStream(input).readFully(reply)
-                check(reply[0] == 5.toByte() && reply[1] == 0.toByte())
-                val addressLength = when (reply[3].toInt()) {
-                    1 -> 4
-                    3 -> input.read().also { check(it >= 0) }
-                    4 -> 16
-                    else -> error("Invalid SOCKS response")
-                }
-                java.io.DataInputStream(input).readFully(ByteArray(addressLength + 2))
-                val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-                (factory.createSocket(socket, host, 443, true) as SSLSocket).use { tls ->
-                    tls.soTimeout = 6000
-                    tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-                    tls.startHandshake()
-                    tls.outputStream.write("HEAD / HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
-                    tls.outputStream.flush()
-                    tls.inputStream.bufferedReader(Charsets.US_ASCII).readLine()?.startsWith("HTTP/") == true
-                }
+            repeat(probes.size) {
+                if (completion.take().get()) return true
+            }
+            false
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        } catch (e: ExecutionException) {
+            Log.w(TAG, "Proxy connectivity probe failed: ${e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName}")
+            false
+        } finally {
+            // Close outstanding sockets as well as cancelling their futures: blocking
+            // socket I/O does not react to coroutine/future cancellation by itself.
+            probes.forEach { probe -> if (!probe.isDone) probe.cancel(true) }
+            activeSockets.forEach { socket -> runCatching { socket.close() } }
+        }
+    }
+
+    private fun probeProxy(host: String, socket: Socket): Boolean {
+        return try {
+            socket.connect(InetSocketAddress("127.0.0.1", XrayConfigGenerator.SOCKS_LOCAL_PORT), 4000)
+            socket.soTimeout = 6000
+            val input = socket.getInputStream()
+            val output = socket.getOutputStream()
+            output.write(byteArrayOf(5, 1, 0))
+            output.flush()
+            check(input.read() == 5 && input.read() == 0)
+            val hostBytes = host.toByteArray(Charsets.US_ASCII)
+            output.write(byteArrayOf(5, 1, 0, 3, hostBytes.size.toByte()))
+            output.write(hostBytes)
+            output.write(byteArrayOf(1, 0xbb.toByte()))
+            output.flush()
+            val reply = ByteArray(4)
+            java.io.DataInputStream(input).readFully(reply)
+            check(reply[0] == 5.toByte() && reply[1] == 0.toByte())
+            val addressLength = when (reply[3].toInt()) {
+                1 -> 4
+                3 -> input.read().also { check(it >= 0) }
+                4 -> 16
+                else -> error("Invalid SOCKS response")
+            }
+            java.io.DataInputStream(input).readFully(ByteArray(addressLength + 2))
+            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+            (factory.createSocket(socket, host, 443, true) as SSLSocket).use { tls ->
+                tls.soTimeout = 6000
+                tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                tls.startHandshake()
+                tls.outputStream.write("HEAD / HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                tls.outputStream.flush()
+                tls.inputStream.bufferedReader(Charsets.US_ASCII).readLine()?.startsWith("HTTP/") == true
             }
         } catch (e: Exception) {
             // Class only: exceptions can include addresses, tokens or raw config.
-            Log.w(TAG, "Proxy connectivity probe failed: ${e.javaClass.simpleName}")
+            if (!socket.isClosed && !Thread.currentThread().isInterrupted) {
+                Log.w(TAG, "Proxy connectivity probe failed: ${e.javaClass.simpleName}")
+            }
             false
         }
     }

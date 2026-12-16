@@ -161,6 +161,7 @@ class ByMeVpnService : VpnService() {
     private var tunInterface: ParcelFileDescriptor? = null
     private var healthJob: Job? = null
     private var notificationStatsJob: Job? = null
+    private var coreWarmupJob: Job? = null
     private var networkRecoveryJob: Job? = null
     private var networkCallbackRegistered = false
     @Volatile private var lastPhysicalSnapshot: PhysicalNetworkSnapshot? = null
@@ -311,6 +312,25 @@ class ByMeVpnService : VpnService() {
                         text = if (isRu) "Подключение…" else "Connecting…"
                     )
                 )
+
+                // Quick Settings can cold-start the service without opening MainActivity.
+                // Initialize libv2ray now, while entitlement and endpoint checks run in
+                // VpnManager, so the first connection does not pay native setup cost
+                // after the user has already tapped the tile.
+                if (coreWarmupJob?.isActive != true) {
+                    coreWarmupJob = serviceScope.launch {
+                        val startedAt = SystemClock.elapsedRealtime()
+                        try {
+                            XrayVpnEngine.getInstance(applicationContext).initCoreEnv()
+                            Log.i(
+                                TAG,
+                                "Xray core prewarm completed in ${SystemClock.elapsedRealtime() - startedAt}ms"
+                            )
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Xray core prewarm failed: ${e.javaClass.simpleName}")
+                        }
+                    }
+                }
                 return START_NOT_STICKY
             }
             ACTION_CONNECT -> {
