@@ -22,10 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +70,13 @@ private val SnowParticles = listOf(
     SnowParticle(0.88f, 0.52f, 1.05f, 2.4f, 0.19f, 0.82f, 2.9f),
     SnowParticle(0.95f, 0.94f, 1.40f, 3.6f, 0.27f, 1.10f, 4.4f),
     SnowParticle(0.15f, 0.48f, 1.20f, 2.9f, 0.22f, 0.98f, 5.9f),
-    SnowParticle(0.43f, 0.76f, 1.50f, 3.7f, 0.27f, 0.86f, 1.8f)
+    SnowParticle(0.43f, 0.76f, 1.50f, 3.7f, 0.27f, 0.86f, 1.8f),
+    SnowParticle(0.07f, 0.58f, 1.85f, 4.7f, 0.24f, 0.74f, 0.7f),
+    SnowParticle(0.29f, 0.14f, 1.25f, 3.1f, 0.22f, 1.03f, 2.0f),
+    SnowParticle(0.57f, 0.91f, 1.95f, 4.8f, 0.28f, 0.81f, 3.1f),
+    SnowParticle(0.76f, 0.39f, 1.35f, 3.3f, 0.23f, 0.93f, 4.6f),
+    SnowParticle(0.92f, 0.67f, 1.75f, 4.2f, 0.27f, 1.07f, 5.5f),
+    SnowParticle(0.36f, 0.05f, 1.10f, 2.7f, 0.20f, 0.88f, 1.2f)
 )
 
 @Composable
@@ -112,45 +119,89 @@ private fun WinterSnowCanvas(modifier: Modifier, storm: Boolean) {
     )
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        SnowParticles.forEach { particle ->
-            val progress = (phase * particle.speed * (if (storm) 2.15f else 1f) + particle.offset) % 1f
-            val stormScale = if (storm) 2.8f else 1f
-            val radius = particle.radiusDp.dp.toPx() * if (storm) 1.28f else 1f
-            val x = particle.x * size.width +
-                sin(phase * (2f * PI.toFloat()) + particle.windPhase) * particle.driftDp.dp.toPx() * stormScale
-            val y = progress * (size.height + radius * 2f) - radius
+        val cycle = 2f * PI.toFloat()
+        val stormWind = if (storm) 38.dp.toPx() else 0f
 
-            val core = Offset(x, y)
-            val stormAlpha = if (storm) 1f else particle.alpha
-            val color = Color(0xFFF4FAFF).copy(alpha = (stormAlpha * if (storm) 1.8f else 1f).coerceAtMost(0.95f))
-            val arm = radius * if (particle.radiusDp >= 1.5f) 2.15f else 1.35f
-            val stroke = (radius * 0.34f).coerceAtLeast(0.55.dp.toPx())
-            // Six-armed crystalline flake: three intersecting axes and short
-            // split branches near each tip. Fixed particle count keeps drawing cheap.
-            val rotation = sin(phase * (2f * PI.toFloat()) + particle.windPhase) * 0.28f
+        for (particle in SnowParticles) {
+            val progress = (phase * particle.speed * (if (storm) 2.75f else 1f) + particle.offset) % 1f
+            val radius = particle.radiusDp.dp.toPx() * if (storm) 1.45f else 1f
+            val wind = if (storm) {
+                sin(phase * cycle + particle.windPhase) * stormWind - progress * 18.dp.toPx()
+            } else {
+                sin(phase * cycle + particle.windPhase) * particle.driftDp.dp.toPx()
+            }
+            val x = particle.x * size.width + wind
+            val y = progress * (size.height + radius * 2f) - radius
+            val alpha = if (storm) 0.92f else particle.alpha
+            val flakeColor = Color(0xFFF4FAFF).copy(alpha = alpha)
+            val arm = radius * if (particle.radiusDp >= 1.5f) 2.2f else 1.65f
+            val stroke = (radius * 0.32f).coerceAtLeast(0.55.dp.toPx())
+            val rotation = sin(phase * cycle + particle.windPhase) * if (storm) 0.38f else 0.18f
+
+            // Six-armed flakes with forked tips, rather than dots or simple crosses.
             for (axis in 0 until 3) {
                 val angle = rotation + axis * (PI.toFloat() / 3f)
                 val dx = cos(angle) * arm
                 val dy = sin(angle) * arm
-                drawLine(color, Offset(x - dx, y - dy), Offset(x + dx, y + dy), strokeWidth = stroke)
-                for (side in listOf(-1f, 1f)) {
+                drawLine(
+                    flakeColor,
+                    Offset(x - dx, y - dy),
+                    Offset(x + dx, y + dy),
+                    strokeWidth = stroke
+                )
+
+                for (sideIndex in 0..1) {
+                    val side = if (sideIndex == 0) -1f else 1f
                     val tipX = x + dx * side
                     val tipY = y + dy * side
                     val branchAngleA = angle + PI.toFloat() * 0.78f
                     val branchAngleB = angle - PI.toFloat() * 0.78f
                     val branch = arm * 0.34f
-                    drawLine(color, Offset(tipX, tipY), Offset(tipX - cos(branchAngleA) * branch * side, tipY - sin(branchAngleA) * branch * side), strokeWidth = stroke * 0.78f)
-                    drawLine(color, Offset(tipX, tipY), Offset(tipX - cos(branchAngleB) * branch * side, tipY - sin(branchAngleB) * branch * side), strokeWidth = stroke * 0.78f)
+                    drawLine(
+                        flakeColor,
+                        Offset(tipX, tipY),
+                        Offset(
+                            tipX - cos(branchAngleA) * branch * side,
+                            tipY - sin(branchAngleA) * branch * side
+                        ),
+                        strokeWidth = stroke * 0.78f
+                    )
+                    drawLine(
+                        flakeColor,
+                        Offset(tipX, tipY),
+                        Offset(
+                            tipX - cos(branchAngleB) * branch * side,
+                            tipY - sin(branchAngleB) * branch * side
+                        ),
+                        strokeWidth = stroke * 0.78f
+                    )
                 }
             }
-            drawCircle(Color.White.copy(alpha = color.alpha), radius = stroke * 0.9f, center = core)
-            if (storm && particle.radiusDp >= 1.35f) {
-                val gust = 12.dp.toPx() + particle.driftDp.dp.toPx() * 2f
+
+            drawCircle(Color.White.copy(alpha = alpha), radius = stroke * 0.9f, center = Offset(x, y))
+
+            if (storm && particle.radiusDp >= 1.1f) {
+                val gustLength = 34.dp.toPx() + particle.driftDp.dp.toPx() * 3f
                 drawLine(
-                    Color(0xFFBBD8E8).copy(alpha = 0.22f),
-                    Offset(x - gust * 2.2f, y - radius * 0.45f),
-                    Offset(x + gust, y + radius * 0.45f),
-                    strokeWidth = (radius * 0.28f).coerceAtLeast(0.5.dp.toPx())
+                    Color(0xFFBBD8E8).copy(alpha = 0.24f),
+                    Offset(x + gustLength, y - radius * 0.28f),
+                    Offset(x - gustLength * 0.62f, y + radius * 0.28f),
+                    strokeWidth = (radius * 0.38f).coerceAtLeast(0.7.dp.toPx())
+                )
+            }
+        }
+
+        // Broad, faint gusts make the connecting state read as a blizzard.
+        if (storm) {
+            for (gustIndex in 0 until 7) {
+                val progress = (phase * 0.72f + gustIndex / 7f) % 1f
+                val y = progress * size.height
+                val x = ((gustIndex * 0.31f + phase * 0.68f) % 1f) * size.width
+                drawLine(
+                    Color(0xFFCAE0EC).copy(alpha = 0.17f),
+                    Offset(x + 76.dp.toPx(), y - 8.dp.toPx()),
+                    Offset(x - 34.dp.toPx(), y + 15.dp.toPx()),
+                    strokeWidth = 1.4.dp.toPx()
                 )
             }
         }
@@ -265,28 +316,81 @@ fun WinterBrandWordmark(
 }
 
 
-/** Snow accumulates over the server card during connection and after success. */
+/** Snow accumulates at the base of the server card without hiding its label. */
 fun Modifier.winterServerSnowdrift(isConnected: Boolean, isConnecting: Boolean): Modifier =
-    drawWithContent {
-        drawContent()
+    drawBehind {
         if (isConnected || isConnecting) {
-            val depth = size.height * if (isConnected) 0.43f else 0.13f
+            val depth = size.height * if (isConnected) 0.54f else 0.20f
             val top = size.height - depth
-            val drift = Path().apply {
-                moveTo(0f, top + depth * 0.26f)
-                cubicTo(size.width * 0.16f, top - depth * 0.08f, size.width * 0.28f, top + depth * 0.42f, size.width * 0.48f, top + depth * 0.12f)
-                cubicTo(size.width * 0.68f, top - depth * 0.18f, size.width * 0.82f, top + depth * 0.35f, size.width, top + depth * 0.04f)
+            val shadow = Path().apply {
+                moveTo(0f, top + depth * 0.30f)
+                cubicTo(
+                    size.width * 0.16f, top + depth * 0.08f,
+                    size.width * 0.31f, top + depth * 0.43f,
+                    size.width * 0.49f, top + depth * 0.16f
+                )
+                cubicTo(
+                    size.width * 0.68f, top - depth * 0.08f,
+                    size.width * 0.83f, top + depth * 0.34f,
+                    size.width, top + depth * 0.10f
+                )
                 lineTo(size.width, size.height)
                 lineTo(0f, size.height)
                 close()
             }
-            drawPath(drift, Color(0xFFEAF4FA).copy(alpha = if (isConnected) 0.94f else 0.62f))
-            val ridge = Path().apply {
-                moveTo(size.width * 0.04f, top + depth * 0.25f)
-                cubicTo(size.width * 0.18f, top - depth * 0.02f, size.width * 0.30f, top + depth * 0.38f, size.width * 0.48f, top + depth * 0.12f)
-                cubicTo(size.width * 0.68f, top - depth * 0.12f, size.width * 0.82f, top + depth * 0.30f, size.width * 0.96f, top + depth * 0.06f)
+            val drift = Path().apply {
+                moveTo(0f, top + depth * 0.18f)
+                cubicTo(
+                    size.width * 0.17f, top - depth * 0.13f,
+                    size.width * 0.30f, top + depth * 0.29f,
+                    size.width * 0.49f, top + depth * 0.06f
+                )
+                cubicTo(
+                    size.width * 0.68f, top - depth * 0.18f,
+                    size.width * 0.83f, top + depth * 0.22f,
+                    size.width, top + depth * 0.02f
+                )
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
             }
-            drawPath(ridge, Color.White.copy(alpha = 0.92f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx()))
+
+            drawPath(shadow, Color(0xFF8EABBF).copy(alpha = if (isConnected) 0.56f else 0.27f))
+            drawPath(
+                drift,
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFF9FCFF).copy(alpha = if (isConnected) 0.98f else 0.78f),
+                        Color(0xFFD8E8F1).copy(alpha = if (isConnected) 0.98f else 0.72f),
+                        Color(0xFFB9D0DF).copy(alpha = if (isConnected) 0.94f else 0.60f)
+                    ),
+                    startY = top,
+                    endY = size.height
+                )
+            )
+            val ridge = Path().apply {
+                moveTo(size.width * 0.03f, top + depth * 0.17f)
+                cubicTo(
+                    size.width * 0.18f, top - depth * 0.12f,
+                    size.width * 0.31f, top + depth * 0.25f,
+                    size.width * 0.49f, top + depth * 0.06f
+                )
+                cubicTo(
+                    size.width * 0.68f, top - depth * 0.16f,
+                    size.width * 0.82f, top + depth * 0.18f,
+                    size.width * 0.97f, top + depth * 0.02f
+                )
+            }
+            drawPath(
+                ridge,
+                Color.White.copy(alpha = if (isConnected) 0.96f else 0.72f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.25.dp.toPx())
+            )
+            drawCircle(
+                Color.White.copy(alpha = 0.94f),
+                radius = 1.4.dp.toPx(),
+                center = Offset(size.width * 0.76f, top + depth * 0.12f)
+            )
         }
     }
 
