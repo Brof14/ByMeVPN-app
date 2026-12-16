@@ -264,6 +264,31 @@ fun WinterBrandWordmark(
 }
 
 
+/** Snow accumulates over the server card during connection and after success. */
+fun Modifier.winterServerSnowdrift(isConnected: Boolean, isConnecting: Boolean): Modifier =
+    drawWithContent {
+        drawContent()
+        if (isConnected || isConnecting) {
+            val depth = size.height * if (isConnected) 0.43f else 0.13f
+            val top = size.height - depth
+            val drift = Path().apply {
+                moveTo(0f, top + depth * 0.26f)
+                cubicTo(size.width * 0.16f, top - depth * 0.08f, size.width * 0.28f, top + depth * 0.42f, size.width * 0.48f, top + depth * 0.12f)
+                cubicTo(size.width * 0.68f, top - depth * 0.18f, size.width * 0.82f, top + depth * 0.35f, size.width, top + depth * 0.04f)
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(drift, Color(0xFFEAF4FA).copy(alpha = if (isConnected) 0.94f else 0.62f))
+            val ridge = Path().apply {
+                moveTo(size.width * 0.04f, top + depth * 0.25f)
+                cubicTo(size.width * 0.18f, top - depth * 0.02f, size.width * 0.30f, top + depth * 0.38f, size.width * 0.48f, top + depth * 0.12f)
+                cubicTo(size.width * 0.68f, top - depth * 0.12f, size.width * 0.82f, top + depth * 0.30f, size.width * 0.96f, top + depth * 0.06f)
+            }
+            drawPath(ridge, Color.White.copy(alpha = 0.92f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx()))
+        }
+    }
+
 /** Lightweight vector flyby used only on sign-in and sign-up screens. */
 @Composable
 fun WinterSleighFlyby(modifier: Modifier = Modifier) {
