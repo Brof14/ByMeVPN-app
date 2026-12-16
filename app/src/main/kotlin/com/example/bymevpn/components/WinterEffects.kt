@@ -120,10 +120,10 @@ private fun WinterSnowCanvas(modifier: Modifier, storm: Boolean) {
             val y = progress * (size.height + radius * 2f) - radius
 
             val core = Offset(x, y)
+            val stormAlpha = if (storm) 1f else particle.alpha
             val color = Color(0xFFF4FAFF).copy(alpha = (stormAlpha * if (storm) 1.8f else 1f).coerceAtMost(0.95f))
             val arm = radius * if (particle.radiusDp >= 1.5f) 2.15f else 1.35f
             val stroke = (radius * 0.34f).coerceAtLeast(0.55.dp.toPx())
-            val stormAlpha = if (storm) 1f else particle.alpha
             // Six-armed crystalline flake: three intersecting axes and short
             // split branches near each tip. Fixed particle count keeps drawing cheap.
             val rotation = sin(phase * (2f * PI.toFloat()) + particle.windPhase) * 0.28f
