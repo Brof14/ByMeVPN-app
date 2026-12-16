@@ -383,7 +383,63 @@ class ByMeApiClient(private val context: Context) {
                     throw e
                 } catch (e: Exception) {
                     Log.w(TAG, "Synchronous subscription refresh failed: ${safeError(e)}")
-                    if (registeringDevice || awaitSubscriptionRefresh || cachedNodesBeforeFetch.isEmpty()) {
+                    if (!com.example.bymevpn.data.subscription.SubscriptionServerFallbackPolicy
+                            .canUseApiNodesAfterFeedFailure(
+                                registeringDevice = registeringDevice,
+                                awaitSubscriptionRefresh = awaitSubscriptionRefresh,
+                                apiNodeCount = parsed.size
+                            )
+                    ) {
+                        if (registeringDevice || awaitSubscriptionRefresh) {
+                            // A first-device HWID registration is a security boundary. Do not
+                            // bypass it with a partial server summary from /servers.
+                            val isRu = com.example.bymevpn.data.LocaleManager.isRussian(context)
+                            throw ApiError(
+                                "SUBSCRIPTION_REFRESH_FAILED",
+                                if (isRu) {
+                                    "Не удалось подтвердить устройство и загрузить подписку. Проверьте интернет и повторите попытку."
+                                } else {
+                                    "Could not verify this device and load its subscription. Check the connection and retry."
+                                }
+                            )
+                        }
+                        if (cachedNodesBeforeFetch.isEmpty()) {
+                            val isRu = com.example.bymevpn.data.LocaleManager.isRussian(context)
+                            throw ApiError(
+                                "SUBSCRIPTION_REFRESH_FAILED",
+                                if (isRu) {
+                                    "Не удалось загрузить серверы подписки. Проверьте интернет и попробуйте ещё раз."
+                                } else {
+                                    "Could not load subscription servers. Check the connection and try again."
+                                }
+                            )
+                        }
+                    }
+
+                    if (cachedNodesBeforeFetch.isEmpty() && parsed.isNotEmpty()) {
+                        // If the multi-node panel feed is temporarily unreachable, keep
+                        // valid nodes already returned by the authenticated /servers API.
+                        // Session creation still goes through /vpn/session; no endpoint or
+                        // entitlement is manufactured locally.
+                        val fallbackNodes = com.example.bymevpn.vpn.ServerListMergePolicy.chooseServers(
+                            apiNodes = parsed,
+                            subscriptionNodes = emptyList(),
+                            hasSubscriptionUrl = true
+                        )
+                        val persisted = storage.withCurrentAccountSession(requestedSessionId) {
+                            storage.saveServerNodes(fallbackNodes)
+                            true
+                        }
+                        if (persisted != true) {
+                            throw ApiError("ACCOUNT_CHANGED", "Account changed while loading servers")
+                        }
+                        com.example.bymevpn.vpn.VpnManager.getInstance(context)
+                            .onSubscriptionServersUpdated(fallbackNodes)
+                        Log.w(TAG, "Using authenticated /servers nodes after panel-feed refresh failed")
+                        return fallbackNodes
+                    }
+
+                    if (cachedNodesBeforeFetch.isEmpty()) {
                         val isRu = com.example.bymevpn.data.LocaleManager.isRussian(context)
                         throw ApiError(
                             "SUBSCRIPTION_REFRESH_FAILED",

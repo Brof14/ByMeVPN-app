@@ -103,9 +103,26 @@ internal object ManualServerChoicesPolicy {
         servers: List<ServerNode>,
         isRussian: Boolean,
         isXhttp: (ServerNode) -> Boolean
-    ): List<ServerNode> = countries.mapNotNull { country ->
-        servers.asSequence()
-            .filter { it.countryCode.trim().equals(country.code, ignoreCase = true) }
+    ): List<ServerNode> {
+        val supportedCountries = countries.mapNotNull { country ->
+            servers.asSequence()
+                .filter { it.countryCode.trim().equals(country.code, ignoreCase = true) }
+                .filterNot(isXhttp)
+                .sortedWith(
+                    compareBy<ServerNode> { if (it.protocol.contains("Reality", ignoreCase = true)) 0 else 1 }
+                        .thenBy { if (it.pingMs > 0) 0 else 1 }
+                        .thenBy { if (it.pingMs > 0) it.pingMs else Int.MAX_VALUE }
+                        .thenBy { it.nodeCode }
+                )
+                .firstOrNull()
+                ?.copy(displayName = if (isRussian) country.nameRu else country.nameEn)
+        }
+        if (supportedCountries.isNotEmpty()) return supportedCountries
+
+        // Some panel/API responses include a valid primary node but omit country
+        // metadata. Keep one usable manual choice visible instead of showing an
+        // empty picker while the automatic profile still has a real endpoint.
+        val fallback = servers.asSequence()
             .filterNot(isXhttp)
             .sortedWith(
                 compareBy<ServerNode> { if (it.protocol.contains("Reality", ignoreCase = true)) 0 else 1 }
@@ -114,7 +131,7 @@ internal object ManualServerChoicesPolicy {
                     .thenBy { it.nodeCode }
             )
             .firstOrNull()
-            ?.copy(displayName = if (isRussian) country.nameRu else country.nameEn)
+        return listOfNotNull(fallback)
     }
 }
 
