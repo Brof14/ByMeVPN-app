@@ -114,7 +114,7 @@ private fun WinterSnowCanvas(modifier: Modifier, storm: Boolean) {
 
     Canvas(modifier = modifier.fillMaxSize()) {
         SnowParticles.forEach { particle ->
-            val progress = (phase * particle.speed * if (storm) 2.15f else 1f + particle.offset) % 1f
+            val progress = (phase * particle.speed * (if (storm) 2.15f else 1f) + particle.offset) % 1f
             val stormScale = if (storm) 2.8f else 1f
             val radius = particle.radiusDp.dp.toPx() * if (storm) 1.28f else 1f
             val x = particle.x * size.width +
