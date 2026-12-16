@@ -1,7 +1,6 @@
 package com.example.bymevpn.screens
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bymevpn.components.ShieldLogo
+import com.example.bymevpn.components.WinterBrandWordmark
 import com.example.bymevpn.theme.AppColors
 
 /**
@@ -32,21 +32,9 @@ internal fun AuthBrandPanel(
 
         Spacer(Modifier.height(8.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "ByMe",
-                color = AppColors.TextPrimary,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-1.1).sp
-            )
-            Text(
-                text = "VPN",
-                color = AppColors.SkyBlue,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-1.0).sp
-            )
-        }
+        WinterBrandWordmark(
+            fontSize = 30.sp,
+            accentFontSize = 28.sp
+        )
     }
 }
