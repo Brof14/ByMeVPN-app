@@ -29,6 +29,57 @@ class ManualServerChoicesPolicyTest {
     }
 
     @Test
+    fun showsOneNonXhttpPrimaryNodeWhenCountryMetadataIsMissing() {
+        val servers = listOf(
+            ServerNode(
+                nodeCode = "primary-reality",
+                country = "Сервер",
+                countryCode = "",
+                protocol = "VLESS Reality",
+                displayName = "Сервер • VLESS Reality",
+                network = "tcp"
+            ),
+            ServerNode(
+                nodeCode = "mobile-xhttp",
+                country = "Сервер",
+                countryCode = "",
+                protocol = "VLESS Reality",
+                network = "xhttp"
+            )
+        )
+
+        val selected = ManualServerChoicesPolicy.select(
+            servers = servers,
+            isRussian = true,
+            isXhttp = { it.network == "xhttp" || it.network == "splithttp" }
+        )
+
+        assertEquals(listOf("primary-reality"), selected.map { it.nodeCode })
+        assertEquals(listOf("Сервер • VLESS Reality"), selected.map { it.displayName })
+    }
+
+    @Test
+    fun keepsPickerEmptyWhenOnlyMobileXhttpNodesAreAvailable() {
+        val servers = listOf(
+            ServerNode(
+                nodeCode = "mobile-xhttp",
+                country = "Сервер",
+                countryCode = "",
+                protocol = "VLESS Reality",
+                network = "xhttp"
+            )
+        )
+
+        val selected = ManualServerChoicesPolicy.select(
+            servers = servers,
+            isRussian = true,
+            isXhttp = { it.network == "xhttp" || it.network == "splithttp" }
+        )
+
+        assertEquals(emptyList<String>(), selected.map { it.nodeCode })
+    }
+
+    @Test
     fun englishPickerUsesLocalizedCountryNamesAndExcludesXhttpAliases() {
         val servers = listOf(
             ServerNode(nodeCode = "de-split", country = "Germany", countryCode = "DE", protocol = "VLESS Reality", network = "splithttp"),
