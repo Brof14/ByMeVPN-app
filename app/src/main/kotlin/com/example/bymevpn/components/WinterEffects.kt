@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -109,7 +110,7 @@ private fun WinterSnowCanvas(modifier: Modifier) {
         label = "snowfall-phase"
     )
 
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.fillMaxSize()) {
         SnowParticles.forEach { particle ->
             val progress = (phase * particle.speed + particle.offset) % 1f
             val radius = particle.radiusDp.dp.toPx()
