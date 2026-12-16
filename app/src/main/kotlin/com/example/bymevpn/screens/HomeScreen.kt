@@ -952,6 +952,63 @@ private fun ConnectedTimerText(vpnManager: VpnManager) {
     )
 }
 
+
+@Composable
+private fun WinterCountdown(isRu: Boolean) {
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
+    val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val newYear = (now.clone() as java.util.Calendar).apply {
+        add(java.util.Calendar.YEAR, 1)
+        set(java.util.Calendar.MONTH, java.util.Calendar.JANUARY)
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val remaining = (newYear.timeInMillis - nowMillis).coerceAtLeast(0L)
+    val days = remaining / 86_400_000L
+    val hours = (remaining / 3_600_000L) % 24L
+    val minutes = (remaining / 60_000L) % 60L
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(AppColors.BgSurface.copy(alpha = 0.92f))
+            .border(1.dp, AppColors.BorderAccent.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column {
+            Text(
+                text = if (isRu) "До Нового года" else "Until New Year",
+                color = AppColors.TextSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = if (isRu) "Пусть соединение будет быстрым" else "Wishing you a faster connection",
+                color = AppColors.TextSoft,
+                fontSize = 10.sp
+            )
+        }
+        Text(
+            text = String.format(java.util.Locale.US, "%02dд %02dч %02dм", days, hours, minutes)
+                .let { if (isRu) it else String.format(java.util.Locale.US, "%02dd %02dh %02dm", days, hours, minutes) },
+            color = AppColors.BrandMintBright,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
 @Composable
 private fun HomeBottomDock(
     isRu: Boolean,
@@ -966,7 +1023,9 @@ private fun HomeBottomDock(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val selectedProfileMode by VpnManager.getInstance(context).selectedProfileMode.collectAsState()
+    val vpnManager = remember { VpnManager.getInstance(context) }
+    val selectedProfileMode by vpnManager.selectedProfileMode.collectAsState()
+    val isAutoServerSelected by vpnManager.isAutomaticServerSelected.collectAsState()
     val profileHint = when (selectedProfileMode) {
         VpnProfileMode.FASTEST -> if (isRu) "Не грузит на 4G/LTE — выберите «Мобильный интернет»" else "Poor on 4G/LTE? Choose “Mobile Internet”"
         VpnProfileMode.MOBILE -> if (isRu) "Оптимизировано для нестабильного 4G/LTE" else "Optimized for unstable 4G/LTE"
@@ -977,6 +1036,7 @@ private fun HomeBottomDock(
             .padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        WinterCountdown(isRu = isRu)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1003,7 +1063,9 @@ private fun HomeBottomDock(
                         size = 24.dp
                     )
                     Text(
-                        text = currentServer?.let { if (it.displayName.isNotBlank()) it.displayName else it.name }
+                        text = if (isAutoServerSelected) {
+                            if (isRu) "Авто" else "Auto"
+                        } else currentServer?.let { if (it.displayName.isNotBlank()) it.displayName else it.name }
                             ?: if (isRu) "Сервер не выбран" else "No server selected",
                         color = AppColors.TextPrimary,
                         fontSize = 15.5.sp,
@@ -1018,6 +1080,15 @@ private fun HomeBottomDock(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(start = 34.dp)
                 ) {
+                    if (isAutoServerSelected && currentServer != null) {
+                        Text(
+                            text = currentServer.localizedCountry(isRu),
+                            color = AppColors.TextSecondary,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     val proto = currentServer?.protocolLabel.orEmpty()
                     if (proto.isNotBlank()) {
                         ProtocolChip(proto = proto)
