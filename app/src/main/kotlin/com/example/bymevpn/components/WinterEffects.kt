@@ -252,6 +252,74 @@ fun WinterBrandWordmark(
     }
 }
 
+
+/** Lightweight vector flyby used only on sign-in and sign-up screens. */
+@Composable
+fun WinterSleighFlyby(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "winter-sleigh")
+    val progress by transition.animateFloat(
+        initialValue = -0.55f,
+        targetValue = 1.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 13_500, easing = LinearEasing)
+        ),
+        label = "sleigh-flight"
+    )
+    Canvas(modifier = modifier) {
+        val scale = (size.width / 340f).coerceAtMost(size.height / 58f).coerceAtLeast(0.45f)
+        val x = progress * (size.width + 150f * scale) - 70f * scale
+        val y = size.height * 0.48f
+        val ink = Color(0xFFE7F3FA)
+        val harness = Color(0xFF9CB6C8)
+        if (x > -130f * scale && x < size.width + 130f * scale) {
+            // Two compact reindeer silhouettes, kept deliberately graphic.
+            for (index in 0..1) {
+                val rx = x + index * 31f * scale
+                drawOval(ink, Offset(rx, y - 5f * scale), Size(20f * scale, 9f * scale))
+                drawCircle(ink, 4f * scale, Offset(rx + 18f * scale, y - 7f * scale))
+                drawLine(ink, Offset(rx + 4f * scale, y + 1f * scale), Offset(rx + 1f * scale, y + 12f * scale), 1.5f * scale)
+                drawLine(ink, Offset(rx + 13f * scale, y + 1f * scale), Offset(rx + 15f * scale, y + 12f * scale), 1.5f * scale)
+                drawLine(ink, Offset(rx + 19f * scale, y - 10f * scale), Offset(rx + 22f * scale, y - 16f * scale), 1.2f * scale)
+                drawLine(ink, Offset(rx + 22f * scale, y - 16f * scale), Offset(rx + 26f * scale, y - 18f * scale), 1.2f * scale)
+                drawLine(ink, Offset(rx + 22f * scale, y - 16f * scale), Offset(rx + 20f * scale, y - 21f * scale), 1.2f * scale)
+            }
+            // Reins and a curved wooden sleigh.
+            drawLine(harness, Offset(x + 49f * scale, y - 4f * scale), Offset(x + 70f * scale, y - 1f * scale), 1f * scale)
+            val sleigh = Path().apply {
+                moveTo(x + 66f * scale, y + 1f * scale)
+                cubicTo(x + 77f * scale, y + 10f * scale, x + 104f * scale, y + 10f * scale, x + 112f * scale, y - 1f * scale)
+                lineTo(x + 106f * scale, y + 3f * scale)
+                cubicTo(x + 91f * scale, y + 12f * scale, x + 76f * scale, y + 8f * scale, x + 66f * scale, y + 1f * scale)
+                close()
+            }
+            drawPath(sleigh, Color(0xFFD85C69))
+            drawLine(Color(0xFFF1C7A1), Offset(x + 72f * scale, y + 10f * scale), Offset(x + 110f * scale, y + 10f * scale), 1.8f * scale)
+            // Santa: red coat, face, hat and a small white beard.
+            drawCircle(Color(0xFFD85C69), 7f * scale, Offset(x + 88f * scale, y - 8f * scale))
+            drawCircle(Color(0xFFF1C7A1), 4.2f * scale, Offset(x + 88f * scale, y - 13f * scale))
+            drawPath(Path().apply {
+                moveTo(x + 83f * scale, y - 16f * scale)
+                lineTo(x + 89f * scale, y - 25f * scale)
+                lineTo(x + 95f * scale, y - 16f * scale)
+                close()
+            }, Color(0xFFD85C69))
+            drawCircle(Color.White, 2f * scale, Offset(x + 95f * scale, y - 17f * scale))
+            drawCircle(Color(0xFFF8FBFD), 3f * scale, Offset(x + 88f * scale, y - 7f * scale))
+            // A pair of gifts falling behind the sleigh during the flyby.
+            if (progress in 0.18f..1.08f) {
+                val fall = ((progress - 0.18f) / 0.90f).coerceIn(0f, 1f)
+                for (gift in 0..1) {
+                    val gx = x - (10f + gift * 19f) * scale
+                    val gy = y + (16f + fall * 34f + gift * 8f) * scale
+                    drawRoundRect(if (gift == 0) Color(0xFFD85C69) else Color(0xFF2D9B83), Offset(gx, gy), Size(7f * scale, 6f * scale), CornerRadius(1f * scale))
+                    drawLine(Color(0xFFFFE6B7), Offset(gx + 3.5f * scale, gy), Offset(gx + 3.5f * scale, gy + 6f * scale), 0.9f * scale)
+                    drawLine(Color(0xFFFFE6B7), Offset(gx, gy + 2.5f * scale), Offset(gx + 7f * scale, gy + 2.5f * scale), 0.9f * scale)
+                }
+            }
+        }
+    }
+}
+
 private tailrec fun Context.findLifecycleOwner(): LifecycleOwner? = when (this) {
     is LifecycleOwner -> this
     is ContextWrapper -> baseContext.findLifecycleOwner()
