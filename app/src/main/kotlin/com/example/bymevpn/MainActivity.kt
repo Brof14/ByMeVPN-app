@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bymevpn.components.ShieldLogo
+import com.example.bymevpn.components.WinterBrandWordmark
+import com.example.bymevpn.components.WinterSnowfall
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.auth.isTelegramLoginHandoff
 import com.example.bymevpn.data.auth.TelegramAuthPollPolicy
@@ -105,25 +107,29 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             ByMeVPNTheme {
-                val repoInitialized by AccountRepository.isInitialized.collectAsState()
-                if (!repoInitialized) {
-                    StartupScreen()
-                } else {
-                    Box(Modifier.fillMaxSize()) {
-                        MainAppNav(onRestoreViaTelegram = {
-                            startTelegramLoginFromConnection(allowAccountSwitch = true)
-                        })
-                        pendingExternalSubscription?.let { rawImport ->
-                            ExternalSubscriptionImportDialog(
-                                sourceHost = externalImportHost(rawImport),
-                                onDismiss = { pendingExternalSubscription = null },
-                                onConfirm = {
-                                    pendingExternalSubscription = null
-                                    importExternalSubscription(rawImport)
-                                }
-                            )
+                Box(Modifier.fillMaxSize()) {
+                    val repoInitialized by AccountRepository.isInitialized.collectAsState()
+                    if (!repoInitialized) {
+                        StartupScreen()
+                    } else {
+                        Box(Modifier.fillMaxSize()) {
+                            MainAppNav(onRestoreViaTelegram = {
+                                startTelegramLoginFromConnection(allowAccountSwitch = true)
+                            })
+                            pendingExternalSubscription?.let { rawImport ->
+                                ExternalSubscriptionImportDialog(
+                                    sourceHost = externalImportHost(rawImport),
+                                    onDismiss = { pendingExternalSubscription = null },
+                                    onConfirm = {
+                                        pendingExternalSubscription = null
+                                        importExternalSubscription(rawImport)
+                                    }
+                                )
+                            }
                         }
                     }
+                    // One non-interactive overlay covers every navigation destination.
+                    WinterSnowfall()
                 }
             }
         }
@@ -371,12 +377,9 @@ private fun StartupScreen() {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Text(
-                text = "ByMeVPN",
-                color = AppColors.TextPrimary,
+            WinterBrandWordmark(
                 fontSize = 25.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.6).sp
+                accentFontSize = 25.sp
             )
             Spacer(Modifier.height(5.dp))
             Text(
