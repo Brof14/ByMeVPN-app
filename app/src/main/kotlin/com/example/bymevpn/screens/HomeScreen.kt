@@ -1026,6 +1026,7 @@ private fun HomeBottomDock(
     val vpnManager = remember { VpnManager.getInstance(context) }
     val selectedProfileMode by vpnManager.selectedProfileMode.collectAsState()
     val isAutoServerSelected by vpnManager.isAutomaticServerSelected.collectAsState()
+    val connectionState by vpnManager.state.collectAsState()
     val profileHint = when (selectedProfileMode) {
         VpnProfileMode.FASTEST -> if (isRu) "Не грузит на 4G/LTE — выберите «Мобильный интернет»" else "Poor on 4G/LTE? Choose “Mobile Internet”"
         VpnProfileMode.MOBILE -> if (isRu) "Оптимизировано для нестабильного 4G/LTE" else "Optimized for unstable 4G/LTE"
@@ -1046,6 +1047,10 @@ private fun HomeBottomDock(
                     1.dp,
                     if (isConnected) AppColors.BorderActiveGreen else AppColors.BorderDefault,
                     RoundedCornerShape(20.dp)
+                )
+                .winterServerSnowdrift(
+                    isConnected = isConnected,
+                    isConnecting = connectionState == VpnConnectionState.CONNECTING
                 )
                 .clickable(onClick = if (currentServer == null) onRefreshServers else onServerSelectClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
