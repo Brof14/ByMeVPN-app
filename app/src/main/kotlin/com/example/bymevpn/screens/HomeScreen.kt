@@ -75,6 +75,7 @@ import com.example.bymevpn.components.TrialActivatedDialog
 import com.example.bymevpn.components.VpnDisclosureDialog
 import com.example.bymevpn.components.VpnPowerButton
 import com.example.bymevpn.components.winterServerSnowdrift
+import com.example.bymevpn.components.winterGarlandTrim
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ByMeApiClient
@@ -955,6 +956,34 @@ private fun ConnectedTimerText(vpnManager: VpnManager) {
 
 
 @Composable
+private fun WinterCountdownCell(value: String, label: String) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF1B2934))
+            .border(1.dp, Color(0xFF3B4B54), RoundedCornerShape(8.dp))
+            .padding(horizontal = 7.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(
+            text = value,
+            color = Color(0xFFFFE0A1),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 16.sp
+        )
+        Text(
+            text = label,
+            color = AppColors.TextMuted,
+            fontSize = 7.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.35.sp
+        )
+    }
+}
+
+@Composable
 private fun WinterCountdown(isRu: Boolean) {
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -977,36 +1006,57 @@ private fun WinterCountdown(isRu: Boolean) {
     val days = remaining / 86_400_000L
     val hours = (remaining / 3_600_000L) % 24L
     val minutes = (remaining / 60_000L) % 60L
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.BgSurface.copy(alpha = 0.92f))
-            .border(1.dp, AppColors.BorderAccent.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .background(AppColors.BgSurface.copy(alpha = 0.96f))
+            .border(1.dp, Color(0xFF66533A), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
             Text(
-                text = if (isRu) "До Нового года" else "Until New Year",
-                color = AppColors.TextSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
+                text = if (isRu) "НОВОГОДНИЙ ОТСЧЁТ" else "NEW YEAR COUNTDOWN",
+                color = Color(0xFFE7BD7D),
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.7.sp,
+                maxLines = 1
             )
             Text(
-                text = if (isRu) "Пусть соединение будет быстрым" else "Wishing you a faster connection",
-                color = AppColors.TextSoft,
-                fontSize = 10.sp
+                text = if (isRu) "До боя курантов" else "Until midnight",
+                color = AppColors.TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            Text(
+                text = if (isRu) "31 декабря · 23:59" else "December 31 · 23:59",
+                color = AppColors.TextMuted,
+                fontSize = 9.sp,
+                maxLines = 1
             )
         }
-        Text(
-            text = String.format(java.util.Locale.US, "%02dд %02dч %02dм", days, hours, minutes)
-                .let { if (isRu) it else String.format(java.util.Locale.US, "%02dd %02dh %02dm", days, hours, minutes) },
-            color = AppColors.BrandMintBright,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            WinterCountdownCell(
+                value = days.toString().padStart(2, '0'),
+                label = if (isRu) "ДНЕЙ" else "DAYS"
+            )
+            WinterCountdownCell(
+                value = hours.toString().padStart(2, '0'),
+                label = if (isRu) "ЧАСОВ" else "HRS"
+            )
+            WinterCountdownCell(
+                value = minutes.toString().padStart(2, '0'),
+                label = if (isRu) "МИН" else "MIN"
+            )
+        }
     }
 }
 
@@ -1053,6 +1103,7 @@ private fun HomeBottomDock(
                     isConnected = isConnected,
                     isConnecting = connectionState == VpnConnectionState.CONNECTING
                 )
+                .winterGarlandTrim()
                 .clickable(onClick = if (currentServer == null) onRefreshServers else onServerSelectClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1065,7 +1116,7 @@ private fun HomeBottomDock(
                 ) {
                     CountryFlagView(
                         countryCode = if (isAutoServerSelected) "" else currentServer?.countryCode.orEmpty(),
-                        fallbackFlag = if (isAutoServerSelected) "🇪🇺" else currentServer?.flag.orEmpty(),
+                        fallbackFlag = if (isAutoServerSelected) "🌐" else currentServer?.flag.orEmpty(),
                         size = 24.dp
                     )
                     Text(
@@ -1087,6 +1138,11 @@ private fun HomeBottomDock(
                     modifier = Modifier.padding(start = 34.dp)
                 ) {
                     if (isAutoServerSelected && currentServer != null) {
+                        CountryFlagView(
+                            countryCode = currentServer.countryCode,
+                            fallbackFlag = currentServer.flag,
+                            size = 15.dp
+                        )
                         Text(
                             text = currentServer.localizedCountry(isRu),
                             color = AppColors.TextSecondary,
