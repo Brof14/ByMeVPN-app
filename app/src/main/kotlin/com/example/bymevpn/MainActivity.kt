@@ -60,7 +60,6 @@ import com.example.bymevpn.screens.TrialScreen
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.ByMeVPNTheme
 import com.example.bymevpn.vpn.VpnManager
-import com.example.bymevpn.vpn.VpnConnectionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
