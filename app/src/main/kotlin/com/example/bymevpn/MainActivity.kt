@@ -109,7 +109,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             ByMeVPNTheme {
                 Box(Modifier.fillMaxSize()) {
-                    val vpnState by VpnManager.getInstance(LocalContext.current).state.collectAsState()
                     val repoInitialized by AccountRepository.isInitialized.collectAsState()
                     if (!repoInitialized) {
                         StartupScreen()
@@ -131,7 +130,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     // One non-interactive overlay covers every navigation destination.
-                    WinterSnowfall(storm = vpnState == VpnConnectionState.CONNECTING)
+                    WinterSnowfall()
                 }
             }
         }
