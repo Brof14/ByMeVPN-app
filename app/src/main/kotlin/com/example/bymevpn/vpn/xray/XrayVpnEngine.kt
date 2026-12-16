@@ -313,7 +313,7 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
                 tls.soTimeout = 6000
                 tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
                 tls.startHandshake()
-                tls.outputStream.write("HEAD / HTTP/1.1\\r\\nHost: $host\\r\\nConnection: close\\r\\n\\r\\n".toByteArray(Charsets.US_ASCII))
+                tls.outputStream.write("HEAD / HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
                 tls.outputStream.flush()
                 tls.inputStream.bufferedReader(Charsets.US_ASCII).readLine()?.startsWith("HTTP/") == true
             }
