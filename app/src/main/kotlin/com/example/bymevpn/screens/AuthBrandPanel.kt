@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bymevpn.components.ShieldLogo
 import com.example.bymevpn.components.WinterBrandWordmark
+import com.example.bymevpn.components.WinterSleighFlyby
 import com.example.bymevpn.theme.AppColors
 
 /**
@@ -28,13 +29,17 @@ internal fun AuthBrandPanel(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        ShieldLogo(size = if (compact) 74.dp else 86.dp, isActive = true)
+        WinterSleighFlyby(
+            modifier = Modifier.fillMaxWidth().height(if (compact) 48.dp else 58.dp)
+        )
 
-        Spacer(Modifier.height(8.dp))
+        ShieldLogo(size = if (compact) 94.dp else 112.dp, isActive = true)
+
+        Spacer(Modifier.height(9.dp))
 
         WinterBrandWordmark(
-            fontSize = 30.sp,
-            accentFontSize = 28.sp
+            fontSize = 34.sp,
+            accentFontSize = 32.sp
         )
     }
 }
