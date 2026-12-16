@@ -32,6 +32,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorCompletionService
@@ -253,7 +254,7 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
         val activeSockets = ConcurrentHashMap.newKeySet<Socket>()
         val completion = ExecutorCompletionService<Boolean>(connectivityProbeExecutor)
         val probes = ConnectivityProbePolicy.targets.map { host ->
-            completion.submit<Boolean> {
+            completion.submit(Callable {
                 val socket = Socket()
                 activeSockets.add(socket)
                 try {
@@ -262,7 +263,7 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
                     activeSockets.remove(socket)
                     runCatching { socket.close() }
                 }
-            }
+            })
         }
 
         return try {
