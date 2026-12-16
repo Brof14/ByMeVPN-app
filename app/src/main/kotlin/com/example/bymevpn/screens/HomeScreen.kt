@@ -74,6 +74,7 @@ import com.example.bymevpn.components.ShieldLogo
 import com.example.bymevpn.components.TrialActivatedDialog
 import com.example.bymevpn.components.VpnDisclosureDialog
 import com.example.bymevpn.components.VpnPowerButton
+import com.example.bymevpn.components.winterServerSnowdrift
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ByMeApiClient
@@ -1063,8 +1064,8 @@ private fun HomeBottomDock(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     CountryFlagView(
-                        countryCode = currentServer?.countryCode.orEmpty(),
-                        fallbackFlag = currentServer?.flag.orEmpty(),
+                        countryCode = if (isAutoServerSelected) "" else currentServer?.countryCode.orEmpty(),
+                        fallbackFlag = if (isAutoServerSelected) "🇪🇺" else currentServer?.flag.orEmpty(),
                         size = 24.dp
                     )
                     Text(
