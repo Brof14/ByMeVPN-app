@@ -96,7 +96,8 @@ internal object ManualServerChoicesPolicy {
     private val countries = listOf(
         CountryChoice("DE", "Германия", "Germany"),
         CountryChoice("PL", "Польша", "Poland"),
-        CountryChoice("ES", "Испания", "Spain")
+        CountryChoice("ES", "Испания", "Spain"),
+        CountryChoice("SE", "Швеция", "Sweden")
     )
 
     fun select(

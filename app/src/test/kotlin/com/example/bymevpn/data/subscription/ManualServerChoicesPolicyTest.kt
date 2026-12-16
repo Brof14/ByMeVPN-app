@@ -6,7 +6,7 @@ import org.junit.Test
 
 class ManualServerChoicesPolicyTest {
     @Test
-    fun pickerShowsOnePrimaryNonXhttpNodeForGermanyPolandAndSpainInOrder() {
+    fun pickerShowsOnePrimaryNonXhttpNodeForGermanyPolandSpainAndSwedenInOrder() {
         val servers = listOf(
             ServerNode(nodeCode = "es-xhttp", country = "Spain", countryCode = "ES", protocol = "VLESS Reality", network = "xhttp"),
             ServerNode(nodeCode = "de-xhttp", country = "Germany", countryCode = "DE", protocol = "VLESS Reality", network = "xhttp"),
@@ -14,6 +14,7 @@ class ManualServerChoicesPolicyTest {
             ServerNode(nodeCode = "de-tcp-main", country = "Germany", countryCode = "DE", protocol = "VLESS Reality", network = "tcp", pingMs = 35),
             ServerNode(nodeCode = "pl-tcp", country = "Poland", countryCode = "PL", protocol = "VLESS Reality", network = "tcp", pingMs = 55),
             ServerNode(nodeCode = "es-tcp", country = "Spain", countryCode = "ES", protocol = "VLESS Reality", network = "tcp", pingMs = 65),
+            ServerNode(nodeCode = "se-tcp", country = "Sweden", countryCode = "SE", protocol = "VLESS Reality", network = "tcp", pingMs = 48),
             ServerNode(nodeCode = "fr-tcp", country = "France", countryCode = "FR", protocol = "VLESS Reality", network = "tcp")
         )
 
@@ -23,9 +24,9 @@ class ManualServerChoicesPolicyTest {
             isXhttp = { it.network == "xhttp" || it.network == "splithttp" }
         )
 
-        assertEquals(listOf("de-tcp-main", "pl-tcp", "es-tcp"), selected.map { it.nodeCode })
-        assertEquals(listOf("DE", "PL", "ES"), selected.map { it.countryCode })
-        assertEquals(listOf("Германия", "Польша", "Испания"), selected.map { it.displayName })
+        assertEquals(listOf("de-tcp-main", "pl-tcp", "es-tcp", "se-tcp"), selected.map { it.nodeCode })
+        assertEquals(listOf("DE", "PL", "ES", "SE"), selected.map { it.countryCode })
+        assertEquals(listOf("Германия", "Польша", "Испания", "Швеция"), selected.map { it.displayName })
     }
 
     @Test

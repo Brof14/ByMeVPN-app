@@ -84,10 +84,10 @@ fun ByMeTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ShieldLogo(size = 42.dp)
+                ShieldLogo(size = 46.dp)
                 WinterBrandWordmark(
-                    fontSize = 23.sp,
-                    accentFontSize = 23.sp
+                    fontSize = 26.sp,
+                    accentFontSize = 26.sp
                 )
             }
         } else {

@@ -394,6 +394,9 @@ object ApiJsonParsers {
                 countryRaw.isNotBlank() && countryRaw != "Unknown" -> countryRaw
                 cCode == "NL" -> "Нидерланды"
                 cCode == "DE" -> "Германия"
+                cCode == "PL" -> "Польша"
+                cCode == "ES" -> "Испания"
+                cCode == "SE" -> "Швеция"
                 cCode == "US" -> "США"
                 else -> "Основной сервер"
             }
@@ -402,6 +405,9 @@ object ApiJsonParsers {
                 countryRaw.isNotBlank() && countryRaw != "Unknown" -> countryRaw
                 cCode == "NL" -> "Netherlands"
                 cCode == "DE" -> "Germany"
+                cCode == "PL" -> "Poland"
+                cCode == "ES" -> "Spain"
+                cCode == "SE" -> "Sweden"
                 cCode == "US" -> "USA"
                 else -> "Main Server"
             }

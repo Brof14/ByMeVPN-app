@@ -60,6 +60,7 @@ import com.example.bymevpn.screens.TrialScreen
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.ByMeVPNTheme
 import com.example.bymevpn.vpn.VpnManager
+import com.example.bymevpn.vpn.VpnConnectionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -108,6 +109,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ByMeVPNTheme {
                 Box(Modifier.fillMaxSize()) {
+                    val vpnState by VpnManager.getInstance(LocalContext.current).state.collectAsState()
                     val repoInitialized by AccountRepository.isInitialized.collectAsState()
                     if (!repoInitialized) {
                         StartupScreen()
@@ -129,7 +131,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     // One non-interactive overlay covers every navigation destination.
-                    WinterSnowfall()
+                    WinterSnowfall(storm = vpnState == VpnConnectionState.CONNECTING)
                 }
             }
         }
