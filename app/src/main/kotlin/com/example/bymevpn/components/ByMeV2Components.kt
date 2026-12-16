@@ -85,22 +85,10 @@ fun ByMeTopBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 ShieldLogo(size = 42.dp)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "ByMe",
-                        color = AppColors.TextPrimary,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.9).sp
-                    )
-                    Text(
-                        text = "VPN",
-                        color = AppColors.SkyBlue,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.9).sp
-                    )
-                }
+                WinterBrandWordmark(
+                    fontSize = 23.sp,
+                    accentFontSize = 23.sp
+                )
             }
         } else {
             Row(
