@@ -39,6 +39,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import com.example.bymevpn.theme.AppColors
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 private data class SnowParticle(
@@ -117,39 +118,50 @@ private fun WinterSnowCanvas(modifier: Modifier) {
                 sin(phase * (2f * PI.toFloat()) + particle.windPhase) * particle.driftDp.dp.toPx()
             val y = progress * (size.height + radius * 2f) - radius
 
-            drawCircle(
-                color = Color(0xFFEAF5FB).copy(alpha = particle.alpha),
-                radius = radius,
-                center = Offset(x, y)
-            )
-
-            if (particle.radiusDp >= 1.5f) {
-                val arm = radius * 1.15f
-                val color = Color.White.copy(alpha = particle.alpha * 0.62f)
-                drawLine(color, Offset(x - arm, y), Offset(x + arm, y), strokeWidth = radius * 0.48f)
-                drawLine(color, Offset(x, y - arm), Offset(x, y + arm), strokeWidth = radius * 0.48f)
+            val core = Offset(x, y)
+            val color = Color(0xFFF4FAFF).copy(alpha = particle.alpha.coerceAtLeast(0.16f))
+            val arm = radius * if (particle.radiusDp >= 1.5f) 2.15f else 1.35f
+            val stroke = (radius * 0.34f).coerceAtLeast(0.55.dp.toPx())
+            // Six-armed crystalline flake: three intersecting axes and short
+            // split branches near each tip. Fixed particle count keeps drawing cheap.
+            val rotation = sin(phase * (2f * PI.toFloat()) + particle.windPhase) * 0.28f
+            for (axis in 0 until 3) {
+                val angle = rotation + axis * (PI.toFloat() / 3f)
+                val dx = cos(angle) * arm
+                val dy = sin(angle) * arm
+                drawLine(color, Offset(x - dx, y - dy), Offset(x + dx, y + dy), strokeWidth = stroke)
+                for (side in listOf(-1f, 1f)) {
+                    val tipX = x + dx * side
+                    val tipY = y + dy * side
+                    val branchAngleA = angle + PI.toFloat() * 0.78f
+                    val branchAngleB = angle - PI.toFloat() * 0.78f
+                    val branch = arm * 0.34f
+                    drawLine(color, Offset(tipX, tipY), Offset(tipX - cos(branchAngleA) * branch * side, tipY - sin(branchAngleA) * branch * side), strokeWidth = stroke * 0.78f)
+                    drawLine(color, Offset(tipX, tipY), Offset(tipX - cos(branchAngleB) * branch * side, tipY - sin(branchAngleB) * branch * side), strokeWidth = stroke * 0.78f)
+                }
             }
+            drawCircle(Color.White.copy(alpha = color.alpha), radius = stroke * 0.9f, center = core)
         }
     }
 }
 
 /**
- * Compact seasonal treatment for the existing ByMeVPN wordmark:
- * a small knitted-red cap and a restrained snowdrift, drawn as vectors.
+ * Seasonal wordmark treatment: a knitted cap and a layered, shaded snowdrift,
+ * drawn with Compose primitives rather than raster assets.
  */
 @Composable
 fun WinterBrandWordmark(
-    fontSize: TextUnit = 23.sp,
+    fontSize: TextUnit = 26.sp,
     accentFontSize: TextUnit = fontSize,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .wrapContentSize()
-            .padding(top = 3.dp, bottom = 5.dp)
+            .padding(top = 5.dp, bottom = 9.dp)
     ) {
         Row(
-            modifier = Modifier.padding(bottom = 2.dp),
+            modifier = Modifier.padding(bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -186,19 +198,29 @@ fun WinterBrandWordmark(
                 lineTo(0f, size.height)
                 close()
             }
-            drawPath(snow, Color(0xFFE9F3F7).copy(alpha = 0.94f))
-            drawCircle(
-                color = Color.White.copy(alpha = 0.9f),
-                radius = 1.dp.toPx(),
-                center = Offset(size.width * 0.78f, size.height - 3.dp.toPx())
-            )
+            val shadow = Path().apply {
+                moveTo(0f, size.height - 4.dp.toPx())
+                cubicTo(size.width * 0.22f, size.height - 1.dp.toPx(), size.width * 0.55f, size.height - 6.dp.toPx(), size.width, size.height - 2.dp.toPx())
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(shadow, Color(0xFF9FB8C8).copy(alpha = 0.42f))
+            drawPath(snow, Color(0xFFDCEAF2))
+            val highlight = Path().apply {
+                moveTo(size.width * 0.04f, size.height - 5.dp.toPx())
+                cubicTo(size.width * 0.24f, size.height - 10.dp.toPx(), size.width * 0.34f, size.height - 7.dp.toPx(), size.width * 0.49f, size.height - 8.dp.toPx())
+                cubicTo(size.width * 0.69f, size.height - 10.dp.toPx(), size.width * 0.83f, size.height - 6.dp.toPx(), size.width * 0.98f, size.height - 8.dp.toPx())
+            }
+            drawPath(highlight, Color.White.copy(alpha = 0.92f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.95f), radius = 1.2.dp.toPx(), center = Offset(size.width * 0.78f, size.height - 5.dp.toPx()))
         }
 
         Canvas(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = 5.dp, y = (-3).dp)
-                .size(width = 18.dp, height = 14.dp)
+                .offset(x = 7.dp, y = (-5).dp)
+                .size(width = 23.dp, height = 18.dp)
         ) {
             val cap = Path().apply {
                 moveTo(size.width * 0.08f, size.height * 0.76f)
