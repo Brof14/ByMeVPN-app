@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -86,13 +87,14 @@ fun ServerSelectionSheet(
         dragHandle = { BottomSheetDefaults.DragHandle(color = AppColors.BorderAccent) },
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 8.dp, bottom = 24.dp)
-                .navigationBarsPadding()
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 8.dp, bottom = 24.dp)
+                    .navigationBarsPadding()
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -462,13 +464,15 @@ fun ServerSelectionSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            Text(
-                text = if (isRu) "Показываются только серверы вашей подписки." else "Only servers in your subscription are shown.",
-                color = AppColors.TextMuted,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
+                Text(
+                    text = if (isRu) "Показываются только серверы вашей подписки." else "Only servers in your subscription are shown.",
+                    color = AppColors.TextMuted,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            WinterSnowfall(modifier = Modifier.matchParentSize())
         }
     }
 }
