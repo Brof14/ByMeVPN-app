@@ -9,6 +9,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +52,7 @@ import com.example.bymevpn.theme.AppColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 private data class SnowParticle(
     val xFraction: Float,
@@ -229,6 +234,16 @@ fun WinterBrandWordmark(
     accentFontSize: TextUnit = fontSize,
     modifier: Modifier = Modifier
 ) {
+    val brandLights = rememberInfiniteTransition(label = "wordmark-garland")
+    val brandLightPhase by brandLights.animateFloat(
+        initialValue = 0f,
+        targetValue = 2f * PI.toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2_500, easing = LinearEasing)
+        ),
+        label = "wordmark-lights"
+    )
+
     Row(
         modifier = modifier
             .drawWithContent {
@@ -281,6 +296,66 @@ fun WinterBrandWordmark(
                     color = Color.White.copy(alpha = 0.92f),
                     style = Stroke(width = 0.62.dp.toPx() * scale, cap = StrokeCap.Round)
                 )
+
+                // A fine warm wire with tiny glass bulbs tucked into the snow shelf.
+                val wireY = shelfY + shelfDepth * 0.48f
+                val wire = Path().apply {
+                    moveTo(left + 1.dp.toPx(), wireY)
+                    cubicTo(
+                        size.width * 0.24f, wireY + shelfDepth * 0.28f,
+                        size.width * 0.36f, wireY - shelfDepth * 0.12f,
+                        size.width * 0.50f, wireY + shelfDepth * 0.18f
+                    )
+                    cubicTo(
+                        size.width * 0.67f, wireY + shelfDepth * 0.38f,
+                        size.width * 0.80f, wireY - shelfDepth * 0.16f,
+                        right - 1.dp.toPx(), wireY
+                    )
+                }
+                drawPath(
+                    path = wire,
+                    color = Color(0xFF6D5747).copy(alpha = 0.88f),
+                    style = Stroke(width = 0.55.dp.toPx() * scale, cap = StrokeCap.Round)
+                )
+                val logoBulbColors = listOf(
+                    Color(0xFFFFD18B), Color(0xFFD95661), Color(0xFF58B88A),
+                    Color(0xFFFFD18B), Color(0xFFD95661), Color(0xFF58B88A), Color(0xFFFFD18B)
+                )
+                for (index in logoBulbColors.indices) {
+                    val fraction = 0.10f + index * 0.133f
+                    val pulse = (sin(brandLightPhase + index * 1.17f) + 1f) * 0.5f
+                    val bulbCenter = Offset(
+                        left + (right - left) * fraction,
+                        wireY + sin(fraction * PI.toFloat() * 2f) * shelfDepth * 0.10f
+                    )
+                    drawCircle(
+                        color = logoBulbColors[index].copy(alpha = 0.10f + pulse * 0.26f),
+                        radius = 2.35.dp.toPx() * scale,
+                        center = bulbCenter
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFD4C19D),
+                        topLeft = Offset(
+                            bulbCenter.x - 0.35.dp.toPx() * scale,
+                            bulbCenter.y - 1.2.dp.toPx() * scale
+                        ),
+                        size = Size(0.7.dp.toPx() * scale, 0.75.dp.toPx() * scale),
+                        cornerRadius = CornerRadius(0.3.dp.toPx() * scale)
+                    )
+                    drawCircle(
+                        color = logoBulbColors[index].copy(alpha = 0.55f + pulse * 0.42f),
+                        radius = 0.95.dp.toPx() * scale,
+                        center = bulbCenter
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.38f + pulse * 0.42f),
+                        radius = 0.30.dp.toPx() * scale,
+                        center = Offset(
+                            bulbCenter.x - 0.25.dp.toPx() * scale,
+                            bulbCenter.y - 0.28.dp.toPx() * scale
+                        )
+                    )
+                }
 
                 // A compact red cap, fur brim and pom-pom, tilted over the last letter.
                 val hatX = (size.width - 19.dp.toPx() * scale).coerceAtLeast(0f)
@@ -360,18 +435,22 @@ private data class GarlandBulb(
 )
 
 private val WinterGarlandBulbs = listOf(
-    GarlandBulb(0.15f, 0.045f, Color(0xFFFFD18B), 0.0f),
-    GarlandBulb(0.38f, 0.025f, Color(0xFFD95661), 1.7f),
-    GarlandBulb(0.62f, 0.025f, Color(0xFF58B88A), 3.1f),
-    GarlandBulb(0.85f, 0.045f, Color(0xFFFFD18B), 4.4f),
-    GarlandBulb(0.965f, 0.32f, Color(0xFFD95661), 2.2f),
-    GarlandBulb(0.965f, 0.68f, Color(0xFF58B88A), 5.1f),
-    GarlandBulb(0.85f, 0.955f, Color(0xFFFFD18B), 1.1f),
-    GarlandBulb(0.62f, 0.975f, Color(0xFFD95661), 3.8f),
-    GarlandBulb(0.38f, 0.975f, Color(0xFF58B88A), 0.8f),
-    GarlandBulb(0.15f, 0.955f, Color(0xFFFFD18B), 4.8f),
-    GarlandBulb(0.035f, 0.68f, Color(0xFFD95661), 2.9f),
-    GarlandBulb(0.035f, 0.32f, Color(0xFF58B88A), 5.7f)
+    GarlandBulb(0.12f, 0.035f, Color(0xFFFFD18B), 0.0f),
+    GarlandBulb(0.28f, 0.025f, Color(0xFFD95661), 1.7f),
+    GarlandBulb(0.46f, 0.025f, Color(0xFF58B88A), 3.1f),
+    GarlandBulb(0.64f, 0.025f, Color(0xFFFFD18B), 4.4f),
+    GarlandBulb(0.82f, 0.035f, Color(0xFFD95661), 2.2f),
+    GarlandBulb(0.965f, 0.22f, Color(0xFF58B88A), 5.1f),
+    GarlandBulb(0.965f, 0.50f, Color(0xFFFFD18B), 1.1f),
+    GarlandBulb(0.965f, 0.78f, Color(0xFFD95661), 3.8f),
+    GarlandBulb(0.82f, 0.965f, Color(0xFF58B88A), 0.8f),
+    GarlandBulb(0.64f, 0.975f, Color(0xFFFFD18B), 4.8f),
+    GarlandBulb(0.46f, 0.975f, Color(0xFFD95661), 2.9f),
+    GarlandBulb(0.28f, 0.975f, Color(0xFF58B88A), 5.7f),
+    GarlandBulb(0.12f, 0.965f, Color(0xFFFFD18B), 2.5f),
+    GarlandBulb(0.035f, 0.78f, Color(0xFFD95661), 4.2f),
+    GarlandBulb(0.035f, 0.50f, Color(0xFF58B88A), 0.5f),
+    GarlandBulb(0.035f, 0.22f, Color(0xFFFFD18B), 3.5f)
 )
 
 /**
@@ -426,12 +505,23 @@ fun WinterGarlandFrame(
             val corner = CornerRadius(17.dp.toPx())
             val phase = twinkle.value
 
+            // Dark insulated wire, with a second warm highlight that catches the eye.
             drawRoundRect(
-                color = Color(0xFFB6A17A).copy(alpha = 0.68f),
+                color = Color(0xFF806346).copy(alpha = 0.96f),
                 topLeft = topLeft,
                 size = frameSize,
                 cornerRadius = corner,
-                style = Stroke(width = 0.9.dp.toPx())
+                style = Stroke(width = 1.15.dp.toPx())
+            )
+            drawRoundRect(
+                color = Color(0xFFE7D2A8).copy(alpha = 0.60f),
+                topLeft = Offset(inset + 0.45.dp.toPx(), inset + 0.45.dp.toPx()),
+                size = Size(
+                    (frameWidth - 0.9.dp.toPx()).coerceAtLeast(0f),
+                    (frameHeight - 0.9.dp.toPx()).coerceAtLeast(0f)
+                ),
+                cornerRadius = CornerRadius(16.5.dp.toPx()),
+                style = Stroke(width = 0.34.dp.toPx())
             )
 
             for (bulb in WinterGarlandBulbs) {
@@ -440,28 +530,45 @@ fun WinterGarlandFrame(
                     inset + frameHeight * bulb.yFraction
                 )
                 val pulse = (sin(phase + bulb.phaseOffset) + 1f) * 0.5f
-                val bulbRadius = 1.55.dp.toPx()
+                val blink = (0.50f + pulse * 0.50f).coerceIn(0.45f, 1f)
+                val bulbRadius = 2.05.dp.toPx()
 
+                // Wide, softly feathered halo and a tighter saturated glow.
                 drawCircle(
-                    color = bulb.color.copy(alpha = 0.045f + pulse * 0.12f),
-                    radius = 4.2.dp.toPx(),
+                    color = bulb.color.copy(alpha = 0.055f + pulse * 0.12f),
+                    radius = 8.0.dp.toPx(),
                     center = center
                 )
+                drawCircle(
+                    color = bulb.color.copy(alpha = 0.10f + pulse * 0.22f),
+                    radius = 4.8.dp.toPx(),
+                    center = center
+                )
+
+                // Small metal socket and the glass envelope.
                 drawRoundRect(
-                    color = Color(0xFFD2C29E).copy(alpha = 0.68f),
-                    topLeft = Offset(center.x - 0.8.dp.toPx(), center.y - 2.2.dp.toPx()),
-                    size = Size(1.6.dp.toPx(), 1.6.dp.toPx()),
+                    color = Color(0xFFB99A6E).copy(alpha = 0.82f),
+                    topLeft = Offset(center.x - 0.9.dp.toPx(), center.y - 3.0.dp.toPx()),
+                    size = Size(1.8.dp.toPx(), 2.0.dp.toPx()),
                     cornerRadius = CornerRadius(0.55.dp.toPx())
                 )
                 drawCircle(
-                    color = bulb.color.copy(alpha = 0.24f + pulse * 0.74f),
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.72f * blink),
+                            bulb.color.copy(alpha = 0.96f * blink),
+                            bulb.color.copy(alpha = 0.78f * blink)
+                        ),
+                        center = Offset(center.x - 0.42.dp.toPx(), center.y - 0.52.dp.toPx()),
+                        radius = 3.2.dp.toPx()
+                    ),
                     radius = bulbRadius,
                     center = center
                 )
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.12f + pulse * 0.60f),
-                    radius = 0.48.dp.toPx(),
-                    center = Offset(center.x - 0.48.dp.toPx(), center.y - 0.55.dp.toPx())
+                    color = Color.White.copy(alpha = 0.44f + pulse * 0.46f),
+                    radius = 0.58.dp.toPx(),
+                    center = Offset(center.x - 0.55.dp.toPx(), center.y - 0.62.dp.toPx())
                 )
             }
         }
@@ -539,6 +646,76 @@ fun WinterSleighFlyby(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun WinterHomeFlyby(
+    isRussian: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = remember(context) { context.findLifecycleOwner() }
+    var isForeground by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isForeground = true
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isForeground = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+
+    val captions = if (isRussian) {
+        listOf(
+            "Скорости в новом году!",
+            "Пусть интернет летает",
+            "Всегда оставайтесь на связи",
+            "С Новым годом от ByMeVPN"
+        )
+    } else {
+        listOf(
+            "More speed in the new year!",
+            "Let the internet fly",
+            "Stay connected wherever you are",
+            "Happy New Year from ByMeVPN"
+        )
+    }
+    var captionIndex by remember(isRussian) { mutableStateOf(0) }
+    LaunchedEffect(isForeground, isRussian) {
+        if (isForeground) {
+            while (true) {
+                delay(4_200L)
+                captionIndex = (captionIndex + 1) % captions.size
+            }
+        }
+    }
+
+    Box(modifier = modifier.height(68.dp)) {
+        if (isForeground) {
+            WinterSleighFlyby(modifier = Modifier.fillMaxSize())
+        }
+        Text(
+            text = captions[captionIndex],
+            color = Color(0xFFFFE7BB),
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xD91B2934))
+                .border(1.dp, Color(0x668D754F), RoundedCornerShape(20.dp))
+                .padding(horizontal = 10.dp, vertical = 3.dp)
+        )
     }
 }
 
