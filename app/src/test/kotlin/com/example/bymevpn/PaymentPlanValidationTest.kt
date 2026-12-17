@@ -73,6 +73,23 @@ class PaymentPlanValidationTest {
     }
 
     @Test
+    fun planParserMapsOnlyTheCurrentMonthDurations() {
+        val plans = ApiJsonParsers.parsePlans(org.json.JSONObject("""
+            {"plans":[
+              {"code":"1m_d2","name":"1 month","price_rub":119,"days":30,"devices":2},
+              {"code":"3m_d2","name":"3 months","price_rub":329,"days":90,"devices":2},
+              {"code":"6m_d2","name":"6 months","price_rub":599,"days":180,"devices":2},
+              {"code":"12m_d2","name":"12 months","price_rub":1079,"days":360,"devices":2}
+            ]}
+        """.trimIndent()))
+        assertEquals(
+            listOf("1 месяц", "3 месяца", "6 месяцев", "12 месяцев"),
+            plans.map { it.period }
+        )
+        assertEquals(listOf(30, 90, 180, 360), plans.map { it.days })
+    }
+
+    @Test
     fun compactPaywallShowsOnlyTheSelectedDeviceTier() {
         val plans = ApiJsonParsers.parsePlans(org.json.JSONObject("""
             {"plans":[
