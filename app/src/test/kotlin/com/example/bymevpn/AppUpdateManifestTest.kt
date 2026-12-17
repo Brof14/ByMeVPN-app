@@ -92,12 +92,12 @@ class AppUpdateManifestTest {
     }
 
     @Test
-    fun acceptsVersion014FromAndroid76ReleaseManifest() {
-        val url = "https://github.com/Brof14/ByMeVPN-app/releases/download/android-76/ByMeVPN.apk"
+    fun acceptsVersion015FromAndroid77ReleaseManifest() {
+        val url = "https://github.com/Brof14/ByMeVPN-app/releases/download/android-77/ByMeVPN.apk"
         val manifest = """
             {
-              "version_code": 76,
-              "version_name": "0.0.14",
+              "version_code": 77,
+              "version_name": "0.0.15",
               "download_url": "$url",
               "sha256": "$checksum",
               "abi_downloads": {
@@ -106,21 +106,21 @@ class AppUpdateManifestTest {
                   "sha256": "$checksum"
                 }
               },
-              "release_notes": "Minimal winter visual update"
+              "release_notes": "Festive snowfall, wordmark and perimeter garland"
             }
         """.trimIndent()
 
         val update = parseUpdateManifest(
             manifest,
-            currentVersionCode = 75,
-            currentVersion = "0.0.13",
+            currentVersionCode = 76,
+            currentVersion = "0.0.14",
             expectedHost = "github.com",
             supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
         )
 
         assertNotNull(update)
-        assertEquals("0.0.14", update?.latestVersion)
-        assertEquals(76L, update?.versionCode)
+        assertEquals("0.0.15", update?.latestVersion)
+        assertEquals(77L, update?.versionCode)
         assertEquals(url, update?.downloadUrl)
     }
 
