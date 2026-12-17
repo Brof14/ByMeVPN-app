@@ -279,13 +279,13 @@ object ApiJsonParsers {
                 val code = plan.optString("code", "")
                 val priceRub = plan.optInt("price_rub", 0)
                 val days = plan.optInt("days", 0)
-                val period = when {
-                    days in 1..30 -> "1 месяц"
-                    days in 31..120 -> "4 месяца"
-                    days in 121..240 -> "8 месяцев"
-                    days in 241..450 -> "15 месяцев"
-                    days > 450 -> "$days дней"
-                    else -> ""
+                val period = when (days) {
+                    30 -> "1 месяц"
+                    90 -> "3 месяца"
+                    180 -> "6 месяцев"
+                    360 -> "12 месяцев"
+                    in 1..29, in 31..89, in 91..179, in 181..359 -> "$days дней"
+                    else -> if (days > 0) "$days дней" else ""
                 }
                 add(
                     PlanItem(
