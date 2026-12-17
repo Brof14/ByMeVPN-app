@@ -83,6 +83,14 @@ internal object SubscriptionFetchPolicy {
         if (lastRefreshAt <= 0L || lastRefreshAt > nowMillis) return true
         return nowMillis - lastRefreshAt >= REFRESH_INTERVAL_MS
     }
+
+    fun canRenderEarlyApiSummary(
+        shouldAwaitRefresh: Boolean,
+        registeringDevice: Boolean,
+        forcedRefresh: Boolean,
+        apiNodeCount: Int
+    ): Boolean =
+        shouldAwaitRefresh && !registeringDevice && !forcedRefresh && apiNodeCount > 0
 }
 
 
