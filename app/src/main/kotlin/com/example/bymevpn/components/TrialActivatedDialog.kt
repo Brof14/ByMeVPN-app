@@ -99,7 +99,7 @@ fun TrialActivatedDialog(
                     }
                 }
                 Text(
-                    text = if (isRussian) "Пробный период активен" else "Free trial activated",
+                    text = if (isRussian) "Пробный доступ оформлен" else "Introductory offer confirmed",
                     color = AppColors.TextPrimary,
                     fontSize = 20.sp,
                     lineHeight = 26.sp,
@@ -107,7 +107,7 @@ fun TrialActivatedDialog(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = if (isRussian) "Доступ на 3 дня открыт." else "3 days of full access are ready.",
+                    text = if (isRussian) "Доступ на 7 дней открыт." else "7 days of full access are ready.",
                     color = AppColors.TextSecondary,
                     fontSize = 14.sp,
                     lineHeight = 20.sp,

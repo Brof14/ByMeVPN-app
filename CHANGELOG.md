@@ -5,6 +5,16 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
+## [0.0.16] - 2026-12-17
+
+### Bot-aligned offers and full festive home screen
+- Synchronized the 1/3/6/12-month tariff periods and the 2/5/10-device price tiers with the current Telegram-bot catalogue. Removed obsolete bonus-month labels.
+- Replaced the retired free-trial activation flow with the current 7-day introductory offer for 10 ₽; checkout continues in the Telegram bot, with provider-specific payment terms displayed there.
+- Added the white-list traffic catalogue: 10 GB — 39 ₽, 20 GB — 69 ₽, 50 GB — 139 ₽, 100 GB — 249 ₽. Packages use a separate profile and are purchased/provisioned by the bot.
+- Added blinking warm, red and green glass bulbs around tariff cards, trial status, the account subscription, profile icon and selectable server cards. Added a Santa flyby with rotating greetings on the home screen.
+- Improved first-load responsiveness for existing, already-confirmed accounts by showing the authenticated API server summary while the full panel feed refreshes. First-device registration and forced verification still wait for the full check.
+- Updated the FAQ, store listing guide, release manifest and tests. No VPN protocols, tunnel routing, DNS, MTU or entitlement rules were changed.
+
 ## [0.0.15] - 2026-12-17
 
 ### Balanced festive winter presentation

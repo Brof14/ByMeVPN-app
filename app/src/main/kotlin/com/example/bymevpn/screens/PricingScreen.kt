@@ -48,6 +48,7 @@ import com.example.bymevpn.components.CheckmarkIcon
 import com.example.bymevpn.components.ChevronLeftIcon
 import com.example.bymevpn.components.CreditCardIcon
 import com.example.bymevpn.components.LockIcon
+import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.data.payment.YooKassaPaymentHandler
 import com.example.bymevpn.data.payment.roundedMonthlyPrice
 import com.example.bymevpn.data.api.ByMeApiClient
@@ -64,21 +65,20 @@ import kotlinx.coroutines.withContext
 
 enum class PlanDuration(
     val title: String,
-    val bonusSubtitle: String,
     val totalMonths: Int,
     val totalDays: Int
 ) {
-    Month1("1 месяц", "за месяц", 1, 30),
-    Month4("3 + 1 месяц", "· +1 мес. в подарок", 4, 120),
-    Month8("6 + 2 месяца", "· +2 мес. в подарок", 8, 240),
-    Month15("12 + 3 месяца", "· +3 мес. в подарок", 15, 450)
+    Month1("1 месяц", 1, 30),
+    Month3("3 месяца", 3, 90),
+    Month6("6 месяцев", 6, 180),
+    Month12("12 месяцев", 12, 360)
 }
 
 private fun PlanDuration.apiCode(): String = when (this) {
     PlanDuration.Month1 -> "1m"
-    PlanDuration.Month4 -> "3m"
-    PlanDuration.Month8 -> "6m"
-    PlanDuration.Month15 -> "12m"
+    PlanDuration.Month3 -> "3m"
+    PlanDuration.Month6 -> "6m"
+    PlanDuration.Month12 -> "12m"
 }
 
 /** Only a server-confirmed v2 plan with an exact device tier can be purchased. */
@@ -343,10 +343,12 @@ fun PricingScreen(
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 68.dp)
+                        WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(6.dp)
+                                    .heightIn(min = 68.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
                                     if (isSelected && isPopular) AppColors.BgSurfaceElevated
@@ -368,14 +370,14 @@ fun PricingScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = if (isRu) plan.title else when (plan) { PlanDuration.Month1 -> "1 month"; PlanDuration.Month4 -> "3 + 1 months"; PlanDuration.Month8 -> "6 + 2 months"; PlanDuration.Month15 -> "12 + 3 months" },
+                                    text = if (isRu) plan.title else when (plan) { PlanDuration.Month1 -> "1 month"; PlanDuration.Month3 -> "3 months"; PlanDuration.Month6 -> "6 months"; PlanDuration.Month12 -> "12 months" },
                                     color = AppColors.TextPrimary,
                                     fontSize = 14.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
-                                    text = if (verifiedPrice == null) t("Тариф пока недоступен", "Plan unavailable") else if (plan == PlanDuration.Month1) t("$monthlyRate ₽ за месяц", "$monthlyRate RUB per month") else t("$monthlyRate ₽ / мес. ${plan.bonusSubtitle}", "$monthlyRate RUB/mo · +${when (plan) { PlanDuration.Month4 -> 1; PlanDuration.Month8 -> 2; PlanDuration.Month15 -> 3; else -> 0 }} bonus mo."),
+                                    text = if (verifiedPrice == null) t("Тариф пока недоступен", "Plan unavailable") else if (plan == PlanDuration.Month1) t("$monthlyRate ₽ за месяц", "$monthlyRate RUB per month") else t("$monthlyRate ₽ в месяц при оплате за весь срок", "$monthlyRate RUB/month when paying for the full term"),
                                     color = AppColors.TextSecondary,
                                     fontSize = 12.sp
                                 )
@@ -410,6 +412,7 @@ fun PricingScreen(
                                     }
                                 }
                             }
+                        }
                         }
 
                         if (isPopular) {

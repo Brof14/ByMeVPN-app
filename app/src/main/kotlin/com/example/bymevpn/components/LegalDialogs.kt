@@ -221,9 +221,9 @@ private fun LegalDocumentDialog(
                         LegalSection(
                             title = if (isRussian) "3. Пробный доступ и поддержка" else "3. Trial Access & Support",
                             body = if (isRussian)
-                                "Мы предоставляем бесплатный 3-дневный пробный период без привязки карты. По вопросам работы сервиса обращайтесь на support@bymevpn.com."
+                                "Предложение для новых аккаунтов: 7 дней за 10 ₽. Оформление и выбор способа оплаты проходят в официальном Telegram-боте. После пробного периода базовый тариф — 119 ₽ за 30 дней. По вопросам работы сервиса обращайтесь на support@bymevpn.com."
                             else
-                                "A free 3-day trial is provided with no card required. For assistance, contact support@bymevpn.com."
+                                "New accounts can get 7 days for 10 RUB. Complete checkout and choose a payment method in the official Telegram bot. After the introductory period, the base plan is 119 RUB per 30 days. For assistance, contact support@bymevpn.com."
                         )
                     }
                 }

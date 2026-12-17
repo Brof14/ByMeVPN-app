@@ -57,6 +57,7 @@ import com.example.bymevpn.screens.SignUpScreen
 import com.example.bymevpn.screens.SplitTunnelingScreen
 import com.example.bymevpn.screens.SupportScreen
 import com.example.bymevpn.screens.TrialScreen
+import com.example.bymevpn.screens.WhitelistScreen
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.ByMeVPNTheme
 import com.example.bymevpn.vpn.VpnManager
@@ -88,6 +89,7 @@ private object AppRoute {
     const val Devices = "devices"
     const val Renewal = "renewal"
     const val Trial = "trial"
+    const val Whitelist = "whitelist"
     const val Pricing = "pricing/{deviceCount}"
     const val Support = "support/{origin}"
 }
@@ -557,6 +559,7 @@ fun MainAppNav(onRestoreViaTelegram: () -> Unit = {}) {
                     onNavigateToSupport = { navigate(AppRoute.Support.replace("{origin}", "account")) },
                     onNavigateToTrial = { navigate(AppRoute.Trial) },
                     onNavigateToPricing = { navigate(AppRoute.Pricing.replace("{deviceCount}", "2")) },
+                    onNavigateToWhitelist = { navigate(AppRoute.Whitelist) },
                     onLogOut = { logout() }
                 )
         }
@@ -598,8 +601,13 @@ fun MainAppNav(onRestoreViaTelegram: () -> Unit = {}) {
         composable(AppRoute.Trial) {
                 TrialScreen(
                     onBackClick = { navController.popBackStack() },
-                    onChoosePlanClick = { navigate(AppRoute.Pricing.replace("{deviceCount}", "2")) },
-                    onTrialActivated = { navController.popBackStack(AppRoute.Home, inclusive = false) }
+                    onChoosePlanClick = { navigate(AppRoute.Pricing.replace("{deviceCount}", "2")) }
+                )
+        }
+        composable(AppRoute.Whitelist) {
+                WhitelistScreen(
+                    onBackClick = { navController.popBackStack() },
+                    onChoosePlanClick = { navigate(AppRoute.Pricing.replace("{deviceCount}", "2")) }
                 )
         }
         composable(

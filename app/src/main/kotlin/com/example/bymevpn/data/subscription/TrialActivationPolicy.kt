@@ -2,7 +2,7 @@ package com.example.bymevpn.data.subscription
 
 import com.example.bymevpn.data.api.SubscriptionStatus
 
-/** Server-reported eligibility controls whether the home screen offers one-tap trial activation. */
+/** Server-reported eligibility controls whether the app displays the paid introductory offer and opens Telegram checkout. */
 internal object TrialActivationPolicy {
     fun shouldOfferTrial(status: SubscriptionStatus?): Boolean =
         status != null && !status.isUsable && status.trialAvailable

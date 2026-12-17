@@ -8,7 +8,7 @@ import org.junit.Test
 
 class TrialActivationPolicyTest {
     @Test
-    fun offersOneTapTrialOnlyAfterServerConfirmsEligibility() {
+    fun offersPaidTelegramTrialOnlyAfterServerConfirmsEligibility() {
         assertTrue(
             TrialActivationPolicy.shouldOfferTrial(
                 SubscriptionStatus(status = "none", trialAvailable = true)
