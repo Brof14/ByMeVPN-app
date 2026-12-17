@@ -578,7 +578,7 @@ fun WinterGarlandFrame(
     }
 }
 
-/** Detailed vector flyby, only mounted in the authentication brand panel. */
+/** Detailed vector sleigh flyby shared by the authentication header and the home screen. */
 @Composable
 fun WinterSleighFlyby(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "winter-sleigh")
