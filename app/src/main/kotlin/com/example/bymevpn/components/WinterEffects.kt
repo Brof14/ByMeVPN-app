@@ -8,23 +8,20 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -48,44 +46,38 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private data class Snowflake(
-    val x: Float,
-    val offset: Float,
+private data class SnowParticle(
+    val xFraction: Float,
+    val startOffset: Float,
     val radiusDp: Float,
     val driftDp: Float,
     val alpha: Float,
-    val speed: Float,
-    val rotation: Float
+    val fallSpeedDpPerSecond: Float,
+    val initialRotation: Float,
+    val spinRadiansPerSecond: Float,
+    val swayFrequency: Float
 )
 
 /*
- * Fixed coordinates keep the snowfall deterministic and cheap to draw. The
- * larger foreground crystals are deliberately separated from the finer layer.
+ * A small number of fine flakes keeps the winter mood in the background.
+ * Distinct fall speeds, phases and rotation directions avoid a synchronized loop.
  */
-private val Snowflakes = listOf(
-    Snowflake(0.03f, 0.14f, 3.9f, 22f, 0.78f, 0.72f, 0.2f),
-    Snowflake(0.10f, 0.72f, 2.8f, 14f, 0.58f, 1.08f, 1.4f),
-    Snowflake(0.17f, 0.38f, 3.3f, 19f, 0.70f, 0.88f, 2.6f),
-    Snowflake(0.25f, 0.91f, 2.5f, 13f, 0.54f, 0.78f, 3.3f),
-    Snowflake(0.32f, 0.19f, 4.2f, 25f, 0.82f, 1.16f, 4.1f),
-    Snowflake(0.40f, 0.62f, 2.9f, 16f, 0.62f, 0.84f, 5.2f),
-    Snowflake(0.47f, 0.06f, 3.6f, 21f, 0.76f, 0.98f, 0.8f),
-    Snowflake(0.54f, 0.47f, 2.7f, 15f, 0.57f, 0.76f, 2.1f),
-    Snowflake(0.62f, 0.83f, 4.0f, 23f, 0.80f, 1.12f, 3.7f),
-    Snowflake(0.69f, 0.29f, 3.0f, 17f, 0.64f, 0.91f, 4.8f),
-    Snowflake(0.76f, 0.67f, 3.7f, 22f, 0.75f, 0.79f, 5.7f),
-    Snowflake(0.84f, 0.11f, 4.3f, 26f, 0.84f, 1.06f, 1.1f),
-    Snowflake(0.91f, 0.53f, 2.8f, 15f, 0.60f, 0.86f, 2.9f),
-    Snowflake(0.97f, 0.95f, 3.5f, 20f, 0.73f, 1.13f, 4.4f),
-    Snowflake(0.14f, 0.49f, 3.2f, 18f, 0.68f, 1.00f, 5.9f),
-    Snowflake(0.29f, 0.77f, 3.8f, 23f, 0.78f, 0.87f, 1.8f),
-    Snowflake(0.57f, 0.59f, 4.1f, 24f, 0.82f, 0.74f, 0.7f),
-    Snowflake(0.73f, 0.15f, 3.1f, 18f, 0.67f, 1.04f, 2.0f),
-    Snowflake(0.88f, 0.90f, 3.9f, 23f, 0.79f, 0.82f, 3.1f),
-    Snowflake(0.05f, 0.32f, 2.6f, 15f, 0.56f, 0.95f, 4.6f),
-    Snowflake(0.43f, 0.34f, 3.4f, 20f, 0.72f, 1.10f, 5.5f),
-    Snowflake(0.80f, 0.42f, 2.7f, 15f, 0.59f, 0.90f, 1.2f)
+private val SnowParticles = listOf(
+    SnowParticle(0.06f, 0.08f, 1.15f, 5.0f, 0.17f, 18f, 0.2f, 0.26f, 0.28f),
+    SnowParticle(0.17f, 0.71f, 0.95f, 6.5f, 0.13f, 23f, 1.4f, -0.31f, 0.22f),
+    SnowParticle(0.28f, 0.36f, 1.35f, 4.5f, 0.18f, 16f, 2.6f, 0.22f, 0.31f),
+    SnowParticle(0.39f, 0.91f, 0.90f, 7.0f, 0.12f, 25f, 3.3f, -0.24f, 0.25f),
+    SnowParticle(0.51f, 0.19f, 1.20f, 5.5f, 0.16f, 20f, 4.1f, 0.29f, 0.20f),
+    SnowParticle(0.62f, 0.62f, 1.00f, 6.0f, 0.12f, 22f, 5.2f, -0.20f, 0.27f),
+    SnowParticle(0.73f, 0.05f, 1.30f, 4.0f, 0.17f, 17f, 0.8f, 0.25f, 0.23f),
+    SnowParticle(0.84f, 0.48f, 0.90f, 6.5f, 0.13f, 24f, 2.1f, -0.28f, 0.30f),
+    SnowParticle(0.94f, 0.82f, 1.20f, 5.0f, 0.16f, 19f, 3.7f, 0.21f, 0.24f),
+    SnowParticle(0.12f, 0.43f, 1.00f, 7.0f, 0.11f, 21f, 5.9f, -0.23f, 0.29f),
+    SnowParticle(0.47f, 0.77f, 1.25f, 4.5f, 0.15f, 18f, 1.8f, 0.27f, 0.21f),
+    SnowParticle(0.79f, 0.29f, 0.95f, 6.0f, 0.12f, 26f, 3.1f, -0.22f, 0.26f)
 )
+
+private const val SNOW_FRAME_INTERVAL_NANOS = 33_333_333L
 
 @Composable
 fun WinterSnowfall(modifier: Modifier = Modifier) {
@@ -96,6 +88,7 @@ fun WinterSnowfall(modifier: Modifier = Modifier) {
             lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true
         )
     }
+    var elapsedSeconds by remember(lifecycleOwner) { mutableFloatStateOf(0f) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -109,96 +102,75 @@ fun WinterSnowfall(modifier: Modifier = Modifier) {
         onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
     }
 
+    LaunchedEffect(isForeground) {
+        if (isForeground) {
+            var previousFrameNanos = 0L
+            while (true) {
+                val frameNanos = withFrameNanos { it }
+                if (previousFrameNanos == 0L) {
+                    previousFrameNanos = frameNanos
+                } else if (frameNanos - previousFrameNanos >= SNOW_FRAME_INTERVAL_NANOS) {
+                    elapsedSeconds += (frameNanos - previousFrameNanos) / 1_000_000_000f
+                    previousFrameNanos = frameNanos
+                }
+            }
+        }
+    }
+
     if (isForeground) {
-        WinterSnowCanvas(modifier)
+        WinterSnowCanvas(modifier = modifier, elapsedSeconds = elapsedSeconds)
     }
 }
 
 @Composable
-private fun WinterSnowCanvas(modifier: Modifier) {
-    val transition = rememberInfiniteTransition(label = "winter-snow")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 17_000, easing = LinearEasing)
-        ),
-        label = "snowfall-phase"
-    )
-
+private fun WinterSnowCanvas(modifier: Modifier, elapsedSeconds: Float) {
     Canvas(modifier = modifier.fillMaxSize()) {
-        val cycle = 2f * PI.toFloat()
-        for (flake in Snowflakes) {
-            val progress = (phase * flake.speed + flake.offset) % 1f
-            val radius = flake.radiusDp.dp.toPx()
-            val drift = sin(phase * cycle * 0.72f + flake.rotation) * flake.driftDp.dp.toPx()
-            val x = flake.x * size.width + drift - progress * 5.dp.toPx()
-            val y = progress * (size.height + radius * 2.5f) - radius
-            val crystalColor = Color(0xFFF5FAFF).copy(alpha = flake.alpha)
-            val rotation = flake.rotation + phase * cycle * (0.10f + flake.speed * 0.035f)
+        val densityScale = density
+        val travelHeight = size.height + 28.dp.toPx()
+        val topOffset = 14.dp.toPx()
 
-            // A soft halo gives near flakes depth without reducing the crystal to a dot.
-            drawCircle(
-                color = Color(0xFFDCEEFF).copy(alpha = flake.alpha * 0.10f),
-                radius = radius * 2.0f,
-                center = Offset(x, y)
-            )
-            drawCrystalSnowflake(
+        for (flake in SnowParticles) {
+            val distance = flake.startOffset * travelHeight +
+                elapsedSeconds * flake.fallSpeedDpPerSecond * densityScale
+            val y = distance % travelHeight - topOffset
+            val sway = sin(elapsedSeconds * flake.swayFrequency + flake.initialRotation) *
+                flake.driftDp * densityScale
+            val x = flake.xFraction * size.width + sway
+            val rotation = flake.initialRotation +
+                elapsedSeconds * flake.spinRadiansPerSecond
+            val radius = flake.radiusDp.dp.toPx()
+
+            drawFineSnowflake(
                 center = Offset(x, y),
                 radius = radius,
                 rotation = rotation,
-                color = crystalColor,
-                stroke = 0.62.dp.toPx()
+                color = Color(0xFFEAF4FC).copy(alpha = flake.alpha),
+                stroke = 0.42.dp.toPx()
             )
         }
     }
 }
 
-/** Draws six radial arms and forked branches, with a fine crystalline centre. */
-private fun DrawScope.drawCrystalSnowflake(
+/** Fine six-armed flakes; no halo, glow or oversized foreground crystals. */
+private fun DrawScope.drawFineSnowflake(
     center: Offset,
     radius: Float,
     rotation: Float,
     color: Color,
     stroke: Float
 ) {
-    val arm = radius * 2.75f
-    for (armIndex in 0 until 6) {
+    for (armIndex in 0 until 3) {
         val angle = rotation + armIndex * (PI.toFloat() / 3f)
-        val ux = cos(angle)
-        val uy = sin(angle)
-        val tip = Offset(center.x + ux * arm, center.y + uy * arm)
+        val dx = cos(angle) * radius * 1.45f
+        val dy = sin(angle) * radius * 1.45f
         drawLine(
             color = color,
-            start = center,
-            end = tip,
+            start = Offset(center.x - dx, center.y - dy),
+            end = Offset(center.x + dx, center.y + dy),
             strokeWidth = stroke,
             cap = StrokeCap.Round
         )
-
-        val fork = Offset(center.x + ux * arm * 0.54f, center.y + uy * arm * 0.54f)
-        val branchLength = arm * 0.39f
-        for (side in listOf(-1f, 1f)) {
-            val branchAngle = angle + side * 0.88f
-            val branchEnd = Offset(
-                fork.x + cos(branchAngle) * branchLength,
-                fork.y + sin(branchAngle) * branchLength
-            )
-            drawLine(
-                color = color,
-                start = fork,
-                end = branchEnd,
-                strokeWidth = stroke * 0.82f,
-                cap = StrokeCap.Round
-            )
-        }
     }
-
-    drawCircle(
-        color = Color.White.copy(alpha = color.alpha * 0.92f),
-        radius = stroke * 1.45f,
-        center = center
-    )
 }
 
 /**
@@ -211,346 +183,70 @@ fun WinterBrandWordmark(
     accentFontSize: TextUnit = fontSize,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .wrapContentSize()
-            .padding(top = 5.dp, bottom = 10.dp)
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.padding(bottom = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "ByMe",
-                color = AppColors.TextPrimary,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.9).sp
-            )
-            Text(
-                text = "VPN",
-                color = Color(0xFF67D9EC),
-                fontSize = accentFontSize,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.9).sp
-            )
-        }
-
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val ridgeY = size.height - 12.dp.toPx()
-            val underside = Path().apply {
-                moveTo(0f, ridgeY + 3.dp.toPx())
-                cubicTo(
-                    size.width * 0.18f, ridgeY + 6.dp.toPx(),
-                    size.width * 0.31f, ridgeY + 3.dp.toPx(),
-                    size.width * 0.47f, ridgeY + 5.dp.toPx()
-                )
-                cubicTo(
-                    size.width * 0.68f, ridgeY + 2.dp.toPx(),
-                    size.width * 0.83f, ridgeY + 6.dp.toPx(),
-                    size.width, ridgeY + 3.dp.toPx()
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            val snow = Path().apply {
-                moveTo(0f, ridgeY + 2.dp.toPx())
-                cubicTo(
-                    size.width * 0.13f, ridgeY - 1.dp.toPx(),
-                    size.width * 0.24f, ridgeY + 3.dp.toPx(),
-                    size.width * 0.39f, ridgeY
-                )
-                cubicTo(
-                    size.width * 0.53f, ridgeY - 5.dp.toPx(),
-                    size.width * 0.68f, ridgeY + 2.dp.toPx(),
-                    size.width * 0.81f, ridgeY - 1.dp.toPx()
-                )
-                cubicTo(
-                    size.width * 0.89f, ridgeY - 3.dp.toPx(),
-                    size.width * 0.95f, ridgeY + 1.dp.toPx(),
-                    size.width, ridgeY - 1.dp.toPx()
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(underside, Color(0xFF8DAABD).copy(alpha = 0.55f))
-            drawPath(
-                snow,
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFFFFFFF),
-                        Color(0xFFE7F2F9),
-                        Color(0xFFC5D9E7)
-                    ),
-                    startY = ridgeY - 5.dp.toPx(),
-                    endY = size.height
-                )
-            )
-            val highlight = Path().apply {
-                moveTo(size.width * 0.04f, ridgeY + 1.dp.toPx())
-                cubicTo(
-                    size.width * 0.16f, ridgeY - 2.dp.toPx(),
-                    size.width * 0.28f, ridgeY + 1.dp.toPx(),
-                    size.width * 0.41f, ridgeY - 1.dp.toPx()
-                )
-                cubicTo(
-                    size.width * 0.57f, ridgeY - 6.dp.toPx(),
-                    size.width * 0.75f, ridgeY + 1.dp.toPx(),
-                    size.width * 0.96f, ridgeY - 2.dp.toPx()
-                )
-            }
-            drawPath(
-                highlight,
-                Color.White.copy(alpha = 0.98f),
-                style = Stroke(width = 1.25.dp.toPx())
-            )
-            drawCircle(
-                Color.White.copy(alpha = 0.96f),
-                radius = 1.8.dp.toPx(),
-                center = Offset(size.width * 0.76f, ridgeY - 2.dp.toPx())
-            )
-        }
-
-        Canvas(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 7.dp, y = (-5).dp)
-                .size(width = 23.dp, height = 18.dp)
-        ) {
-            val capShadow = Path().apply {
-                moveTo(size.width * 0.08f, size.height * 0.78f)
-                cubicTo(
-                    size.width * 0.15f, size.height * 0.38f,
-                    size.width * 0.42f, size.height * 0.08f,
-                    size.width * 0.68f, size.height * 0.22f
-                )
-                cubicTo(
-                    size.width * 0.87f, size.height * 0.33f,
-                    size.width * 0.86f, size.height * 0.57f,
-                    size.width * 0.95f, size.height * 0.78f
-                )
-                close()
-            }
-            drawPath(capShadow, Color(0xFF862F3C).copy(alpha = 0.85f))
-            drawPath(
-                capShadow,
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFFFF7580), Color(0xFFB92F45)),
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, size.height)
-                )
-            )
-            drawRoundRect(
-                color = Color(0xFFB9C9D4),
-                topLeft = Offset(size.width * 0.06f, size.height * 0.65f),
-                size = Size(size.width * 0.88f, size.height * 0.23f),
-                cornerRadius = CornerRadius(size.height * 0.12f)
-            )
-            drawRoundRect(
-                color = Color(0xFFF7FBFF),
-                topLeft = Offset(size.width * 0.06f, size.height * 0.61f),
-                size = Size(size.width * 0.88f, size.height * 0.20f),
-                cornerRadius = CornerRadius(size.height * 0.10f)
-            )
-            drawCircle(
-                color = Color(0xFFF7FBFF),
-                radius = size.height * 0.18f,
-                center = Offset(size.width * 0.72f, size.height * 0.18f)
-            )
-        }
-    }
-}
-
-/** Small warm-white and red/green bulbs under the logo. */
-@Composable
-fun WinterGarland(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "winter-garland")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI.toFloat()),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_600, easing = LinearEasing)
-        ),
-        label = "garland-glow"
-    )
-
-    Canvas(modifier = modifier) {
-        val colors = listOf(
-            Color(0xFFFFD27A),
-            Color(0xFFFF777B),
-            Color(0xFF70D8AE),
-            Color(0xFF75BDF2),
-            Color(0xFFFFD27A),
-            Color(0xFFFF777B)
+        Text(
+            text = "ByMe",
+            color = AppColors.TextPrimary,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.9).sp
         )
-        val left = 5.dp.toPx()
-        val right = size.width - 5.dp.toPx()
-        val drop = size.height * 0.68f
-        val cable = Path().apply {
-            moveTo(left, 1.dp.toPx())
-            cubicTo(
-                size.width * 0.24f, drop,
-                size.width * 0.70f, drop,
-                right, 1.dp.toPx()
-            )
-        }
-        drawPath(
-            cable,
-            Color(0xFF8D8069).copy(alpha = 0.82f),
-            style = Stroke(width = 1.1.dp.toPx())
+        Text(
+            text = "VPN",
+            color = Color(0xFF67D9EC),
+            fontSize = accentFontSize,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.9).sp
         )
-
-        for (index in colors.indices) {
-            val t = (index + 0.12f) / (colors.size - 1f + 0.24f)
-            val x = left + (right - left) * t
-            val y = size.height * 0.10f + sin(t * PI.toFloat()) * (drop - size.height * 0.10f)
-            val pulse = 0.70f + 0.30f * sin(phase + index * 1.1f)
-            val bulb = colors[index]
-            drawRoundRect(
-                Color(0xFFB5A17A),
-                topLeft = Offset(x - 1.0.dp.toPx(), y - 2.4.dp.toPx()),
-                size = Size(2.dp.toPx(), 3.dp.toPx()),
-                cornerRadius = CornerRadius(0.8.dp.toPx())
-            )
-            drawCircle(
-                bulb.copy(alpha = 0.15f * pulse),
-                radius = 5.4.dp.toPx(),
-                center = Offset(x, y + 1.4.dp.toPx())
-            )
-            drawCircle(
-                bulb.copy(alpha = 0.92f * pulse),
-                radius = 2.05.dp.toPx(),
-                center = Offset(x, y + 1.4.dp.toPx())
-            )
-            drawCircle(
-                Color.White.copy(alpha = 0.78f * pulse),
-                radius = 0.65.dp.toPx(),
-                center = Offset(x - 0.55.dp.toPx(), y + 0.72.dp.toPx())
-            )
-        }
     }
 }
 
 /**
- * A shallow snow bank at the bottom of the server tile. Its height is limited
- * so server, country, protocol and latency remain easy to read.
+ * A quiet outline of warm lights around the complete server tile.
+ * Static bulbs avoid a perpetual animation and keep the card readable.
  */
-fun Modifier.winterServerSnowdrift(isConnected: Boolean, isConnecting: Boolean): Modifier =
-    drawBehind {
-        if (isConnected || isConnecting) {
-            val depth = size.height * if (isConnected) 0.24f else 0.10f
-            val top = size.height - depth
-            val shadow = Path().apply {
-                moveTo(0f, top + depth * 0.30f)
-                cubicTo(
-                    size.width * 0.18f, top + depth * 0.10f,
-                    size.width * 0.31f, top + depth * 0.40f,
-                    size.width * 0.50f, top + depth * 0.20f
-                )
-                cubicTo(
-                    size.width * 0.70f, top - depth * 0.08f,
-                    size.width * 0.84f, top + depth * 0.35f,
-                    size.width, top + depth * 0.12f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            val drift = Path().apply {
-                moveTo(0f, top + depth * 0.17f)
-                cubicTo(
-                    size.width * 0.18f, top - depth * 0.08f,
-                    size.width * 0.34f, top + depth * 0.23f,
-                    size.width * 0.51f, top + depth * 0.06f
-                )
-                cubicTo(
-                    size.width * 0.69f, top - depth * 0.12f,
-                    size.width * 0.84f, top + depth * 0.18f,
-                    size.width, top + depth * 0.02f
-                )
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(shadow, Color(0xFF7F9EAF).copy(alpha = if (isConnected) 0.32f else 0.15f))
-            drawPath(
-                drift,
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFF9FCFF).copy(alpha = if (isConnected) 0.90f else 0.58f),
-                        Color(0xFFD8E8F1).copy(alpha = if (isConnected) 0.88f else 0.54f),
-                        Color(0xFFB9D0DF).copy(alpha = if (isConnected) 0.84f else 0.48f)
-                    ),
-                    startY = top,
-                    endY = size.height
-                )
-            )
-            val ridge = Path().apply {
-                moveTo(size.width * 0.04f, top + depth * 0.15f)
-                cubicTo(
-                    size.width * 0.19f, top - depth * 0.08f,
-                    size.width * 0.34f, top + depth * 0.20f,
-                    size.width * 0.50f, top + depth * 0.05f
-                )
-                cubicTo(
-                    size.width * 0.69f, top - depth * 0.12f,
-                    size.width * 0.82f, top + depth * 0.14f,
-                    size.width * 0.96f, top + depth * 0.02f
-                )
-            }
-            drawPath(
-                ridge,
-                Color.White.copy(alpha = if (isConnected) 0.90f else 0.64f),
-                style = Stroke(width = 1.1.dp.toPx())
-            )
-        }
-    }
-
-/** A short strand with small, restrained bulbs along the server tile's top edge. */
 fun Modifier.winterGarlandTrim(): Modifier = drawWithContent {
     drawContent()
-    val left = 14.dp.toPx()
-    val right = size.width - 14.dp.toPx()
-    val dip = 11.dp.toPx()
-    val cable = Path().apply {
-        moveTo(left, 5.dp.toPx())
-        cubicTo(
-            size.width * 0.27f, dip,
-            size.width * 0.71f, dip,
-            right, 5.dp.toPx()
-        )
-    }
-    drawPath(
-        cable,
-        Color(0xFF8C7A5D).copy(alpha = 0.78f),
-        style = Stroke(width = 0.9.dp.toPx())
+
+    val inset = 4.dp.toPx()
+    val cardWidth = (size.width - inset * 2f).coerceAtLeast(0f)
+    val cardHeight = (size.height - inset * 2f).coerceAtLeast(0f)
+    val topLeft = Offset(inset, inset)
+    val cardSize = Size(cardWidth, cardHeight)
+    val corner = CornerRadius(17.dp.toPx())
+
+    drawRoundRect(
+        color = Color(0xFF9B9A78).copy(alpha = 0.20f),
+        topLeft = topLeft,
+        size = cardSize,
+        cornerRadius = corner,
+        style = Stroke(width = 0.8.dp.toPx())
     )
 
     val bulbs = listOf(
-        Color(0xFFFFCE72),
-        Color(0xFFFF777B),
-        Color(0xFF6ED7A9),
-        Color(0xFF76BDF0),
-        Color(0xFFFFCE72),
-        Color(0xFFFF777B),
-        Color(0xFF6ED7A9),
-        Color(0xFF76BDF0)
+        Triple(0.17f, 0.035f, Color(0xFFE8C98F)),
+        Triple(0.43f, 0.025f, Color(0xFFD8B77E)),
+        Triple(0.72f, 0.035f, Color(0xFFE6C68B)),
+        Triple(0.965f, 0.29f, Color(0xFFB96D69)),
+        Triple(0.965f, 0.72f, Color(0xFFD8B77E)),
+        Triple(0.78f, 0.965f, Color(0xFFE8C98F)),
+        Triple(0.47f, 0.975f, Color(0xFF789B82)),
+        Triple(0.17f, 0.965f, Color(0xFFD8B77E)),
+        Triple(0.035f, 0.69f, Color(0xFFE6C68B)),
+        Triple(0.035f, 0.31f, Color(0xFF789B82))
     )
-    bulbs.forEachIndexed { index, bulb ->
-        val t = (index + 0.18f) / (bulbs.size - 1f + 0.36f)
-        val x = left + (right - left) * t
-        val y = 5.dp.toPx() + sin(t * PI.toFloat()) * (dip - 5.dp.toPx())
+    val bulbRadius = 1.15.dp.toPx()
+    bulbs.forEach { (xFraction, yFraction, color) ->
         drawCircle(
-            bulb.copy(alpha = 0.12f),
-            radius = 4.dp.toPx(),
-            center = Offset(x, y + 1.dp.toPx())
-        )
-        drawCircle(
-            bulb.copy(alpha = 0.92f),
-            radius = 1.75.dp.toPx(),
-            center = Offset(x, y + 1.dp.toPx())
+            color = color.copy(alpha = 0.68f),
+            radius = bulbRadius,
+            center = Offset(
+                inset + cardWidth * xFraction,
+                inset + cardHeight * yFraction
+            )
         )
     }
 }
@@ -572,7 +268,7 @@ fun WinterSleighFlyby(modifier: Modifier = Modifier) {
         val scale = (size.width / 330f).coerceAtMost(size.height / 88f).coerceAtLeast(0.55f)
         val travelWidth = size.width + 560f * scale
         val x = -280f * scale + progress * travelWidth
-        val y = size.height * 0.50f + sin(progress * PI.toFloat() * 4f) * 1.8.dp.toPx()
+        val y = size.height * 0.50f + sin(progress * PI.toFloat() * 4f) * 0.8.dp.toPx()
 
         // Three reindeer with separate bodies, necks, legs, antlers and harness.
         for (index in 0..2) {
@@ -613,8 +309,16 @@ fun WinterSleighFlyby(modifier: Modifier = Modifier) {
             if (progress in start..(start + duration)) {
                 val fall = ((progress - start) / duration).coerceIn(0f, 1f)
                 val spawnX = -280f * scale + start * travelWidth + (153f + index * 7f) * scale
-                val giftY = y + (23f + fall * 54f + index * 3f) * scale
-                drawGift(spawnX, giftY, scale * 0.86f, giftColors[index])
+                val gravity = fall * fall
+                val giftX = spawnX + (progress - start) * travelWidth * 0.55f -
+                    10f * scale * gravity
+                val giftY = y + (23f + gravity * 54f + index * 3f) * scale
+                rotate(
+                    degrees = (if (index % 2 == 0) 1f else -1f) * fall * 48f,
+                    pivot = Offset(giftX + 5f * scale, giftY + 4.5f * scale)
+                ) {
+                    drawGift(giftX, giftY, scale * 0.86f, giftColors[index])
+                }
             }
         }
     }
