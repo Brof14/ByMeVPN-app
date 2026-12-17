@@ -50,14 +50,14 @@ class PaymentPlanValidationTest {
     @Test
     fun planParserKeepsPricesVisibleButRequiresExplicitCheckoutCapability() {
         val disabled = ApiJsonParsers.parsePlans(org.json.JSONObject("""
-            {"payment_enabled":false,"plans":[{"code":"12m_d5","name":"12 months","price_rub":1185,"days":450,"devices":5}]}
+            {"payment_enabled":false,"plans":[{"code":"12m_d5","name":"12 months","price_rub":1379,"days":360,"devices":5}]}
         """.trimIndent())).single()
-        assertEquals(1185, disabled.priceRub)
+        assertEquals(1379, disabled.priceRub)
         assertFalse(disabled.purchaseEnabled)
         assertTrue(PlanDuration.Month12.matchesConfirmedPlan(disabled, 5))
 
         val enabled = ApiJsonParsers.parsePlans(org.json.JSONObject("""
-            {"payment_enabled":true,"plans":[{"code":"12m_d5","name":"12+3","price_rub":1185,"days":450,"devices":5}]}
+            {"payment_enabled":true,"plans":[{"code":"12m_d5","name":"12 months","price_rub":1379,"days":360,"devices":5}]}
         """.trimIndent())).single()
         assertTrue(enabled.purchaseEnabled)
         assertTrue(PlanDuration.Month12.matchesConfirmedPlan(enabled, 5))
@@ -66,9 +66,9 @@ class PaymentPlanValidationTest {
     @Test
     fun missingCheckoutCapabilityDefaultsToDisabled() {
         val plan = ApiJsonParsers.parsePlans(org.json.JSONObject("""
-            {"plans":[{"code":"12m_d5","name":"12+3","price_rub":1185,"days":450,"devices":5}]}
+            {"plans":[{"code":"12m_d5","name":"12 months","price_rub":1379,"days":360,"devices":5}]}
         """.trimIndent())).single()
-        assertEquals(1185, plan.priceRub)
+        assertEquals(1379, plan.priceRub)
         assertFalse(plan.purchaseEnabled)
     }
 
@@ -76,9 +76,9 @@ class PaymentPlanValidationTest {
     fun compactPaywallShowsOnlyTheSelectedDeviceTier() {
         val plans = ApiJsonParsers.parsePlans(org.json.JSONObject("""
             {"plans":[
-              {"code":"1m_d2","name":"1 месяц","price_rub":89,"days":30,"devices":2},
-              {"code":"1m_d5","name":"1 месяц","price_rub":109,"days":30,"devices":5},
-              {"code":"1m_d10","name":"1 месяц","price_rub":129,"days":30,"devices":10}
+              {"code":"1m_d2","name":"1 месяц","price_rub":119,"days":30,"devices":2},
+              {"code":"1m_d5","name":"1 месяц","price_rub":149,"days":30,"devices":5},
+              {"code":"1m_d10","name":"1 месяц","price_rub":249,"days":30,"devices":10}
             ]}
         """.trimIndent()))
 
