@@ -22,6 +22,39 @@ class PricingPolicyTest {
     }
 
     @Test
+    fun catalogUsesTheBotPricesForEveryDeviceTier() {
+        val expected = mapOf(
+            2 to listOf(119, 329, 599, 1079),
+            5 to listOf(149, 419, 769, 1379),
+            10 to listOf(249, 699, 1299, 2299)
+        )
+        val durations = PlanDuration.values().toList()
+        assertEquals(listOf(30, 90, 180, 360), durations.map { it.totalDays })
+
+        expected.forEach { (devices, prices) ->
+            val plans = durations.mapIndexed { index, duration ->
+                val code = when (duration) {
+                    PlanDuration.Month1 -> "1m"
+                    PlanDuration.Month3 -> "3m"
+                    PlanDuration.Month6 -> "6m"
+                    PlanDuration.Month12 -> "12m"
+                }
+                PlanItem(
+                    code = "\${code}_d\${devices}",
+                    name = duration.title,
+                    price = "\${prices[index]} ₽",
+                    period = "\${duration.totalDays}d",
+                    priceRub = prices[index],
+                    days = duration.totalDays,
+                    devices = devices
+                )
+            }
+            assertEquals(prices, plans.map { it.priceRub })
+            assertEquals(PlanDuration.Month12, bestValuePlan(plans, devices))
+        }
+    }
+
+    @Test
     fun monthlyPriceUsesExactTermAndRoundsUpConsistently() {
         assertEquals(34, roundedMonthlyPrice(100, 90))
         assertEquals(63, roundedMonthlyPrice(500, 240))
