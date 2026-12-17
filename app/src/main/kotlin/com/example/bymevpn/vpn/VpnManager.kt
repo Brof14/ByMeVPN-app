@@ -605,12 +605,19 @@ class VpnManager private constructor(private val context: Context) {
         }
     }
 
-    suspend fun loadServers(): Result<List<ServerNode>> = serverLoadMutex.withLock {
+    suspend fun loadServers(): Result<List<ServerNode>> {
+        // Login, Activity.onResume and HomeScreen can all request the same initial
+        // server list. Do not queue duplicate network refreshes behind the first one:
+        // the in-flight request owns the loading state and will publish its result.
+        if (!serverLoadMutex.tryLock()) {
+            return Result.success(_availableServers.value)
+        }
         _isLoadingServers.value = true
-        try {
+        return try {
             loadServersLocked()
         } finally {
             _isLoadingServers.value = false
+            serverLoadMutex.unlock()
         }
     }
 
