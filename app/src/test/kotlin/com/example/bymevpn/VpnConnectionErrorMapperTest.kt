@@ -14,7 +14,7 @@ class VpnConnectionErrorMapperTest {
             isRussian = true,
             trialAvailable = true
         )
-        assertTrue(trial?.contains("активируйте бесплатный пробный период", ignoreCase = true) == true)
+        assertTrue(trial?.contains("7 дней за 10 ₽", ignoreCase = true) == true)
 
         val paid = VpnConnectionErrorMapper.subscriptionRequiredMessage(
             ApiError("SUBSCRIPTION_REQUIRED", "subscription_required"),
