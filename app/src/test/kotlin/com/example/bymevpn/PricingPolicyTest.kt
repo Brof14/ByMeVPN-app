@@ -12,12 +12,12 @@ class PricingPolicyTest {
     @Test
     fun bestValueRequiresCompleteServerConfirmedCatalog() {
         val plans = listOf(
-            PlanItem(code = "1m_d2", name = "1 month", price = "100", period = "30d", priceRub = 100, days = 30, devices = 2),
-            PlanItem(code = "3m_d2", name = "3+1 months", price = "300", period = "120d", priceRub = 300, days = 120, devices = 2),
-            PlanItem(code = "6m_d2", name = "6+2 months", price = "500", period = "240d", priceRub = 500, days = 240, devices = 2),
-            PlanItem(code = "12m_d2", name = "12+3 months", price = "900", period = "450d", priceRub = 900, days = 450, devices = 2)
+            PlanItem(code = "1m_d2", name = "1 month", price = "119", period = "30d", priceRub = 119, days = 30, devices = 2),
+            PlanItem(code = "3m_d2", name = "3 months", price = "329", period = "90d", priceRub = 329, days = 90, devices = 2),
+            PlanItem(code = "6m_d2", name = "6 months", price = "599", period = "180d", priceRub = 599, days = 180, devices = 2),
+            PlanItem(code = "12m_d2", name = "12 months", price = "1079", period = "360d", priceRub = 1079, days = 360, devices = 2)
         )
-        assertEquals(PlanDuration.Month15, bestValuePlan(plans, 2))
+        assertEquals(PlanDuration.Month12, bestValuePlan(plans, 2))
         assertNull(bestValuePlan(plans.dropLast(1), 2))
     }
 
@@ -56,9 +56,9 @@ class PricingPolicyTest {
 
     @Test
     fun monthlyPriceUsesExactTermAndRoundsUpConsistently() {
-        assertEquals(34, roundedMonthlyPrice(100, 90))
-        assertEquals(63, roundedMonthlyPrice(500, 240))
-        assertEquals(60, roundedMonthlyPrice(900, 450))
+        assertEquals(110, roundedMonthlyPrice(329, 90))
+        assertEquals(100, roundedMonthlyPrice(599, 180))
+        assertEquals(90, roundedMonthlyPrice(1079, 360))
         assertEquals(0, roundedMonthlyPrice(100, 0))
         assertEquals(0, roundedMonthlyPrice(-1, 30))
     }
