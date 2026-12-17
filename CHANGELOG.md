@@ -5,6 +5,14 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
+## [0.0.15] - 2026-12-17
+
+### Balanced festive winter presentation
+- Increased the background snowfall to 24 staggered particles, mixing fine six-armed flakes with soft snow points. Each has an independent fall speed, sway and rotation; the renderer remains capped near 30 updates per second and pauses when the app is in the background.
+- Restored a small snow shelf and a compact Santa hat to the ByMeVPN wordmark, consistently across the top bar, sign-in header and startup screen.
+- Moved the server-card garland into a separate outer frame so its cable and softly blinking warm, red and green bulbs follow all four sides without crossing the server text. The light animation pauses in the background.
+- Kept the sleigh flyby, the compact countdown and the clear server card. No VPN routing, DNS, MTU, transport or background network polling settings were changed.
+
 ## [0.0.14] - 2026-12-17
 
 ### Minimal winter presentation

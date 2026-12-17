@@ -2,12 +2,15 @@ package com.example.bymevpn.components
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -55,26 +58,40 @@ private data class SnowParticle(
     val fallSpeedDpPerSecond: Float,
     val initialRotation: Float,
     val spinRadiansPerSecond: Float,
-    val swayFrequency: Float
+    val swayFrequency: Float,
+    val isCrystal: Boolean
 )
 
 /*
- * A small number of fine flakes keeps the winter mood in the background.
- * Distinct fall speeds, phases and rotation directions avoid a synchronized loop.
+ * A layered snowfall: small soft flakes carry most of the motion, while a few
+ * slightly larger crystals catch the eye. Positions and speeds are deliberately
+ * desynchronised so the field never moves like one looping sheet.
  */
 private val SnowParticles = listOf(
-    SnowParticle(0.06f, 0.08f, 1.15f, 5.0f, 0.17f, 18f, 0.2f, 0.26f, 0.28f),
-    SnowParticle(0.17f, 0.71f, 0.95f, 6.5f, 0.13f, 23f, 1.4f, -0.31f, 0.22f),
-    SnowParticle(0.28f, 0.36f, 1.35f, 4.5f, 0.18f, 16f, 2.6f, 0.22f, 0.31f),
-    SnowParticle(0.39f, 0.91f, 0.90f, 7.0f, 0.12f, 25f, 3.3f, -0.24f, 0.25f),
-    SnowParticle(0.51f, 0.19f, 1.20f, 5.5f, 0.16f, 20f, 4.1f, 0.29f, 0.20f),
-    SnowParticle(0.62f, 0.62f, 1.00f, 6.0f, 0.12f, 22f, 5.2f, -0.20f, 0.27f),
-    SnowParticle(0.73f, 0.05f, 1.30f, 4.0f, 0.17f, 17f, 0.8f, 0.25f, 0.23f),
-    SnowParticle(0.84f, 0.48f, 0.90f, 6.5f, 0.13f, 24f, 2.1f, -0.28f, 0.30f),
-    SnowParticle(0.94f, 0.82f, 1.20f, 5.0f, 0.16f, 19f, 3.7f, 0.21f, 0.24f),
-    SnowParticle(0.12f, 0.43f, 1.00f, 7.0f, 0.11f, 21f, 5.9f, -0.23f, 0.29f),
-    SnowParticle(0.47f, 0.77f, 1.25f, 4.5f, 0.15f, 18f, 1.8f, 0.27f, 0.21f),
-    SnowParticle(0.79f, 0.29f, 0.95f, 6.0f, 0.12f, 26f, 3.1f, -0.22f, 0.26f)
+    SnowParticle(0.03f, 0.08f, 1.65f, 7.0f, 0.38f, 25f, 0.2f, 0.31f, 0.34f, true),
+    SnowParticle(0.08f, 0.73f, 1.05f, 5.0f, 0.31f, 31f, 1.4f, -0.22f, 0.27f, false),
+    SnowParticle(0.13f, 0.38f, 1.35f, 8.0f, 0.34f, 22f, 2.6f, 0.38f, 0.42f, true),
+    SnowParticle(0.18f, 0.92f, 0.95f, 6.0f, 0.28f, 34f, 3.3f, -0.27f, 0.29f, false),
+    SnowParticle(0.23f, 0.19f, 1.85f, 9.0f, 0.43f, 20f, 4.1f, 0.42f, 0.31f, true),
+    SnowParticle(0.28f, 0.61f, 1.10f, 5.5f, 0.32f, 29f, 5.2f, -0.19f, 0.38f, false),
+    SnowParticle(0.33f, 0.04f, 1.45f, 7.0f, 0.36f, 26f, 0.8f, 0.29f, 0.25f, true),
+    SnowParticle(0.38f, 0.49f, 0.90f, 5.0f, 0.29f, 32f, 2.1f, -0.35f, 0.33f, false),
+    SnowParticle(0.43f, 0.84f, 1.75f, 8.5f, 0.41f, 21f, 3.7f, 0.33f, 0.40f, true),
+    SnowParticle(0.48f, 0.28f, 1.00f, 6.0f, 0.30f, 30f, 5.9f, -0.24f, 0.28f, false),
+    SnowParticle(0.53f, 0.67f, 1.55f, 7.5f, 0.38f, 24f, 1.8f, 0.36f, 0.37f, true),
+    SnowParticle(0.58f, 0.13f, 0.95f, 5.0f, 0.27f, 33f, 3.1f, -0.31f, 0.30f, false),
+    SnowParticle(0.63f, 0.43f, 1.90f, 9.5f, 0.44f, 19f, 4.4f, 0.40f, 0.43f, true),
+    SnowParticle(0.68f, 0.89f, 1.05f, 6.0f, 0.31f, 28f, 0.6f, -0.21f, 0.32f, false),
+    SnowParticle(0.73f, 0.24f, 1.50f, 8.0f, 0.37f, 23f, 2.9f, 0.34f, 0.39f, true),
+    SnowParticle(0.78f, 0.57f, 1.00f, 5.5f, 0.29f, 32f, 5.1f, -0.29f, 0.26f, false),
+    SnowParticle(0.83f, 0.02f, 1.80f, 9.0f, 0.42f, 20f, 1.2f, 0.39f, 0.35f, true),
+    SnowParticle(0.88f, 0.76f, 0.95f, 5.0f, 0.28f, 34f, 3.5f, -0.25f, 0.41f, false),
+    SnowParticle(0.93f, 0.35f, 1.55f, 7.5f, 0.38f, 24f, 5.7f, 0.32f, 0.30f, true),
+    SnowParticle(0.98f, 0.95f, 1.05f, 6.0f, 0.30f, 29f, 2.3f, -0.23f, 0.36f, false),
+    SnowParticle(0.10f, 0.54f, 1.35f, 8.0f, 0.35f, 27f, 4.8f, 0.37f, 0.28f, true),
+    SnowParticle(0.31f, 0.31f, 1.00f, 5.5f, 0.29f, 33f, 0.9f, -0.28f, 0.38f, false),
+    SnowParticle(0.69f, 0.71f, 1.70f, 8.5f, 0.40f, 22f, 3.9f, 0.35f, 0.33f, true),
+    SnowParticle(0.90f, 0.16f, 0.95f, 5.0f, 0.28f, 31f, 1.7f, -0.20f, 0.42f, false)
 )
 
 private const val SNOW_FRAME_INTERVAL_NANOS = 33_333_333L
@@ -126,56 +143,85 @@ fun WinterSnowfall(modifier: Modifier = Modifier) {
 private fun WinterSnowCanvas(modifier: Modifier, elapsedSeconds: Float) {
     Canvas(modifier = modifier.fillMaxSize()) {
         val densityScale = density
-        val travelHeight = size.height + 28.dp.toPx()
-        val topOffset = 14.dp.toPx()
+        val travelHeight = size.height + 36.dp.toPx()
+        val topOffset = 18.dp.toPx()
+        val crystalStroke = 0.48.dp.toPx()
 
         for (flake in SnowParticles) {
             val distance = flake.startOffset * travelHeight +
                 elapsedSeconds * flake.fallSpeedDpPerSecond * densityScale
             val y = distance % travelHeight - topOffset
-            val sway = sin(elapsedSeconds * flake.swayFrequency + flake.initialRotation) *
-                flake.driftDp * densityScale
+            val slowDrift = sin(elapsedSeconds * flake.swayFrequency + flake.initialRotation)
+            val flutter = sin(elapsedSeconds * (flake.swayFrequency * 2.15f) + flake.initialRotation * 1.7f)
+            val sway = (slowDrift + flutter * 0.22f) * flake.driftDp * densityScale
             val x = flake.xFraction * size.width + sway
             val rotation = flake.initialRotation +
                 elapsedSeconds * flake.spinRadiansPerSecond
             val radius = flake.radiusDp.dp.toPx()
+            val color = Color(0xFFF2F7FC).copy(alpha = flake.alpha)
 
-            drawFineSnowflake(
-                center = Offset(x, y),
-                radius = radius,
-                rotation = rotation,
-                color = Color(0xFFEAF4FC).copy(alpha = flake.alpha),
-                stroke = 0.42.dp.toPx()
-            )
+            if (flake.isCrystal) {
+                drawNaturalSnowflake(
+                    center = Offset(x, y),
+                    radius = radius,
+                    rotation = rotation,
+                    color = color,
+                    stroke = crystalStroke
+                )
+            } else {
+                drawCircle(
+                    color = color,
+                    radius = radius * 0.72f,
+                    center = Offset(x, y)
+                )
+            }
         }
     }
 }
 
-/** Fine six-armed flakes; no halo, glow or oversized foreground crystals. */
-private fun DrawScope.drawFineSnowflake(
+/** Six delicate arms with short side branches, kept small enough for the UI background. */
+private fun DrawScope.drawNaturalSnowflake(
     center: Offset,
     radius: Float,
     rotation: Float,
     color: Color,
     stroke: Float
 ) {
-    for (armIndex in 0 until 3) {
+    for (armIndex in 0 until 6) {
         val angle = rotation + armIndex * (PI.toFloat() / 3f)
-        val dx = cos(angle) * radius * 1.45f
-        val dy = sin(angle) * radius * 1.45f
+        val ux = cos(angle)
+        val uy = sin(angle)
+        val tip = Offset(center.x + ux * radius * 1.42f, center.y + uy * radius * 1.42f)
         drawLine(
             color = color,
-            start = Offset(center.x - dx, center.y - dy),
-            end = Offset(center.x + dx, center.y + dy),
+            start = center,
+            end = tip,
             strokeWidth = stroke,
             cap = StrokeCap.Round
         )
+
+        val fork = Offset(center.x + ux * radius * 0.62f, center.y + uy * radius * 0.62f)
+        val branchLength = radius * 0.42f
+        for (sideIndex in 0..1) {
+            val side = if (sideIndex == 0) -1f else 1f
+            val branchAngle = angle + side * 0.82f
+            drawLine(
+                color = color.copy(alpha = color.alpha * 0.86f),
+                start = fork,
+                end = Offset(
+                    fork.x + cos(branchAngle) * branchLength,
+                    fork.y + sin(branchAngle) * branchLength
+                ),
+                strokeWidth = stroke * 0.82f,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 
 /**
- * Winter wordmark with a raised snow shelf at its baseline. The accent is a
- * brighter ice-cyan; the snow is layered with a blue shaded underside and rim.
+ * The wordmark gets only two small seasonal details: a thin snow shelf and a
+ * compact Santa hat resting on the final letters. They stay out of the glyphs.
  */
 @Composable
 fun WinterBrandWordmark(
@@ -184,7 +230,109 @@ fun WinterBrandWordmark(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .drawWithContent {
+                drawContent()
+
+                val scale = (fontSize.value / 28f).coerceIn(0.9f, 1.25f)
+                val left = 2.dp.toPx()
+                val right = (size.width - 2.dp.toPx()).coerceAtLeast(left)
+                val shelfY = size.height - 3.dp.toPx()
+                val shelfDepth = 2.2.dp.toPx() * scale
+                val shelf = Path().apply {
+                    moveTo(left, shelfY + shelfDepth * 0.42f)
+                    cubicTo(
+                        size.width * 0.20f, shelfY - shelfDepth * 0.30f,
+                        size.width * 0.31f, shelfY + shelfDepth * 0.45f,
+                        size.width * 0.49f, shelfY - shelfDepth * 0.22f
+                    )
+                    cubicTo(
+                        size.width * 0.67f, shelfY - shelfDepth * 0.75f,
+                        size.width * 0.79f, shelfY + shelfDepth * 0.34f,
+                        right, shelfY
+                    )
+                    lineTo(right, shelfY + shelfDepth)
+                    lineTo(left, shelfY + shelfDepth)
+                    close()
+                }
+                drawPath(
+                    path = shelf,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color(0xFFF7FBFF), Color(0xFFBFD7E6)),
+                        startY = shelfY - shelfDepth,
+                        endY = shelfY + shelfDepth
+                    )
+                )
+                val snowRim = Path().apply {
+                    moveTo(left, shelfY + shelfDepth * 0.42f)
+                    cubicTo(
+                        size.width * 0.20f, shelfY - shelfDepth * 0.30f,
+                        size.width * 0.31f, shelfY + shelfDepth * 0.45f,
+                        size.width * 0.49f, shelfY - shelfDepth * 0.22f
+                    )
+                    cubicTo(
+                        size.width * 0.67f, shelfY - shelfDepth * 0.75f,
+                        size.width * 0.79f, shelfY + shelfDepth * 0.34f,
+                        right, shelfY
+                    )
+                }
+                drawPath(
+                    path = snowRim,
+                    color = Color.White.copy(alpha = 0.92f),
+                    style = Stroke(width = 0.62.dp.toPx() * scale, cap = StrokeCap.Round)
+                )
+
+                // A compact red cap, fur brim and pom-pom, tilted over the last letter.
+                val hatX = (size.width - 19.dp.toPx() * scale).coerceAtLeast(0f)
+                val hatY = 1.2.dp.toPx()
+                val hatW = 14.dp.toPx() * scale
+                val hatH = 10.dp.toPx() * scale
+                rotate(
+                    degrees = -15f,
+                    pivot = Offset(hatX + hatW * 0.54f, hatY + hatH * 0.72f)
+                ) {
+                    val hatPath = Path().apply {
+                        moveTo(hatX + hatW * 0.08f, hatY + hatH * 0.75f)
+                        cubicTo(
+                            hatX + hatW * 0.30f, hatY + hatH * 0.40f,
+                            hatX + hatW * 0.43f, hatY + hatH * 0.12f,
+                            hatX + hatW * 0.72f, hatY + hatH * 0.04f
+                        )
+                        lineTo(hatX + hatW * 0.86f, hatY + hatH * 0.72f)
+                        close()
+                    }
+                    drawPath(
+                        path = hatPath,
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color(0xFFE65A5D), Color(0xFF9F2C3B)),
+                            start = Offset(hatX, hatY),
+                            end = Offset(hatX + hatW, hatY + hatH)
+                        )
+                    )
+                    drawPath(
+                        path = hatPath,
+                        color = Color(0xFFFFB0A8).copy(alpha = 0.72f),
+                        style = Stroke(width = 0.55.dp.toPx() * scale)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFF4F7F9),
+                        topLeft = Offset(hatX, hatY + hatH * 0.68f),
+                        size = Size(hatW * 0.92f, 2.5.dp.toPx() * scale),
+                        cornerRadius = CornerRadius(1.3.dp.toPx() * scale)
+                    )
+                    drawCircle(
+                        color = Color(0xFFF7FAFC),
+                        radius = 2.0.dp.toPx() * scale,
+                        center = Offset(hatX + hatW * 0.82f, hatY + hatH * 0.12f)
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.74f),
+                        radius = 0.65.dp.toPx() * scale,
+                        center = Offset(hatX + hatW * 0.77f, hatY + hatH * 0.07f)
+                    )
+                }
+            }
+            .padding(top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -204,50 +352,120 @@ fun WinterBrandWordmark(
     }
 }
 
+private data class GarlandBulb(
+    val xFraction: Float,
+    val yFraction: Float,
+    val color: Color,
+    val phaseOffset: Float
+)
+
+private val WinterGarlandBulbs = listOf(
+    GarlandBulb(0.15f, 0.045f, Color(0xFFFFD18B), 0.0f),
+    GarlandBulb(0.38f, 0.025f, Color(0xFFD95661), 1.7f),
+    GarlandBulb(0.62f, 0.025f, Color(0xFF58B88A), 3.1f),
+    GarlandBulb(0.85f, 0.045f, Color(0xFFFFD18B), 4.4f),
+    GarlandBulb(0.965f, 0.32f, Color(0xFFD95661), 2.2f),
+    GarlandBulb(0.965f, 0.68f, Color(0xFF58B88A), 5.1f),
+    GarlandBulb(0.85f, 0.955f, Color(0xFFFFD18B), 1.1f),
+    GarlandBulb(0.62f, 0.975f, Color(0xFFD95661), 3.8f),
+    GarlandBulb(0.38f, 0.975f, Color(0xFF58B88A), 0.8f),
+    GarlandBulb(0.15f, 0.955f, Color(0xFFFFD18B), 4.8f),
+    GarlandBulb(0.035f, 0.68f, Color(0xFFD95661), 2.9f),
+    GarlandBulb(0.035f, 0.32f, Color(0xFF58B88A), 5.7f)
+)
+
 /**
- * A quiet outline of warm lights around the complete server tile.
- * Static bulbs avoid a perpetual animation and keep the card readable.
+ * The garland is drawn in a separate frame outside the server surface. Its
+ * cable follows all four sides; small bulbs pulse out of phase and never cross
+ * the server name, country, protocol or ping text.
  */
-fun Modifier.winterGarlandTrim(): Modifier = drawWithContent {
-    drawContent()
-
-    val inset = 4.dp.toPx()
-    val cardWidth = (size.width - inset * 2f).coerceAtLeast(0f)
-    val cardHeight = (size.height - inset * 2f).coerceAtLeast(0f)
-    val topLeft = Offset(inset, inset)
-    val cardSize = Size(cardWidth, cardHeight)
-    val corner = CornerRadius(17.dp.toPx())
-
-    drawRoundRect(
-        color = Color(0xFF9B9A78).copy(alpha = 0.20f),
-        topLeft = topLeft,
-        size = cardSize,
-        cornerRadius = corner,
-        style = Stroke(width = 0.8.dp.toPx())
-    )
-
-    val bulbs = listOf(
-        Triple(0.17f, 0.035f, Color(0xFFE8C98F)),
-        Triple(0.43f, 0.025f, Color(0xFFD8B77E)),
-        Triple(0.72f, 0.035f, Color(0xFFE6C68B)),
-        Triple(0.965f, 0.29f, Color(0xFFB96D69)),
-        Triple(0.965f, 0.72f, Color(0xFFD8B77E)),
-        Triple(0.78f, 0.965f, Color(0xFFE8C98F)),
-        Triple(0.47f, 0.975f, Color(0xFF789B82)),
-        Triple(0.17f, 0.965f, Color(0xFFD8B77E)),
-        Triple(0.035f, 0.69f, Color(0xFFE6C68B)),
-        Triple(0.035f, 0.31f, Color(0xFF789B82))
-    )
-    val bulbRadius = 1.15.dp.toPx()
-    bulbs.forEach { (xFraction, yFraction, color) ->
-        drawCircle(
-            color = color.copy(alpha = 0.68f),
-            radius = bulbRadius,
-            center = Offset(
-                inset + cardWidth * xFraction,
-                inset + cardHeight * yFraction
-            )
+@Composable
+fun WinterGarlandFrame(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = remember(context) { context.findLifecycleOwner() }
+    var isForeground by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true
         )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isForeground = true
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isForeground = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+
+    val twinkle = remember { Animatable(0f) }
+    LaunchedEffect(isForeground) {
+        if (isForeground) {
+            while (true) {
+                twinkle.animateTo(
+                    targetValue = 2f * PI.toFloat(),
+                    animationSpec = tween(durationMillis = 3_900, easing = LinearEasing)
+                )
+                twinkle.snapTo(0f)
+            }
+        }
+    }
+
+    Box(modifier = modifier) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val inset = 2.2.dp.toPx()
+            val frameWidth = (size.width - inset * 2f).coerceAtLeast(0f)
+            val frameHeight = (size.height - inset * 2f).coerceAtLeast(0f)
+            val topLeft = Offset(inset, inset)
+            val frameSize = Size(frameWidth, frameHeight)
+            val corner = CornerRadius(17.dp.toPx())
+            val phase = twinkle.value
+
+            drawRoundRect(
+                color = Color(0xFFB6A17A).copy(alpha = 0.68f),
+                topLeft = topLeft,
+                size = frameSize,
+                cornerRadius = corner,
+                style = Stroke(width = 0.9.dp.toPx())
+            )
+
+            for (bulb in WinterGarlandBulbs) {
+                val center = Offset(
+                    inset + frameWidth * bulb.xFraction,
+                    inset + frameHeight * bulb.yFraction
+                )
+                val pulse = (sin(phase + bulb.phaseOffset) + 1f) * 0.5f
+                val bulbRadius = 1.55.dp.toPx()
+
+                drawCircle(
+                    color = bulb.color.copy(alpha = 0.045f + pulse * 0.12f),
+                    radius = 4.2.dp.toPx(),
+                    center = center
+                )
+                drawRoundRect(
+                    color = Color(0xFFD2C29E).copy(alpha = 0.68f),
+                    topLeft = Offset(center.x - 0.8.dp.toPx(), center.y - 2.2.dp.toPx()),
+                    size = Size(1.6.dp.toPx(), 1.6.dp.toPx()),
+                    cornerRadius = CornerRadius(0.55.dp.toPx())
+                )
+                drawCircle(
+                    color = bulb.color.copy(alpha = 0.24f + pulse * 0.74f),
+                    radius = bulbRadius,
+                    center = center
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.12f + pulse * 0.60f),
+                    radius = 0.48.dp.toPx(),
+                    center = Offset(center.x - 0.48.dp.toPx(), center.y - 0.55.dp.toPx())
+                )
+            }
+        }
+        content()
     }
 }
 

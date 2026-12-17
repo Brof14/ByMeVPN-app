@@ -74,7 +74,7 @@ import com.example.bymevpn.components.ShieldLogo
 import com.example.bymevpn.components.TrialActivatedDialog
 import com.example.bymevpn.components.VpnDisclosureDialog
 import com.example.bymevpn.components.VpnPowerButton
-import com.example.bymevpn.components.winterGarlandTrim
+import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ByMeApiClient
@@ -1073,107 +1073,109 @@ private fun HomeBottomDock(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         WinterCountdown(isRu = isRu)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(AppColors.BgSurface)
-                .border(
-                    1.dp,
-                    if (isConnected) AppColors.BorderActiveGreen else AppColors.BorderDefault,
-                    RoundedCornerShape(20.dp)
-                )
-                .winterGarlandTrim()
-                .clickable(onClick = if (currentServer == null) onRefreshServers else onServerSelectClick)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    CountryFlagView(
-                        countryCode = if (isAutoServerSelected) "" else currentServer?.countryCode.orEmpty(),
-                        fallbackFlag = if (isAutoServerSelected) "🌐" else currentServer?.flag.orEmpty(),
-                        size = 24.dp
-                    )
-                    Text(
-                        text = if (isAutoServerSelected) {
-                            if (isRu) "Авто" else "Auto"
-                        } else currentServer?.let { if (it.displayName.isNotBlank()) it.displayName else it.name }
-                            ?: if (isRu) "Сервер не выбран" else "No server selected",
-                        color = AppColors.TextPrimary,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(start = 34.dp)
-                ) {
-                    if (isAutoServerSelected && currentServer != null) {
-                        CountryFlagView(
-                            countryCode = currentServer.countryCode,
-                            fallbackFlag = currentServer.flag,
-                            size = 15.dp
-                        )
-                        Text(
-                            text = currentServer.localizedCountry(isRu),
-                            color = AppColors.TextSecondary,
-                            fontSize = 11.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    val proto = currentServer?.protocolLabel.orEmpty()
-                    if (proto.isNotBlank()) {
-                        ProtocolChip(proto = proto)
-                    }
-                    if (LocalDensity.current.fontScale < 1.3f || currentServer == null) {
-                        val pingText = currentServer?.pingMs?.takeIf { it > 0 }?.let {
-                            if (isRu) "$it мс" else "$it ms"
-                        }
-                        Text(
-                            text = when {
-                                currentServer == null -> serversError ?: if (isRu) "Нажмите, чтобы обновить" else "Tap to refresh"
-                                isConnected -> pingText ?: if (isRu) "Подключено" else "Connected"
-                                pingText != null -> pingText
-                                isRu -> "Выбранный сервер"
-                                else -> "Selected server"
-                            },
-                            color = if (isConnected) AppColors.BrandMint else AppColors.TextSecondary,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isConnected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Text(
-                    text = profileHint,
-                    color = AppColors.TextSoft,
-                    fontSize = 10.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 34.dp, top = 3.dp)
-                )
-            }
-
-            Box(
+        WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(AppColors.BgSurfaceAccent)
-                    .border(1.dp, AppColors.BorderDefault, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(AppColors.BgSurface)
+                    .border(
+                        1.dp,
+                        if (isConnected) AppColors.BorderActiveGreen else AppColors.BorderDefault,
+                        RoundedCornerShape(20.dp)
+                    )
+                    .clickable(onClick = if (currentServer == null) onRefreshServers else onServerSelectClick)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                ChevronRightIcon(color = AppColors.SkyBlue, size = 18.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CountryFlagView(
+                            countryCode = if (isAutoServerSelected) "" else currentServer?.countryCode.orEmpty(),
+                            fallbackFlag = if (isAutoServerSelected) "🌐" else currentServer?.flag.orEmpty(),
+                            size = 24.dp
+                        )
+                        Text(
+                            text = if (isAutoServerSelected) {
+                                if (isRu) "Авто" else "Auto"
+                            } else currentServer?.let { if (it.displayName.isNotBlank()) it.displayName else it.name }
+                                ?: if (isRu) "Сервер не выбран" else "No server selected",
+                            color = AppColors.TextPrimary,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(start = 34.dp)
+                    ) {
+                        if (isAutoServerSelected && currentServer != null) {
+                            CountryFlagView(
+                                countryCode = currentServer.countryCode,
+                                fallbackFlag = currentServer.flag,
+                                size = 15.dp
+                            )
+                            Text(
+                                text = currentServer.localizedCountry(isRu),
+                                color = AppColors.TextSecondary,
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        val proto = currentServer?.protocolLabel.orEmpty()
+                        if (proto.isNotBlank()) {
+                            ProtocolChip(proto = proto)
+                        }
+                        if (LocalDensity.current.fontScale < 1.3f || currentServer == null) {
+                            val pingText = currentServer?.pingMs?.takeIf { it > 0 }?.let {
+                                if (isRu) "$it мс" else "$it ms"
+                            }
+                            Text(
+                                text = when {
+                                    currentServer == null -> serversError ?: if (isRu) "Нажмите, чтобы обновить" else "Tap to refresh"
+                                    isConnected -> pingText ?: if (isRu) "Подключено" else "Connected"
+                                    pingText != null -> pingText
+                                    isRu -> "Выбранный сервер"
+                                    else -> "Selected server"
+                                },
+                                color = if (isConnected) AppColors.BrandMint else AppColors.TextSecondary,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isConnected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Text(
+                        text = profileHint,
+                        color = AppColors.TextSoft,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 34.dp, top = 3.dp)
+                    )
+                }
+    
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(AppColors.BgSurfaceAccent)
+                        .border(1.dp, AppColors.BorderDefault, RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ChevronRightIcon(color = AppColors.SkyBlue, size = 18.dp)
+                }
             }
         }
 
