@@ -108,8 +108,8 @@ fun TrialScreen(
                         "The introductory offer is available once. Choose a regular plan to continue using ByMeVPN."
                     )
                     offerTrial -> t(
-                        "Полный доступ на 7 дней. После пробного периода — 119 ₽ за 30 дней. При оплате через ЮKassa действует автопродление; остальные условия и способы оплаты бот покажет перед подтверждением.",
-                        "Full access for 7 days. After the introductory period, the plan is 119 RUB per 30 days. YooKassa payments use auto-renewal; the bot shows the remaining payment options and terms before confirmation."
+                        "Полный доступ на 7 дней. После пробного периода — 119 ₽ за 30 дней. ЮKassa может подключить автопродление на 119 ₽ за следующие 30 дней, если способ оплаты поддерживает сохранение. Stars и CryptoBot — разовая оплата без автопродления. Условия бот покажет перед подтверждением.",
+                        "Full access for 7 days. After the introductory period, the plan is 119 RUB per 30 days. YooKassa may enable auto-renewal for 119 RUB per following 30 days when the payment method supports saving. Stars and CryptoBot are one-time payments without auto-renewal. The bot shows the applicable terms before confirmation."
                     )
                     checking -> t(
                         "Проверяем доступность предложения для вашего аккаунта.",
