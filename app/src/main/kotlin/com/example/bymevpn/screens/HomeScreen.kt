@@ -74,7 +74,6 @@ import com.example.bymevpn.components.ShieldLogo
 import com.example.bymevpn.components.TrialActivatedDialog
 import com.example.bymevpn.components.VpnDisclosureDialog
 import com.example.bymevpn.components.VpnPowerButton
-import com.example.bymevpn.components.winterServerSnowdrift
 import com.example.bymevpn.components.winterGarlandTrim
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
@@ -1012,7 +1011,7 @@ private fun WinterCountdown(isRu: Boolean) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(AppColors.BgSurface.copy(alpha = 0.96f))
-            .border(1.dp, Color(0xFF66533A), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFF4A4439), RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -1022,24 +1021,10 @@ private fun WinterCountdown(isRu: Boolean) {
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = if (isRu) "НОВОГОДНИЙ ОТСЧЁТ" else "NEW YEAR COUNTDOWN",
-                color = Color(0xFFE7BD7D),
-                fontSize = 8.5.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.7.sp,
-                maxLines = 1
-            )
-            Text(
-                text = if (isRu) "До боя курантов" else "Until midnight",
-                color = AppColors.TextPrimary,
+                text = if (isRu) "До Нового года" else "New Year in",
+                color = Color(0xFFE8D2A8),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-            Text(
-                text = if (isRu) "31 декабря · 23:59" else "December 31 · 23:59",
-                color = AppColors.TextMuted,
-                fontSize = 9.sp,
                 maxLines = 1
             )
         }
@@ -1077,7 +1062,6 @@ private fun HomeBottomDock(
     val vpnManager = remember { VpnManager.getInstance(context) }
     val selectedProfileMode by vpnManager.selectedProfileMode.collectAsState()
     val isAutoServerSelected by vpnManager.isAutomaticServerSelected.collectAsState()
-    val connectionState by vpnManager.state.collectAsState()
     val profileHint = when (selectedProfileMode) {
         VpnProfileMode.FASTEST -> if (isRu) "Не грузит на 4G/LTE — выберите «Мобильный интернет»" else "Poor on 4G/LTE? Choose “Mobile Internet”"
         VpnProfileMode.MOBILE -> if (isRu) "Оптимизировано для нестабильного 4G/LTE" else "Optimized for unstable 4G/LTE"
@@ -1098,10 +1082,6 @@ private fun HomeBottomDock(
                     1.dp,
                     if (isConnected) AppColors.BorderActiveGreen else AppColors.BorderDefault,
                     RoundedCornerShape(20.dp)
-                )
-                .winterServerSnowdrift(
-                    isConnected = isConnected,
-                    isConnecting = connectionState == VpnConnectionState.CONNECTING
                 )
                 .winterGarlandTrim()
                 .clickable(onClick = if (currentServer == null) onRefreshServers else onServerSelectClick)

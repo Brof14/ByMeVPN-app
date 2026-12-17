@@ -340,8 +340,8 @@ class ByMeVpnService : VpnService() {
                 val serverCountry = intent.getStringExtra(EXTRA_SERVER_COUNTRY) ?: ""
                 val isRu = LocaleManager.isRussian(applicationContext)
                 val notifTitle = if (serverCountry.isNotEmpty()) "ByMeVPN • $serverCountry" else "ByMeVPN"
-                val notifConnectingText = if (isRu) "Подключение: $serverName…" else "Connecting: $serverName…"
-                val notifConnectedText = if (isRu) "Подключено: $serverName" else "Connected: $serverName"
+                val notifConnectingText = if (isRu) "Подключение · $serverName…" else "Connecting · $serverName…"
+                val notifConnectedText = if (isRu) "❄ Подключено · $serverName" else "❄ Connected · $serverName"
 
                 val notif = buildNotification(
                     title = notifTitle,
