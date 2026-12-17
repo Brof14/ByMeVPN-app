@@ -139,10 +139,18 @@ fun TrialScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    TrialFeatureRow(t("7 дней доступа за 10 ₽", "7 days of access for 10 RUB"))
-                    TrialFeatureRow(t("До 2 устройств", "Up to 2 devices"))
-                    TrialFeatureRow(t("Все доступные серверы и протоколы", "All available servers and protocols"))
-                    TrialFeatureRow(t("Оплата и оформление в официальном Telegram-боте", "Checkout in the official Telegram bot"))
+                    if (offerTrial) {
+                        TrialFeatureRow(t("7 дней доступа за 10 ₽", "7 days of access for 10 RUB"))
+                        TrialFeatureRow(t("До 2 устройств", "Up to 2 devices"))
+                        TrialFeatureRow(t("Все доступные серверы и протоколы", "All available servers and protocols"))
+                        TrialFeatureRow(t("Оплата и оформление в официальном Telegram-боте", "Checkout in the official Telegram bot"))
+                    } else if (trialAlreadyUsed) {
+                        TrialFeatureRow(t("Пробный доступ доступен один раз на аккаунт", "The introductory offer is available once per account"))
+                        TrialFeatureRow(t("Выберите основной тариф, чтобы продолжить", "Choose a regular plan to continue"))
+                    } else {
+                        TrialFeatureRow(t("Проверка доступности выполняется сервером", "Offer eligibility is verified by the server"))
+                        TrialFeatureRow(t("Основные тарифы доступны отдельно", "Regular plans are available separately"))
+                    }
                 }
             }
 
