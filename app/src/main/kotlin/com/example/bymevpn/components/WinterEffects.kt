@@ -10,7 +10,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.matchParentSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -454,12 +454,12 @@ fun WinterGarlandFrame(
                     cornerRadius = CornerRadius(0.55.dp.toPx())
                 )
                 drawCircle(
-                    color = bulb.color.copy(alpha = 0.58f + pulse * 0.40f),
+                    color = bulb.color.copy(alpha = 0.24f + pulse * 0.74f),
                     radius = bulbRadius,
                     center = center
                 )
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.28f + pulse * 0.38f),
+                    color = Color.White.copy(alpha = 0.12f + pulse * 0.60f),
                     radius = 0.48.dp.toPx(),
                     center = Offset(center.x - 0.48.dp.toPx(), center.y - 0.55.dp.toPx())
                 )
