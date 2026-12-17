@@ -5,6 +5,16 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
+## [0.0.14] - 2026-12-17
+
+### Minimal winter presentation
+- Replaced large, high-contrast snow crystals with a small set of fine flakes that fall continuously at staggered speeds, drift gently and rotate independently. Rendering is capped at approximately 30 updates per second while the app is in the foreground and pauses in the background.
+- Removed the snow bank from the server card and replaced the top-only decorative strand with a thin, static garland around the full card perimeter.
+- Removed the countdown's extra slogan and date/time line; kept only “До Нового года” and the compact numeric countdown.
+- Simplified the wordmark, enlarged the shield mark in the top bar and removed the oversized snow shelf and artificial hanging garlands.
+- Retained the Santa-and-reindeer sleigh flyby, with gifts following a gravity-like fall and gentle rotation.
+- Added a restrained snowflake accent to the connected-state notification. VPN routing, MTU, DNS, protocol and connectivity verification were not changed.
+
 ## [0.0.13] - 2026-12-16
 
 ### Winter presentation and update reliability
