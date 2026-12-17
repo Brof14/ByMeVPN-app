@@ -1,5 +1,7 @@
 package com.example.bymevpn.screens
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,10 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,36 +32,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.bymevpn.BuildConfig
 import com.example.bymevpn.components.ByMePrimaryButton
 import com.example.bymevpn.components.ByMeSecondaryButton
 import com.example.bymevpn.components.ByMeTopBar
 import com.example.bymevpn.components.CheckmarkIcon
 import com.example.bymevpn.components.ShieldLogo
+import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.data.LocaleManager
-import com.example.bymevpn.data.api.AccountActionErrorMessages
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.data.subscription.TrialActivationPolicy
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.AppGradients
-import kotlinx.coroutines.launch
 
 @Composable
 fun TrialScreen(
     onBackClick: () -> Unit,
     onChoosePlanClick: () -> Unit,
-    onTrialActivated: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val language by LocaleManager.currentLanguage.collectAsState()
     val isRu = LocaleManager.isRussian(language = language)
     val t: (String, String) -> String = { ru, en -> if (isRu) ru else en }
-    val scope = rememberCoroutineScope()
     val subManager = remember { SubscriptionManager.getInstance(context) }
     val subscription by subManager.subscriptionStatus.collectAsState()
     val checking by subManager.isSyncing.collectAsState()
-    var activating by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { subManager.refreshStatus(forceBackend = true) }
 
@@ -75,7 +69,7 @@ fun TrialScreen(
             .background(AppColors.BgCanvas)
     ) {
         ByMeTopBar(
-            title = t("Пробный период", "Free trial"),
+            title = t("Пробный доступ", "Introductory offer"),
             onBackClick = onBackClick,
             onMoreClick = null
         )
@@ -93,10 +87,11 @@ fun TrialScreen(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = if (trialAlreadyUsed) {
-                    t("Пробный период использован", "Free trial already used")
-                } else {
-                    t("3 дня бесплатно", "3 days free")
+                text = when {
+                    trialAlreadyUsed -> t("Пробный период использован", "Introductory offer used")
+                    offerTrial -> t("7 дней за 10 ₽", "7 days for 10 RUB")
+                    checking -> t("Проверяем предложение", "Checking offer")
+                    else -> t("Пробный период недоступен", "Offer unavailable")
                 },
                 color = AppColors.TextPrimary,
                 fontSize = 22.sp,
@@ -107,89 +102,89 @@ fun TrialScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = if (trialAlreadyUsed) {
-                    if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
-                        t("Выберите тариф, чтобы продолжить пользоваться VPN.", "Choose a plan to continue using VPN.")
-                    } else {
-                        t("Войдите в аккаунт с активной подпиской или обновите статус.", "Sign in with an active subscription or refresh status.")
-                    }
-                } else {
-                    t("Полный доступ без карты и автосписаний.", "Full access with no card or auto-charges.")
+                text = when {
+                    trialAlreadyUsed -> t(
+                        "Предложение можно использовать один раз. Выберите основной тариф, чтобы продолжить пользоваться ByMeVPN.",
+                        "The introductory offer is available once. Choose a regular plan to continue using ByMeVPN."
+                    )
+                    offerTrial -> t(
+                        "Полный доступ на 7 дней. После пробного периода — 119 ₽ за 30 дней. При оплате через ЮKassa действует автопродление; остальные условия и способы оплаты бот покажет перед подтверждением.",
+                        "Full access for 7 days. After the introductory period, the plan is 119 RUB per 30 days. YooKassa payments use auto-renewal; the bot shows the remaining payment options and terms before confirmation."
+                    )
+                    checking -> t(
+                        "Проверяем доступность предложения для вашего аккаунта.",
+                        "Checking whether this offer is available for your account."
+                    )
+                    else -> t(
+                        "Для продолжения выберите основной тариф или обновите статус аккаунта.",
+                        "Choose a regular plan or refresh your account status to continue."
+                    )
                 },
                 color = AppColors.TextSecondary,
                 fontSize = 13.sp,
-                lineHeight = 18.sp,
+                lineHeight = 19.sp,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(AppGradients.AccentCard)
-                    .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                TrialFeatureRow(t("Все серверы без ограничений на 3 дня", "All servers unlocked for 3 days"))
-                TrialFeatureRow(t("Быстрые протоколы VLESS Reality и Hysteria2", "Fast VLESS Reality and Hysteria2 protocols"))
-                TrialFeatureRow(t("Без привязки карты и автопродления", "No card or auto-renewal required"))
+            WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(AppGradients.AccentCard)
+                        .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TrialFeatureRow(t("7 дней доступа за 10 ₽", "7 days of access for 10 RUB"))
+                    TrialFeatureRow(t("До 2 устройств", "Up to 2 devices"))
+                    TrialFeatureRow(t("Все доступные серверы и протоколы", "All available servers and protocols"))
+                    TrialFeatureRow(t("Оплата и оформление в официальном Telegram-боте", "Checkout in the official Telegram bot"))
+                }
             }
 
             Spacer(Modifier.height(20.dp))
 
             if (offerTrial) {
                 ByMePrimaryButton(
-                    text = if (activating) t("Подключаем…", "Activating…") else t("Активировать бесплатно", "Activate free trial"),
-                    enabled = !checking && !activating,
+                    text = t("Перейти в Telegram · 10 ₽", "Continue in Telegram · 10 RUB"),
+                    enabled = !checking,
                     onClick = {
-                        if (!activating) {
-                            activating = true
-                            scope.launch {
-                                val fresh = subManager.refreshStatus(forceBackend = true).getOrNull()
-                                if (!TrialActivationPolicy.shouldOfferTrial(fresh)) {
-                                    activating = false
-                                    return@launch
-                                }
-                                val result = subManager.activateTrial()
-                                activating = false
-                                if (result.isSuccess) {
-                                    onTrialActivated()
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        AccountActionErrorMessages.activateTrial(result.exceptionOrNull(), isRu),
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/ByMeVPNbot"))
+                            )
+                        }.onFailure {
+                            Toast.makeText(
+                                context,
+                                t("Не удалось открыть Telegram. Попробуйте ещё раз.", "Could not open Telegram. Please try again."),
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 )
-            } else if (!BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
-                ByMePrimaryButton(
-                    text = if (checking) t("Проверяем…", "Checking…") else t("Обновить статус", "Refresh status"),
-                    enabled = !checking,
-                    showArrow = false,
-                    onClick = { scope.launch { subManager.refreshStatus(forceBackend = true) } }
+                Spacer(Modifier.height(12.dp))
+                ByMeSecondaryButton(
+                    text = t("Посмотреть основные тарифы", "View regular plans"),
+                    onClick = onChoosePlanClick
                 )
-            }
-
-            if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
-                if (offerTrial) Spacer(Modifier.height(12.dp))
-                if (offerTrial) {
-                    ByMeSecondaryButton(
-                        text = t("Посмотреть тарифы", "View plans"),
-                        onClick = onChoosePlanClick
-                    )
-                } else {
-                    ByMePrimaryButton(
-                        text = t("Посмотреть тарифы", "View plans"),
-                        onClick = onChoosePlanClick
-                    )
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = t("В боте нажмите «7 дней · 10 ₽» и выберите способ оплаты.", "In the bot, tap “7 days · 10 RUB” and choose a payment method."),
+                    color = AppColors.TextMuted,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            } else {
+                ByMePrimaryButton(
+                    text = t("Посмотреть тарифы", "View plans"),
+                    onClick = onChoosePlanClick
+                )
             }
         }
     }
