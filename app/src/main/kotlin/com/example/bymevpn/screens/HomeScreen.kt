@@ -1167,7 +1167,7 @@ private fun HomeBottomDock(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = when {
-                        isTrial -> if (isRu) "Пробный период" else "Free trial"
+                        isTrial -> if (isRu) "Пробный период" else "Introductory offer"
                         isRu -> "Подписка активна"
                         else -> "Subscription active"
                     },
