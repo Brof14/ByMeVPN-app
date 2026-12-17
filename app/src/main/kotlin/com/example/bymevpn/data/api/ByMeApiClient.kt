@@ -354,6 +354,20 @@ class ByMeApiClient(private val context: Context) {
                 nowMillis = System.currentTimeMillis()
             )
 
+            // An already-confirmed account can render the authenticated /servers summary
+            // immediately while the full panel subscription feed is imported. Keep the
+            // first-device entitlement bootstrap and explicit refresh paths fail-closed.
+            if (shouldAwaitRefresh && !registeringDevice && !awaitSubscriptionRefresh && parsed.isNotEmpty()) {
+                val earlyServers = com.example.bymevpn.vpn.ServerListMergePolicy.chooseServers(
+                    apiNodes = parsed,
+                    subscriptionNodes = emptyList(),
+                    hasSubscriptionUrl = true
+                )
+                com.example.bymevpn.vpn.VpnManager.getInstance(context)
+                    .onSubscriptionServersUpdated(earlyServers)
+                Log.d(TAG, "Rendering authenticated server summary while refreshing the panel feed")
+            }
+
             if (shouldAwaitRefresh) {
                 try {
                     // For a new installation or stale/rotated feed, wait for the full
