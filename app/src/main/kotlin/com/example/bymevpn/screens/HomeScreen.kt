@@ -224,7 +224,9 @@ fun HomeScreen(
             delay(backoffMs)
             val fresh = subManager.refreshStatus(forceBackend = true).getOrNull()
             if (fresh != null && !fresh.isUndetermined) {
-                if (fresh.isUsable) vpnManager.loadServers()
+                // The hasPlan/empty-server effect below owns the initial server
+                // fetch. Starting it here as well caused two serialized /servers
+                // requests on a cold launch.
                 break
             }
         }
