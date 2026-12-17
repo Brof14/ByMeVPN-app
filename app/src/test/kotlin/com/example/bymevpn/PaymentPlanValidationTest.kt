@@ -35,32 +35,32 @@ class PaymentPlanValidationTest {
     @Test
     fun paymentRequiresMatchingServerPlanAndDeviceCount() {
         val verified = PlanItem(
-            code = "12m_d5", name = "12+3", price = "1185 ₽", period = "15 месяцев",
-            priceRub = 1185, days = 450, devices = 5
+            code = "12m_d5", name = "12 months", price = "1379 ₽", period = "12 месяцев",
+            priceRub = 1379, days = 360, devices = 5
         )
-        assertTrue(PlanDuration.Month15.matchesConfirmedPlan(verified, 5))
-        assertFalse(PlanDuration.Month15.matchesConfirmedPlan(verified, 10))
-        assertFalse(PlanDuration.Month8.matchesConfirmedPlan(verified, 5))
-        assertFalse(PlanDuration.Month15.matchesConfirmedPlan(verified.copy(days = 360), 5))
-        assertFalse(PlanDuration.Month15.matchesConfirmedPlan(verified.copy(priceRub = 0), 5))
-        assertFalse(PlanDuration.Month15.matchesConfirmedPlan(verified.copy(code = "unknown"), 5))
-        assertFalse(PlanDuration.Month15.matchesConfirmedPlan(verified.copy(code = "12m_d10"), 5))
+        assertTrue(PlanDuration.Month12.matchesConfirmedPlan(verified, 5))
+        assertFalse(PlanDuration.Month12.matchesConfirmedPlan(verified, 10))
+        assertFalse(PlanDuration.Month6.matchesConfirmedPlan(verified, 5))
+        assertFalse(PlanDuration.Month12.matchesConfirmedPlan(verified.copy(days = 450), 5))
+        assertFalse(PlanDuration.Month12.matchesConfirmedPlan(verified.copy(priceRub = 0), 5))
+        assertFalse(PlanDuration.Month12.matchesConfirmedPlan(verified.copy(code = "unknown"), 5))
+        assertFalse(PlanDuration.Month12.matchesConfirmedPlan(verified.copy(code = "12m_d10"), 5))
     }
 
     @Test
     fun planParserKeepsPricesVisibleButRequiresExplicitCheckoutCapability() {
         val disabled = ApiJsonParsers.parsePlans(org.json.JSONObject("""
-            {"payment_enabled":false,"plans":[{"code":"12m_d5","name":"12+3","price_rub":1185,"days":450,"devices":5}]}
+            {"payment_enabled":false,"plans":[{"code":"12m_d5","name":"12 months","price_rub":1185,"days":450,"devices":5}]}
         """.trimIndent())).single()
         assertEquals(1185, disabled.priceRub)
         assertFalse(disabled.purchaseEnabled)
-        assertTrue(PlanDuration.Month15.matchesConfirmedPlan(disabled, 5))
+        assertTrue(PlanDuration.Month12.matchesConfirmedPlan(disabled, 5))
 
         val enabled = ApiJsonParsers.parsePlans(org.json.JSONObject("""
             {"payment_enabled":true,"plans":[{"code":"12m_d5","name":"12+3","price_rub":1185,"days":450,"devices":5}]}
         """.trimIndent())).single()
         assertTrue(enabled.purchaseEnabled)
-        assertTrue(PlanDuration.Month15.matchesConfirmedPlan(enabled, 5))
+        assertTrue(PlanDuration.Month12.matchesConfirmedPlan(enabled, 5))
     }
 
     @Test
