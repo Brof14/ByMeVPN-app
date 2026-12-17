@@ -168,6 +168,50 @@ class ApiModelsTest {
     }
 
     @Test
+    fun earlyServerSummaryNeverBypassesFirstDeviceOrForcedVerification() {
+        assertTrue(
+            SubscriptionFetchPolicy.canRenderEarlyApiSummary(
+                shouldAwaitRefresh = true,
+                registeringDevice = false,
+                forcedRefresh = false,
+                apiNodeCount = 8
+            )
+        )
+        assertFalse(
+            SubscriptionFetchPolicy.canRenderEarlyApiSummary(
+                shouldAwaitRefresh = true,
+                registeringDevice = true,
+                forcedRefresh = false,
+                apiNodeCount = 8
+            )
+        )
+        assertFalse(
+            SubscriptionFetchPolicy.canRenderEarlyApiSummary(
+                shouldAwaitRefresh = true,
+                registeringDevice = false,
+                forcedRefresh = true,
+                apiNodeCount = 8
+            )
+        )
+        assertFalse(
+            SubscriptionFetchPolicy.canRenderEarlyApiSummary(
+                shouldAwaitRefresh = true,
+                registeringDevice = false,
+                forcedRefresh = false,
+                apiNodeCount = 0
+            )
+        )
+        assertFalse(
+            SubscriptionFetchPolicy.canRenderEarlyApiSummary(
+                shouldAwaitRefresh = false,
+                registeringDevice = false,
+                forcedRefresh = false,
+                apiNodeCount = 8
+            )
+        )
+    }
+
+    @Test
     fun preservesTrialUnavailabilityReason() {
         val status = ApiJsonParsers.parseSubscriptionStatus(JSONObject("""{"status":"none","trial_available":false,"trial_unavailable_reason":"trial_already_used"}"""))
         assertEquals("trial_already_used", status.trialUnavailableReason)
