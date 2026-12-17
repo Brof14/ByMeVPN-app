@@ -177,9 +177,8 @@ object YooKassaPaymentHandler {
         return result.isSuccess
     }
 
-    /**
-     * Activates a 3-day free trial immediately without payment.
-     */
+    /** Legacy API entry point. Free-trial activation is retired; use the paid Telegram offer. */
+    @Deprecated("Free-trial activation is retired. Use the 7-day paid offer in the Telegram bot.")
     suspend fun activateTrial(context: Context): Result<SubscriptionStatus> {
         val subManager = SubscriptionManager.getInstance(context)
         val result = subManager.activateTrial()
