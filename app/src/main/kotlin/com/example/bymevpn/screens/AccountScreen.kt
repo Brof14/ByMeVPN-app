@@ -55,6 +55,8 @@ import com.example.bymevpn.components.DevicesMultiIcon
 import com.example.bymevpn.components.PersonProfileIcon
 import com.example.bymevpn.components.QuestionHelpIcon
 import com.example.bymevpn.components.RefreshIcon
+import com.example.bymevpn.components.ShieldLogo
+import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.LocaleManager
@@ -77,6 +79,7 @@ fun AccountScreen(
     onNavigateToSupport: () -> Unit = {},
     onNavigateToTrial: () -> Unit = {},
     onNavigateToPricing: () -> Unit = {},
+    onNavigateToWhitelist: () -> Unit = {},
     onLogOut: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -194,15 +197,18 @@ fun AccountScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(AppColors.BgSurfaceAccent)
-                            .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(16.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        PersonProfileIcon(color = AppColors.SkyBlue, size = 24.dp)
+                    WinterGarlandFrame(modifier = Modifier.size(66.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(8.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(AppColors.BgSurfaceAccent)
+                                .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PersonProfileIcon(color = AppColors.SkyBlue, size = 24.dp)
+                        }
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
@@ -242,7 +248,8 @@ fun AccountScreen(
 
                 // Plan Card: Active vs Checking vs Inactive
                 if (isActive && !accessConfirmationRequired) {
-                    Column(
+                    WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+                        Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
@@ -322,6 +329,7 @@ fun AccountScreen(
                                 enabled = !refreshingAccount
                             )
                         }
+                        }
                     }
                 } else if (subscriptionUnknown || accessConfirmationRequired) {
                     SubscriptionRecoveryCard(
@@ -335,7 +343,8 @@ fun AccountScreen(
                     )
                 } else {
                     val offerTrial = TrialActivationPolicy.shouldOfferTrial(subscription)
-                    Column(
+                    WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+                        Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
@@ -355,14 +364,12 @@ fun AccountScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = when (subscription?.trialUnavailableReason) {
-                                "trial_activation_pending" -> t("Активация проверяется. Обновите данные позже.", "Activation is being checked. Refresh your account later.")
-                                "eligibility_check_unavailable", "device_confirmation_required", "subscription_check_unavailable" -> t("Не удалось проверить доступность пробного периода.", "Could not check trial availability.")
-                                else -> if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
-                                    t("Выберите тариф, чтобы подключиться к ByMeVPN.", "Choose a plan to connect to ByMeVPN.")
-                                } else {
-                                    t("Активной подписки пока нет. Активируйте пробный период на главной или обновите статус.", "No active subscription yet. Activate your trial on Home or refresh status.")
-                                }
+                            text = when {
+                                offerTrial -> t("7 дней за 10 ₽. Оформление и выбор способа оплаты проходят в Telegram-боте.", "7 days for 10 RUB. Complete checkout and choose a payment method in the Telegram bot.")
+                                subscription?.trialUnavailableReason == "trial_activation_pending" -> t("Активация проверяется. Обновите данные позже.", "Activation is being checked. Refresh your account later.")
+                                subscription?.trialUnavailableReason in setOf("eligibility_check_unavailable", "device_confirmation_required", "subscription_check_unavailable") -> t("Не удалось проверить доступность предложения.", "Could not check offer availability.")
+                                BuildConfig.EXTERNAL_CHECKOUT_ENABLED -> t("Выберите тариф, чтобы подключиться к ByMeVPN.", "Choose a plan to connect to ByMeVPN.")
+                                else -> t("Активной подписки пока нет. Обновите статус или выберите тариф в Telegram-боте.", "No active subscription. Refresh your status or choose a plan in the Telegram bot.")
                             },
                             color = AppColors.TextSecondary,
                             fontSize = 12.5.sp,
@@ -373,8 +380,8 @@ fun AccountScreen(
 
                         when {
                             offerTrial -> ByMePrimaryButton(
-                                text = t("Активировать на главной", "Activate on Home"),
-                                onClick = onNavigateToHome,
+                                text = t("Оформить 7 дней за 10 ₽", "Get 7 days for 10 RUB"),
+                                onClick = onNavigateToTrial,
                                 height = 50.dp
                             )
                             BuildConfig.EXTERNAL_CHECKOUT_ENABLED -> ByMePrimaryButton(
@@ -402,6 +409,7 @@ fun AccountScreen(
                                 .clickable(onClick = onNavigateToPricing)
                                 .padding(top = 14.dp, bottom = 4.dp)
                         )
+                        }
                     }
                 }
 
@@ -434,6 +442,14 @@ fun AccountScreen(
                             icon = { RefreshIcon(color = AppColors.SkyBlue, size = 20.dp) },
                             trailing = { ChevronRightIcon(color = AppColors.TextMuted, size = 18.dp) },
                             onClick = onNavigateToPricing
+                        )
+                        ByMeSettingRow(
+                            title = t("Белые списки", "Allowlist traffic"),
+                            subtitle = t("Пакеты 10–100 ГБ · от 39 ₽", "10–100 GB packages · from 39 RUB"),
+                            icon = { ShieldLogo(size = 20.dp, isActive = true) },
+                            trailing = { ChevronRightIcon(color = AppColors.TextMuted, size = 18.dp) },
+                            onClick = onNavigateToWhitelist,
+                            showBottomDivider = BuildConfig.EXTERNAL_CHECKOUT_ENABLED
                         )
                         ByMeSettingRow(
                             title = t("Автопродление", "Auto-renewal"),
