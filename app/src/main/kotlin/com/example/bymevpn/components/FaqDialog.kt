@@ -87,7 +87,7 @@ private val FAQ_ITEMS: List<FaqItem> by lazy {
         FaqItem(
             "Как включить пробный период?",
             "How do I start the free trial?",
-            "Нажмите «Активировать 3 дня бесплатно» на главном экране. Пробный период доступен один раз на аккаунт.",
+            "Нажмите «7 дней за 10 ₽» в приложении и перейдите в Telegram-бот. Там можно выбрать способ оплаты. Пробный тариф доступен один раз на аккаунт.",
             "Tap \"Activate 3 days free\" on Home. The trial is available once per account."
         ),
         FaqItem(
