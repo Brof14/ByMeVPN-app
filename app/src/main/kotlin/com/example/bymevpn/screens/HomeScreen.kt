@@ -71,10 +71,10 @@ import com.example.bymevpn.components.QuestionHelpIcon
 import com.example.bymevpn.components.RefreshIcon
 import com.example.bymevpn.components.ServerSelectionSheet
 import com.example.bymevpn.components.ShieldLogo
-import com.example.bymevpn.components.TrialActivatedDialog
 import com.example.bymevpn.components.VpnDisclosureDialog
 import com.example.bymevpn.components.VpnPowerButton
 import com.example.bymevpn.components.WinterGarlandFrame
+import com.example.bymevpn.components.WinterHomeFlyby
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ByMeApiClient
@@ -151,11 +151,6 @@ fun HomeScreen(
     var showServerSheet by remember { mutableStateOf(false) }
     var showFaqDialog by remember { mutableStateOf(false) }
     val secureStorage = remember { SecureTokenStorage.getInstance(context) }
-    var isActivatingTrial by remember { mutableStateOf(false) }
-    var isPreparingTrialServers by remember { mutableStateOf(false) }
-    var trialActivationError by remember { mutableStateOf<String?>(null) }
-    var showTrialSuccessDialog by remember { mutableStateOf(false) }
-    var trialServersReady by remember { mutableStateOf(false) }
     var vpnSuccessPulseKey by remember { mutableIntStateOf(0) }
     var previousVpnState by remember { mutableStateOf(vpnState) }
     var showVpnDisclosure by remember { mutableStateOf(false) }
@@ -248,40 +243,6 @@ fun HomeScreen(
 
     fun refreshServers() {
         scope.launch { vpnManager.loadServers() }
-    }
-
-    fun activateTrialFromHome() {
-        if (isActivatingTrial || !TrialActivationPolicy.shouldOfferTrial(subscription)) return
-        isActivatingTrial = true
-        trialActivationError = null
-        scope.launch {
-            try {
-                val fresh = subManager.refreshStatus(forceBackend = true).getOrThrow()
-                if (!TrialActivationPolicy.shouldOfferTrial(fresh)) return@launch
-                val result = subManager.activateTrial()
-                result.onSuccess {
-                    isPreparingTrialServers = true
-                    var loaded = false
-                    for (attempt in 0..1) {
-                        val serverResult = runCatching { vpnManager.loadServers() }.getOrNull()
-                        if (serverResult?.getOrNull()?.isNotEmpty() == true) {
-                            loaded = true
-                            break
-                        }
-                        if (attempt == 0) delay(750)
-                    }
-                    trialServersReady = loaded
-                    showTrialSuccessDialog = true
-                }.onFailure { error ->
-                    trialActivationError = com.example.bymevpn.data.api.AccountActionErrorMessages.activateTrial(error, isRu)
-                }
-            } catch (error: Exception) {
-                trialActivationError = com.example.bymevpn.data.api.AccountActionErrorMessages.activateTrial(error, isRu)
-            } finally {
-                isPreparingTrialServers = false
-                isActivatingTrial = false
-            }
-        }
     }
 
     val vpnPrepareLauncher = rememberLauncherForActivityResult(
@@ -411,6 +372,11 @@ fun HomeScreen(
                 onMoreClick = null
             )
 
+            WinterHomeFlyby(
+                isRussian = isRu,
+                modifier = Modifier.fillMaxWidth().height(68.dp)
+            )
+
             if (BuildConfig.DIRECT_APK_UPDATES_ENABLED && updateInfo != null) {
                 Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                     Row(
@@ -471,9 +437,9 @@ fun HomeScreen(
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                if (!hasPlan || isActivatingTrial || subscriptionUnknown || accessConfirmationRequired) {
+                if (!hasPlan || subscriptionUnknown || accessConfirmationRequired) {
                     HomeNoPlanContent(
-                        onTrialClick = { activateTrialFromHome() },
+                        onTrialClick = onNavigateToTrial,
                         onChoosePlanClick = onNavigateToPricing,
                         onRestoreViaTelegram = onRestoreViaTelegram,
                         onRetrySubscription = {
@@ -488,11 +454,8 @@ fun HomeScreen(
                         lastRefreshError = lastSubscriptionRefreshError,
                         offerTelegramRecovery = offerTelegramRecovery,
                         isCheckingSubscription = isCheckingSubscription,
-                        trialAvailable = isActivatingTrial || TrialActivationPolicy.shouldOfferTrial(subscription),
-                        trialUnavailableReason = subscription?.trialUnavailableReason,
-                        isActivatingTrial = isActivatingTrial,
-                        isPreparingTrialServers = isPreparingTrialServers,
-                        trialError = trialActivationError
+                        trialAvailable = TrialActivationPolicy.shouldOfferTrial(subscription),
+                        trialUnavailableReason = subscription?.trialUnavailableReason
                     )
                     if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED && !subscriptionUnknown && !accessConfirmationRequired) {
                         Row(
@@ -585,13 +548,6 @@ fun HomeScreen(
         if (showFaqDialog) {
             FaqDialog(onDismiss = { showFaqDialog = false })
         }
-        if (showTrialSuccessDialog) {
-            TrialActivatedDialog(
-                isRussian = isRu,
-                serversReady = trialServersReady,
-                onDismiss = { showTrialSuccessDialog = false }
-            )
-        }
     }
 }
 
@@ -614,10 +570,7 @@ private fun HomeNoPlanContent(
     offerTelegramRecovery: Boolean,
     isCheckingSubscription: Boolean,
     trialAvailable: Boolean,
-    trialUnavailableReason: String?,
-    isActivatingTrial: Boolean,
-    isPreparingTrialServers: Boolean,
-    trialError: String?
+    trialUnavailableReason: String?
 ) {
     val isRu = homeIsRussian()
     val hasCheckout = BuildConfig.EXTERNAL_CHECKOUT_ENABLED
@@ -647,93 +600,94 @@ private fun HomeNoPlanContent(
             } else {
                 ShieldLogo(size = if (compact) 84.dp else 104.dp)
                 Spacer(Modifier.height(if (compact) 16.dp else 24.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(AppGradients.AccentCard)
-                        .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
-                        .padding(if (compact) 16.dp else 20.dp)
-                ) {
-                    Text(
-                        text = when {
-                            trialAvailable -> if (isRu) "3 дня бесплатно" else "3 days free"
-                            trialUnavailableReason == "trial_already_used" -> if (isRu) "Пробный период использован" else "Free trial already used"
-                            trialUnavailableReason == "trial_activation_pending" -> if (isRu) "Проверяем активацию" else "Checking activation"
-                            else -> if (isRu) "Доступ не активен" else "Access inactive"
-                        },
-                        color = AppColors.TextPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = when {
-                            trialAvailable -> if (isRu) "Полный доступ без привязки карты и автосписаний." else "Full access with no card or auto-charges."
-                            trialUnavailableReason == "trial_already_used" -> if (hasCheckout) {
-                                if (isRu) "Выберите тариф, чтобы продолжить пользоваться VPN." else "Choose a plan to continue using VPN."
-                            } else {
-                                if (isRu) "Обновите статус или войдите под другим аккаунтом." else "Refresh your status or sign in with another account."
-                            }
-                            trialUnavailableReason == "trial_activation_pending" -> if (isRu) "Обновите статус через некоторое время." else "Refresh your status in a little while."
-                            trialUnavailableReason in setOf("eligibility_check_unavailable", "device_confirmation_required", "subscription_check_unavailable") -> if (isRu) "Не удалось проверить пробный период. Попробуйте ещё раз." else "Could not check trial availability. Please try again."
-                            else -> if (hasCheckout) {
-                                if (isRu) "Выберите подходящий тариф." else "Choose a plan that works for you."
-                            } else {
-                                if (isRu) "Войдите в аккаунт с подпиской и обновите статус." else "Sign in with an active account and refresh status."
-                            }
-                        },
-                        color = AppColors.TextSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp
-                    )
-                    if (trialAvailable) {
-                        Spacer(Modifier.height(12.dp))
-                        HomeTrialPerkRow(if (isRu) "Все серверы и протоколы без ограничений" else "All servers and protocols unlocked")
-                        Spacer(Modifier.height(8.dp))
-                        HomeTrialPerkRow(if (isRu) "Без карты и автоматических списаний" else "No card required, no auto-renewal")
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    val shouldRetry = trialUnavailableReason in setOf(
-                        "trial_activation_pending",
-                        "eligibility_check_unavailable",
-                        "device_confirmation_required",
-                        "subscription_check_unavailable"
-                    ) || (!trialAvailable && !hasCheckout)
-                    ByMePrimaryButton(
-                        text = when {
-                            isPreparingTrialServers -> if (isRu) "Готовим серверы…" else "Preparing servers…"
-                            isActivatingTrial -> if (isRu) "Подключаем…" else "Activating…"
-                            trialAvailable -> if (isRu) "Активировать бесплатно" else "Activate free trial"
-                            shouldRetry -> if (isRu) "Обновить статус" else "Refresh status"
-                            else -> if (isRu) "Посмотреть тарифы" else "View plans"
-                        },
-                        onClick = when {
-                            trialAvailable -> onTrialClick
-                            shouldRetry -> onRetrySubscription
-                            else -> onChoosePlanClick
-                        },
-                        enabled = !isActivatingTrial && !isCheckingSubscription,
-                        height = 52.dp
-                    )
-                    if (offerTelegramRecovery) {
-                        Spacer(Modifier.height(12.dp))
+                WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(AppGradients.AccentCard)
+                            .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
+                            .padding(if (compact) 16.dp else 20.dp)
+                    ) {
                         Text(
-                            text = if (isRu) "Подписка в Telegram? Войти через Telegram"
-                            else "Subscribed in Telegram? Sign in with Telegram",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = onRestoreViaTelegram)
-                                .padding(vertical = 4.dp),
-                            textAlign = TextAlign.Center,
-                            color = AppColors.SkyBlue,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            text = when {
+                                trialAvailable -> if (isRu) "7 дней за 10 ₽" else "7 days for 10 RUB"
+                                trialUnavailableReason == "trial_already_used" -> if (isRu) "Пробный период использован" else "Trial period used"
+                                trialUnavailableReason == "trial_activation_pending" -> if (isRu) "Проверяем активацию" else "Checking activation"
+                                else -> if (isRu) "Доступ не активен" else "Access inactive"
+                            },
+                            color = AppColors.TextPrimary,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                    }
-                    if (!trialError.isNullOrBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(trialError, color = AppColors.StatusWarning, fontSize = 11.5.sp, lineHeight = 16.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = when {
+                                trialAvailable -> if (isRu) {
+                                    "Полный доступ на 7 дней за 10 ₽. Затем — 119 ₽ за 30 дней. Условия оплаты и автопродления будут показаны в Telegram-боте."
+                                } else {
+                                    "Full access for 7 days at 10 RUB, then 119 RUB per 30 days. Payment and renewal terms are shown in the Telegram bot."
+                                }
+                                trialUnavailableReason == "trial_already_used" -> if (hasCheckout) {
+                                    if (isRu) "Пробный период уже использован. Выберите тариф, чтобы продолжить пользоваться VPN." else "Your introductory period has been used. Choose a plan to continue using VPN."
+                                } else {
+                                    if (isRu) "Обновите статус или войдите под другим аккаунтом." else "Refresh your status or sign in with another account."
+                                }
+                                trialUnavailableReason == "trial_activation_pending" -> if (isRu) "Обновите статус через некоторое время." else "Refresh your status in a little while."
+                                trialUnavailableReason in setOf("eligibility_check_unavailable", "device_confirmation_required", "subscription_check_unavailable") -> if (isRu) "Не удалось проверить доступность предложения. Попробуйте ещё раз." else "Could not verify offer eligibility. Please try again."
+                                else -> if (hasCheckout) {
+                                    if (isRu) "Выберите подходящий тариф, чтобы подключить ByMeVPN." else "Choose a plan to activate ByMeVPN."
+                                } else {
+                                    if (isRu) "Войдите в аккаунт с активной подпиской и обновите статус." else "Sign in with an active account and refresh status."
+                                }
+                            },
+                            color = AppColors.TextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                        if (trialAvailable) {
+                            Spacer(Modifier.height(12.dp))
+                            HomeTrialPerkRow(if (isRu) "Все серверы и протоколы · 2 устройства" else "All servers and protocols · 2 devices")
+                            Spacer(Modifier.height(8.dp))
+                            HomeTrialPerkRow(if (isRu) "Оплата 10 ₽ через официальный Telegram-бот" else "Pay 10 RUB through the official Telegram bot")
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        val shouldRetry = trialUnavailableReason in setOf(
+                            "trial_activation_pending",
+                            "eligibility_check_unavailable",
+                            "device_confirmation_required",
+                            "subscription_check_unavailable"
+                        ) || (!trialAvailable && !hasCheckout)
+                        ByMePrimaryButton(
+                            text = when {
+                                trialAvailable -> if (isRu) "Оформить за 10 ₽" else "Get started · 10 RUB"
+                                shouldRetry -> if (isRu) "Обновить статус" else "Refresh status"
+                                else -> if (isRu) "Посмотреть тарифы" else "View plans"
+                            },
+                            onClick = when {
+                                trialAvailable -> onTrialClick
+                                shouldRetry -> onRetrySubscription
+                                else -> onChoosePlanClick
+                            },
+                            enabled = !isCheckingSubscription,
+                            height = 52.dp
+                        )
+                        if (offerTelegramRecovery) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = if (isRu) "Подписка в Telegram? Войти через Telegram"
+                                else "Subscribed in Telegram? Sign in with Telegram",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = onRestoreViaTelegram)
+                                    .padding(vertical = 4.dp),
+                                textAlign = TextAlign.Center,
+                                color = AppColors.SkyBlue,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
@@ -1179,21 +1133,23 @@ private fun HomeBottomDock(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(AppColors.BgSurface)
-                .border(
-                    1.dp,
-                    if (isTrial) AppColors.BorderAccent else AppColors.BorderDefault,
-                    RoundedCornerShape(16.dp)
-                )
-                .clickable(onClick = onSubscriptionClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+        WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(AppColors.BgSurface)
+                    .border(
+                        1.dp,
+                        if (isTrial) AppColors.BorderAccent else AppColors.BorderDefault,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .clickable(onClick = onSubscriptionClick)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             Box(
                 modifier = Modifier
                     .size(32.dp)
@@ -1229,6 +1185,7 @@ private fun HomeBottomDock(
             }
 
             ChevronRightIcon(color = AppColors.TextMuted, size = 17.dp)
+            }
         }
     }
 }
