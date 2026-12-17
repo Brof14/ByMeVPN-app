@@ -40,10 +40,10 @@ class PricingPolicyTest {
                     PlanDuration.Month12 -> "12m"
                 }
                 PlanItem(
-                    code = "\${code}_d\${devices}",
+                    code = "${code}_d${devices}",
                     name = duration.title,
-                    price = "\${prices[index]} ₽",
-                    period = "\${duration.totalDays}d",
+                    price = "${prices[index]} ₽",
+                    period = "${duration.totalDays}d",
                     priceRub = prices[index],
                     days = duration.totalDays,
                     devices = devices
