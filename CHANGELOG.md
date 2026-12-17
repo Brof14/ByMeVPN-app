@@ -5,6 +5,15 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
+## [0.0.13] - 2026-12-16
+
+### Winter presentation and update reliability
+- Replaced small cross-shaped snow marks with larger six-armed crystal flakes and forked branches. Snowfall now remains consistent while connecting; the connection state no longer triggers a separate flake storm.
+- Rebuilt the authentication-only sleigh flyby with a taller animation area, three individually drawn reindeer, a recognizable Santa silhouette, a sleigh runner, and gifts that fall behind the moving sleigh.
+- Added a restrained garland beneath the wordmark and along the server tile, increased the depth of the wordmark snow shelf, and reduced the server snow bank so the active location and details remain readable.
+- The Auto server tile now displays the actual active country flag beside the country name.
+- Reduced update-manifest revalidation from six hours to five minutes, shortened failure retry, and sent no-cache headers when checking the latest GitHub release.
+
 ## [1.0.65] - 2026-12-08
 
 ### ARM64-only direct installer and safe in-app updates

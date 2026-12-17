@@ -42,8 +42,8 @@ object AppUpdateManager {
     private const val KEY_LAST_ATTEMPT = "last_attempt_at"
     private const val KEY_LAST_SUCCESS = "last_success_at"
     private const val KEY_CACHED_MANIFEST = "manifest"
-    private const val UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000
-    private const val FAILED_CHECK_RETRY_MS = 10L * 60 * 1000
+    private const val UPDATE_CHECK_INTERVAL_MS = 5L * 60 * 1000
+    private const val FAILED_CHECK_RETRY_MS = 2L * 60 * 1000
 
     private val _updateInfo = MutableStateFlow<AppUpdateInfo?>(null)
     private val updateCheckMutex = Mutex()
@@ -83,6 +83,8 @@ object AppUpdateManager {
                 connectTimeout = 8000
                 readTimeout = 8000
                 setRequestProperty("Accept", "application/json")
+                setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                setRequestProperty("Pragma", "no-cache")
                 setRequestProperty("User-Agent", "ByMeVPN-Android")
             }
             connection = activeConnection

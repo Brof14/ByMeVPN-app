@@ -92,6 +92,39 @@ class AppUpdateManifestTest {
     }
 
     @Test
+    fun acceptsVersion013FromAndroid75ReleaseManifest() {
+        val url = "https://github.com/Brof14/ByMeVPN-app/releases/download/android-75/ByMeVPN.apk"
+        val manifest = """
+            {
+              "version_code": 75,
+              "version_name": "0.0.13",
+              "download_url": "$url",
+              "sha256": "$checksum",
+              "abi_downloads": {
+                "arm64-v8a": {
+                  "download_url": "$url",
+                  "sha256": "$checksum"
+                }
+              },
+              "release_notes": "Winter redesign and update check improvements"
+            }
+        """.trimIndent()
+
+        val update = parseUpdateManifest(
+            manifest,
+            currentVersionCode = 74,
+            currentVersion = "0.0.12",
+            expectedHost = "github.com",
+            supportedAbis = listOf("arm64-v8a", "armeabi-v7a")
+        )
+
+        assertNotNull(update)
+        assertEquals("0.0.13", update?.latestVersion)
+        assertEquals(75L, update?.versionCode)
+        assertEquals(url, update?.downloadUrl)
+    }
+
+    @Test
     fun arm64DeviceSelectsTheCompactArm64ReleaseAsset() {
         val arm64Url = "https://github.com/Brof14/ByMeVPN-app/releases/download/v1.0.65/ByMeVPN-v1.0.65-arm64-v8a.apk"
         val manifest = """
