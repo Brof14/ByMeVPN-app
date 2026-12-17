@@ -1083,7 +1083,7 @@ private fun HomeBottomDock(
                     if (isConnected) AppColors.BorderActiveGreen else AppColors.BorderDefault,
                     RoundedCornerShape(20.dp)
                 )
-.winterGarlandTrim()
+                .winterGarlandTrim()
                 .clickable(onClick = if (currentServer == null) onRefreshServers else onServerSelectClick)
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
