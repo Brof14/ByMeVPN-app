@@ -117,7 +117,7 @@ fun WhitelistScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "\${pack.gigabytes} \${if (isRu) "ГБ" else "GB"}",
+                                text = "${pack.gigabytes} ${if (isRu) "ГБ" else "GB"}",
                                 color = AppColors.TextPrimary,
                                 fontSize = 21.sp,
                                 fontWeight = FontWeight.Bold
@@ -125,15 +125,15 @@ fun WhitelistScreen(
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 text = t(
-                                    "\${pack.pricePerGb} ₽ за 1 ГБ",
-                                    "\${pack.priceRub.toDouble() / pack.gigabytes} RUB per GB"
+                                    "${pack.pricePerGb} ₽ за 1 ГБ",
+                                    "${pack.priceRub.toDouble() / pack.gigabytes} RUB per GB"
                                 ),
                                 color = AppColors.TextSecondary,
                                 fontSize = 11.5.sp
                             )
                         }
                         Text(
-                            text = if (isRu) "\${pack.priceRub} ₽" else "\${pack.priceRub} RUB",
+                            text = if (isRu) "${pack.priceRub} ₽" else "${pack.priceRub} RUB",
                             color = AppColors.TextPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
