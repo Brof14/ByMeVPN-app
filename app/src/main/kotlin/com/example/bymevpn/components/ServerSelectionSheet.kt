@@ -331,10 +331,12 @@ fun ServerSelectionSheet(
                 items(servers, key = { it.id }) { server ->
                     val isSelected = !isAutoSelected && selectedServer?.id == server.id
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(72.dp)
+                    WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(6.dp)
+                                .height(72.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (isSelected) AppColors.BgSurfaceElevated else AppColors.BgSurface)
                             .border(
@@ -457,6 +459,7 @@ fun ServerSelectionSheet(
                                 CheckmarkIcon(color = AppColors.BrandMintDark, size = 13.dp)
                             }
                         }
+                    }
                     }
                 }
             }
