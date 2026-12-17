@@ -252,6 +252,7 @@ fun AccountScreen(
                         Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(6.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(AppGradients.ActivePlanCard)
                             .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
@@ -347,6 +348,7 @@ fun AccountScreen(
                         Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(6.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(AppGradients.AccentCard)
                             .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
