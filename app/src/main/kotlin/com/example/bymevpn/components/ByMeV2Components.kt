@@ -84,19 +84,11 @@ fun ByMeTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ShieldLogo(size = 46.dp)
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(0.dp)
-                ) {
-                    WinterBrandWordmark(
-                        fontSize = 26.sp,
-                        accentFontSize = 26.sp
-                    )
-                    WinterGarland(
-                        modifier = Modifier.width(142.dp).height(12.dp)
-                    )
-                }
+                ShieldLogo(size = 52.dp)
+                WinterBrandWordmark(
+                    fontSize = 28.sp,
+                    accentFontSize = 28.sp
+                )
             }
         } else {
             Row(
