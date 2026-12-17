@@ -356,7 +356,7 @@ fun AccountScreen(
                     ) {
                         Text(
                             text = if (subscription?.trialUnavailableReason == "trial_already_used")
-                                t("Пробный период использован", "Free trial already used")
+                                t("Пробный период использован", "Introductory offer used")
                             else t("Подписка не активна", "Subscription inactive"),
                             color = AppColors.TextPrimary,
                             fontSize = 22.sp,
