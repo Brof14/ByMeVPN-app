@@ -48,6 +48,7 @@ import com.example.bymevpn.components.CheckmarkIcon
 import com.example.bymevpn.components.ChevronLeftIcon
 import com.example.bymevpn.components.CreditCardIcon
 import com.example.bymevpn.components.LockIcon
+import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.data.payment.YooKassaPaymentHandler
 import com.example.bymevpn.data.payment.roundedMonthlyPrice
 import com.example.bymevpn.data.api.ByMeApiClient
@@ -342,10 +343,12 @@ fun PricingScreen(
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 68.dp)
+                        WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(6.dp)
+                                    .heightIn(min = 68.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(
                                     if (isSelected && isPopular) AppColors.BgSurfaceElevated
@@ -409,6 +412,7 @@ fun PricingScreen(
                                     }
                                 }
                             }
+                        }
                         }
 
                         if (isPopular) {
