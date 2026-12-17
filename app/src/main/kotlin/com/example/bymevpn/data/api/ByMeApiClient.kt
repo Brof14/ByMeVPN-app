@@ -357,7 +357,13 @@ class ByMeApiClient(private val context: Context) {
             // An already-confirmed account can render the authenticated /servers summary
             // immediately while the full panel subscription feed is imported. Keep the
             // first-device entitlement bootstrap and explicit refresh paths fail-closed.
-            if (shouldAwaitRefresh && !registeringDevice && !awaitSubscriptionRefresh && parsed.isNotEmpty()) {
+            if (com.example.bymevpn.data.subscription.SubscriptionFetchPolicy.canRenderEarlyApiSummary(
+                    shouldAwaitRefresh = shouldAwaitRefresh,
+                    registeringDevice = registeringDevice,
+                    forcedRefresh = awaitSubscriptionRefresh,
+                    apiNodeCount = parsed.size
+                )
+            ) {
                 val earlyServers = com.example.bymevpn.vpn.ServerListMergePolicy.chooseServers(
                     apiNodes = parsed,
                     subscriptionNodes = emptyList(),
