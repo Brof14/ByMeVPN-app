@@ -63,6 +63,7 @@ import com.example.bymevpn.components.EyeIcon
 import com.example.bymevpn.components.GoogleLogoIcon
 import com.example.bymevpn.components.LockIcon
 import com.example.bymevpn.components.MailIcon
+import com.example.bymevpn.components.TelegramAuthButton
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.AccountActionErrorMessages
@@ -261,7 +262,23 @@ fun SignInScreen(
                     letterSpacing = (-0.8).sp
                 )
 
-                Spacer(modifier = Modifier.height(if (compactScreen) 22.dp else 28.dp))
+                Spacer(modifier = Modifier.height(if (compactScreen) 20.dp else 24.dp))
+                TelegramAuthButton(isRu = isRu, onSuccess = onSignInSuccess)
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = AppColors.BorderSubtle, thickness = 1.dp)
+                    Text(
+                        text = if (isRu) "или по email" else "or use email",
+                        color = AppColors.TextMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    HorizontalDivider(modifier = Modifier.weight(1f), color = AppColors.BorderSubtle, thickness = 1.dp)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
 
                 ExactInputField(
                     value = email,
