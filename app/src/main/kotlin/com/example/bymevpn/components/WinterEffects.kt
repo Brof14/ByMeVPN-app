@@ -713,7 +713,8 @@ private fun WinterFlybyScene(
 }
 
 private fun DrawScope.drawWinterConvoy(progress: Float) {
-    val scale = minOf(size.height / 84f, size.width / 250f).coerceIn(0.58f, 1.12f)
+    val fitScale = minOf(size.height / (84f * density), size.width / (250f * density)).coerceIn(0.58f, 1.12f)
+    val scale = density * fitScale
     val groundY = size.height * 0.57f + sin(progress * PI.toFloat() * 2f) * 0.9f * scale
 
     // Two clear, continuous reins run from the sleigh to the nearest harness.
