@@ -68,7 +68,6 @@ fun WhitelistScreen(
     var packages by remember { mutableStateOf<List<WhitelistPackageItem>>(emptyList()) }
     var purchaseEnabled by remember { mutableStateOf(false) }
     var selectedPackage by rememberSaveable { mutableStateOf(20) }
-    var selectedProvider by rememberSaveable { mutableStateOf("yookassa") }
     var isLoading by remember { mutableStateOf(true) }
     var isPaying by remember { mutableStateOf(false) }
     var isCheckingPayment by remember { mutableStateOf(false) }
@@ -183,39 +182,6 @@ fun WhitelistScreen(
                 }
             }
 
-            Text(
-                text = t("Способ оплаты", "Payment method"),
-                color = AppColors.TextKicker,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("yookassa" to "ЮKassa", "crypto" to "CryptoBot").forEach { (provider, label) ->
-                    val selected = selectedProvider == provider
-                    Text(
-                        text = label,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(if (selected) AppColors.BgSurfaceElevated else AppColors.BgSurface)
-                            .border(
-                                1.dp,
-                                if (selected) AppColors.SkyBlue else AppColors.BorderDefault,
-                                RoundedCornerShape(13.dp)
-                            )
-                            .clickable(enabled = !isPaying && activeOrderId == null) {
-                                selectedProvider = provider
-                                pendingRequestId = UUID.randomUUID().toString()
-                            }
-                            .padding(vertical = 13.dp),
-                        color = if (selected) AppColors.TextPrimary else AppColors.TextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
             if (!hasActivePlan) {
                 Text(
                     text = t(
@@ -260,7 +226,7 @@ fun WhitelistScreen(
                             error = null
                             try {
                                 val invoice = withContext(Dispatchers.IO) {
-                                    api.createWhitelistPayment(selectedPackage, selectedProvider, pendingRequestId)
+                                    api.createWhitelistPayment(selectedPackage, "yookassa", pendingRequestId)
                                 }
                                 activeOrderId = invoice.orderId
                                 activePaymentUrl = invoice.paymentUrl
