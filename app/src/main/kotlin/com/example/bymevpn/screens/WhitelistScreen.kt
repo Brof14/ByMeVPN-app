@@ -128,6 +128,11 @@ fun WhitelistScreen(
                 fontSize = 13.sp,
                 lineHeight = 19.sp
             )
+            Text(
+                text = t("Оплата напрямую через ЮKassa.", "Direct payment through YooKassa."),
+                color = AppColors.TextMuted,
+                fontSize = 11.5.sp
+            )
 
             if (isLoading) {
                 CircularProgressIndicator(
