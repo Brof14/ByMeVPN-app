@@ -87,14 +87,14 @@ private val FAQ_ITEMS: List<FaqItem> by lazy {
         FaqItem(
             "Как включить пробный период?",
             "How do I get the introductory offer?",
-            "Нажмите «7 дней за 10 ₽» в приложении и перейдите в Telegram-бот. Там можно выбрать способ оплаты. Пробный тариф доступен один раз на аккаунт.",
-            "Tap the 7-day offer for 10 RUB in the app and continue to the Telegram bot to choose a payment method. The introductory offer is available once per account."
+            "Нажмите «7 дней за 10 ₽» в приложении, проверьте условия дальнейших списаний и завершите оплату на защищённой странице ЮKassa. Доступ включится после подтверждения платежа. Предложение доступно один раз на аккаунт.",
+            "Tap the 7-day offer for 10 RUB in the app, review any future billing terms, and complete payment on the secure YooKassa page. Access starts after the payment is confirmed. The offer is available once per account."
         ),
         FaqItem(
             "Не получается войти",
             "I can't sign in",
-            "Войдите тем же способом, которым регистрировались. Для прежнего аккаунта выберите вход через Telegram на экране авторизации.",
-            "Use the same sign-in method you registered with. For an earlier Telegram account, choose Telegram sign-in on the auth screen."
+            "Войдите тем же способом, которым регистрировались. Доступ, оформленный через прежний Telegram-аккаунт, пока нельзя автоматически перенести: напишите на support@bymevpn.com.",
+            "Use the same sign-in method you registered with. Access linked to an older Telegram account cannot yet be migrated automatically; contact support@bymevpn.com."
         )
     )
 }
