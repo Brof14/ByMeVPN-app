@@ -41,7 +41,7 @@ object SubscriptionReminderPolicy {
 
     fun shouldNotify(status: SubscriptionStatus, remainingMillis: Long): Boolean =
         status.isUsable &&
-            status.autoRenew != true &&
+            (status.autoRenew != true || status.status == "grace") &&
             remainingMillis in 1L..LEAD_TIME_MILLIS
 }
 
@@ -52,7 +52,7 @@ object SubscriptionReminderScheduler {
         val workManager = WorkManager.getInstance(context.applicationContext)
         val expiryAt = status?.let(SubscriptionReminderPolicy::expiryAtMillis)
 
-        if (!enabled || expiryAt == null || status?.autoRenew == true) {
+        if (!enabled || expiryAt == null || (status?.autoRenew == true && status.status != "grace")) {
             workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
             return
         }
