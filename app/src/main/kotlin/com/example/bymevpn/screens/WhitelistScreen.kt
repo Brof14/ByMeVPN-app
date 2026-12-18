@@ -219,7 +219,7 @@ fun WhitelistScreen(
                     !hasActivePlan -> t("Выбрать основную подписку", "Choose a main subscription")
                     else -> t("Оплатить пакет", "Pay for package")
                 },
-                enabled = !isLoading && !isPaying && activeOrderId == null && packages.any { it.packageGb == selectedPackage } && (!hasActivePlan || purchaseEnabled),
+                enabled = !isLoading && !isPaying && activeOrderId == null && (!hasActivePlan || (purchaseEnabled && packages.any { it.packageGb == selectedPackage })),
                 onClick = {
                     if (!hasActivePlan) {
                         onChoosePlanClick()
