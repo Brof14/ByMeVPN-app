@@ -122,8 +122,8 @@ fun SignUpScreen(
             emailError = null
         }
 
-        if (password.length < 10) {
-            passwordError = if (isRu) "Пароль должен содержать от 10 символов" else "Password must be at least 10 characters"
+        if (password.length !in 10..128) {
+            passwordError = if (isRu) "Пароль должен содержать от 10 до 128 символов" else "Password must contain 10 to 128 characters"
             valid = false
         } else {
             passwordError = null
