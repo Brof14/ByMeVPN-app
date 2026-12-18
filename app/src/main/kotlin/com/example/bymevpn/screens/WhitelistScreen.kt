@@ -42,7 +42,6 @@ import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.api.WhitelistPackageItem
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.theme.AppColors
-import com.example.bymevpn.theme.AppGradients
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +61,6 @@ fun WhitelistScreen(
     val t: (String, String) -> String = { ru, en -> if (isRu) ru else en }
     val subManager = remember { SubscriptionManager.getInstance(context) }
     val subscription by subManager.subscriptionStatus.collectAsState()
-    val isChecking by subManager.isSyncing.collectAsState()
     val api = remember(context) { ByMeApiClient(context) }
 
     var packages by remember { mutableStateOf<List<WhitelistPackageItem>>(emptyList()) }
