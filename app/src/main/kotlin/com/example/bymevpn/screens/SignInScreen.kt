@@ -97,6 +97,7 @@ fun SignInScreen(
     var authError by remember { mutableStateOf<String?>(null) }
     var isEmailLoading by remember { mutableStateOf(false) }
     var isGoogleLoading by remember { mutableStateOf(false) }
+    var isTelegramLoading by remember { mutableStateOf(false) }
     var showPasswordReset by remember { mutableStateOf(false) }
     var resetEmail by remember { mutableStateOf("") }
     var resetPending by remember { mutableStateOf(false) }
@@ -226,7 +227,7 @@ fun SignInScreen(
 
 
 
-    val anyLoading = isEmailLoading || isGoogleLoading
+    val anyLoading = isEmailLoading || isGoogleLoading || isTelegramLoading
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -263,7 +264,12 @@ fun SignInScreen(
                 )
 
                 Spacer(modifier = Modifier.height(if (compactScreen) 20.dp else 24.dp))
-                TelegramAuthButton(isRu = isRu, onSuccess = onSignInSuccess)
+                TelegramAuthButton(
+                    isRu = isRu,
+                    onSuccess = onSignInSuccess,
+                    enabled = !anyLoading,
+                    onAuthStateChanged = { isTelegramLoading = it }
+                )
                 Text(
                     text = if (isRu) "Подписка из Telegram-бота привязана к Telegram ID. Для неё входите через Telegram."
                     else "Subscriptions bought in the Telegram bot are linked to your Telegram ID. Use Telegram to access them.",
