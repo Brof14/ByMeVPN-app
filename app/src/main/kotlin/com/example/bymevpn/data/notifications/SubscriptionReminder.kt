@@ -25,6 +25,7 @@ import com.example.bymevpn.data.settings.SettingsRepository
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 
 object SubscriptionReminderPolicy {
     const val LEAD_TIME_MILLIS = 24L * 60L * 60L * 1000L
@@ -103,6 +104,11 @@ class SubscriptionReminderWorker(
         }
 
         val expiryAt = SubscriptionReminderPolicy.expiryAtMillis(status) ?: return Result.success()
+        val expectedExpiry = inputData.getLong(KEY_EXPECTED_EXPIRY, 0L)
+        if (expectedExpiry > 0L && expectedExpiry != expiryAt) {
+            SubscriptionReminderScheduler.sync(applicationContext, status, enabled = true)
+            return Result.success()
+        }
         val now = System.currentTimeMillis()
         val remaining = expiryAt - now
 
