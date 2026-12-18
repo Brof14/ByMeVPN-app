@@ -77,6 +77,9 @@ import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.components.WinterHomeFlyby
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
+import com.example.bymevpn.data.notifications.SubscriptionReminderScheduler
+import com.example.bymevpn.data.settings.AppSettings
+import com.example.bymevpn.data.settings.SettingsRepository
 import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.api.ServerNode
 import com.example.bymevpn.data.storage.SecureTokenStorage
@@ -128,6 +131,7 @@ fun HomeScreen(
     val isCheckingSubscription by subManager.isSyncing.collectAsState()
     val lastSubscriptionRefreshError by subManager.lastRefreshError.collectAsState()
     val currentUser by AccountRepository.currentUser.collectAsState()
+    val appSettings by SettingsRepository.getInstance(context).settingsFlow.collectAsState(initial = AppSettings())
     val subscriptionNowMs = remember(subscription) { System.currentTimeMillis() }
     val subscriptionUnknown = SubscriptionPresentationPolicy.isUnknown(subscription)
     val hasPlan = subscription?.let { it.isActive && !it.knownExpiryReached(subscriptionNowMs) } == true
@@ -146,6 +150,21 @@ fun HomeScreen(
         if (subscription?.isUsable != true || !subManager.canConnect()) {
             subManager.refreshStatus(forceBackend = true)
         }
+    }
+
+    LaunchedEffect(
+        currentUser?.id,
+        subscription?.status,
+        subscription?.secondsRemaining,
+        subscription?.lastFetchedAt,
+        subscription?.autoRenew,
+        appSettings.subscriptionReminders
+    ) {
+        SubscriptionReminderScheduler.sync(
+            context = context,
+            status = subscription,
+            enabled = currentUser != null && appSettings.subscriptionReminders
+        )
     }
 
     var showServerSheet by remember { mutableStateOf(false) }
