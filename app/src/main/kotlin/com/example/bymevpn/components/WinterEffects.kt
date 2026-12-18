@@ -610,10 +610,10 @@ fun WinterHomeFlyby(
     WinterFlybyScene(modifier = modifier, captions = captions)
 }
 
-@Composable
 private const val WINTER_FLYBY_INTERVAL_MS = 30_000L
 private const val WINTER_FLYBY_DURATION_MS = 8_000
 
+@Composable
 private fun WinterFlybyScene(
     modifier: Modifier,
     captions: List<String>
