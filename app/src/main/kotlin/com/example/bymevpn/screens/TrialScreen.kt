@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +70,7 @@ fun TrialScreen(
     var checkoutEnabled by remember { mutableStateOf(false) }
 
     var selectedProvider by remember { mutableStateOf("yookassa") }
+    var autoRenewConsent by remember { mutableStateOf(false) }
     var isPaying by remember { mutableStateOf(false) }
     var paymentStarted by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -194,7 +195,10 @@ fun TrialScreen(
                                     if (selected) AppColors.SkyBlue else AppColors.BorderDefault,
                                     RoundedCornerShape(13.dp)
                                 )
-                                .clickable(enabled = !isPaying) { selectedProvider = provider }
+                                .clickable(enabled = !isPaying) {
+                                    selectedProvider = provider
+                                    autoRenewConsent = false
+                                }
                                 .padding(vertical = 13.dp),
                             color = if (selected) AppColors.TextPrimary else AppColors.TextSecondary,
                             fontSize = 13.sp,
@@ -202,6 +206,36 @@ fun TrialScreen(
                             textAlign = TextAlign.Center
                         )
                     }
+                }
+                if (selectedProvider == "yookassa") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AppColors.BgSurface)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = autoRenewConsent,
+                            onCheckedChange = { autoRenewConsent = it }
+                        )
+                        Text(
+                            text = t(
+                                "Согласен на автопродление: 119 ₽ за каждые следующие 30 дней. Отключить можно в настройках подписки.",
+                                "I agree to auto-renewal at 119 RUB every following 30 days. It can be cancelled in subscription settings."
+                            ),
+                            color = AppColors.TextSecondary,
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp
+                        )
+                    }
+                } else {
+                    Text(
+                        text = t("Разовая оплата без автопродления.", "One-time payment without auto-renewal."),
+                        color = AppColors.TextMuted,
+                        fontSize = 11.5.sp
+                    )
                 }
             }
 
@@ -220,14 +254,14 @@ fun TrialScreen(
                     ByMePrimaryButton(
                         text = if (isPaying) t("Создаём счёт…", "Preparing payment…")
                         else t("Оплатить 10 ₽", "Pay 10 RUB"),
-                        enabled = !isPaying && !checking,
+                        enabled = !isPaying && !checking && (selectedProvider != "yookassa" || autoRenewConsent),
                         onClick = {
                             scope.launch {
                                 isPaying = true
                                 error = null
                                 try {
                                     val checkout = withContext(Dispatchers.IO) {
-                                        api.createPaidTrialPayment(selectedProvider)
+                                        api.createPaidTrialPayment(selectedProvider, autoRenewConsent)
                                     }
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(checkout.paymentUrl))
