@@ -647,10 +647,12 @@ private fun WinterFlybyScene(
             visible = false
             flight.snapTo(0f)
         } else {
+            var firstPass = true
             while (true) {
-                // Starts are exactly 30 seconds apart. The coroutine is cancelled
-                // on pause/stop, so neither the timer nor the drawing runs in background.
-                delay(WINTER_FLYBY_INTERVAL_MS)
+                // Start-to-start cadence is 30 seconds, including the 8-second crossing.
+                // The coroutine is cancelled on pause/stop; no timer or drawing runs in background.
+                delay(if (firstPass) WINTER_FLYBY_INTERVAL_MS else WINTER_FLYBY_INTERVAL_MS - WINTER_FLYBY_DURATION_MS)
+                firstPass = false
                 flight.snapTo(0f)
                 visible = true
                 flight.animateTo(
