@@ -14,14 +14,14 @@ internal object VpnConnectionErrorMapper {
         if (isRussian) {
             when {
                 accessActive -> "Подписка активна, но сервер пока не подтвердил доступ. Обновите статус подписки и список серверов."
-                trialAvailable -> "Оформите предложение «7 дней за 10 ₽» на главном экране через Telegram-бот."
+                trialAvailable -> "Оформите предложение «7 дней за 10 ₽» на главном экране в приложении."
                 externalCheckoutEnabled -> "Для подключения нужна активная подписка. Выберите тариф в приложении."
                 else -> "Для подключения нужна активная подписка. Проверьте статус аккаунта в разделе «Аккаунт»."
             }
         } else {
             when {
                 accessActive -> "Your subscription is active, but server access is not confirmed yet. Refresh your subscription and server list."
-                trialAvailable -> "Choose the 7-day offer for 10 RUB on Home and complete checkout in the Telegram bot before connecting."
+                trialAvailable -> "Choose the 7-day offer for 10 RUB on Home and complete in-app checkout before connecting."
                 externalCheckoutEnabled -> "An active subscription is required to connect. Choose a plan in the app."
                 else -> "An active subscription is required to connect. Check your account status in Account."
             }

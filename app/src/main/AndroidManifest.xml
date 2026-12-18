@@ -45,7 +45,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- Deep Link Handler for 3x-ui / Happ subscriptions & Telegram login -->
+            <!-- Import links for 3x-ui / Happ subscriptions and payment callbacks -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -56,13 +56,13 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="bymevpn" android:host="login" />
+                <data android:scheme="bymevpn" android:host="payment" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="bymevpn" android:host="payment" />
+                <data android:scheme="bymevpn" android:host="whitelist-payment" />
             </intent-filter>
         </activity>
 

@@ -1,7 +1,5 @@
 package com.example.bymevpn.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -365,9 +363,9 @@ fun DevicesScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = if (isRu) {
-                                "Расширить лимит до 5 или 10 устройств с перерасчётом за остаток срока можно в Telegram-боте."
+                                "Лимит можно увеличить, выбрав тариф на 5 или 10 устройств в приложении."
                             } else {
-                                "Upgrade to 5 or 10 devices with prorated pricing in our Telegram bot."
+                                "Choose a 5- or 10-device plan in the app to increase your limit."
                             },
                             color = AppColors.TextSecondary,
                             fontSize = 13.sp,
@@ -375,18 +373,8 @@ fun DevicesScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                         ByMePrimaryButton(
-                            text = if (isRu) "Увеличить лимит в Telegram" else "Upgrade devices in Telegram",
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/ByMeVPNbot"))
-                                runCatching { context.startActivity(intent) }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        if (isRu) "Не удалось открыть Telegram. Найдите @ByMeVPNbot."
-                                        else "Could not open Telegram. Search for @ByMeVPNbot.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
+                            text = if (isRu) "Выбрать тариф" else "Choose a plan",
+                            onClick = { onNavigateToPricing(5) }
                         )
                     }
                     Spacer(Modifier.height(12.dp))

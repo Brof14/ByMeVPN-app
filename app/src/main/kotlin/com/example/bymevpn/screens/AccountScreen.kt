@@ -367,11 +367,11 @@ fun AccountScreen(
 
                         Text(
                             text = when {
-                                offerTrial -> t("7 дней за 10 ₽. Оформление и выбор способа оплаты проходят в Telegram-боте.", "7 days for 10 RUB. Complete checkout and choose a payment method in the Telegram bot.")
+                                offerTrial -> t("7 дней за 10 ₽. Оформление и оплата проходят в приложении.", "7 days for 10 RUB. Checkout and payment are completed in the app.")
                                 subscription?.trialUnavailableReason == "trial_activation_pending" -> t("Активация проверяется. Обновите данные позже.", "Activation is being checked. Refresh your account later.")
                                 subscription?.trialUnavailableReason in setOf("eligibility_check_unavailable", "device_confirmation_required", "subscription_check_unavailable") -> t("Не удалось проверить доступность предложения.", "Could not check offer availability.")
                                 BuildConfig.EXTERNAL_CHECKOUT_ENABLED -> t("Выберите тариф, чтобы подключиться к ByMeVPN.", "Choose a plan to connect to ByMeVPN.")
-                                else -> t("Активной подписки пока нет. Обновите статус или выберите тариф в Telegram-боте.", "No active subscription. Refresh your status or choose a plan in the Telegram bot.")
+                                else -> t("Активной подписки пока нет. Обновите статус или выберите тариф в приложении.", "No active subscription. Refresh your status or choose a plan in the app.")
                             },
                             color = AppColors.TextSecondary,
                             fontSize = 12.5.sp,

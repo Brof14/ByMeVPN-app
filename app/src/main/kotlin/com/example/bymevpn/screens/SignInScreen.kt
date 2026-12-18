@@ -36,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,18 +63,12 @@ import com.example.bymevpn.components.EyeIcon
 import com.example.bymevpn.components.GoogleLogoIcon
 import com.example.bymevpn.components.LockIcon
 import com.example.bymevpn.components.MailIcon
-import com.example.bymevpn.components.PaperPlaneIcon
-import com.example.bymevpn.components.TelegramSignInDialog
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.AccountActionErrorMessages
 import com.example.bymevpn.data.api.ApiConfig
 import com.example.bymevpn.data.api.ByMeApiClient
-import com.example.bymevpn.data.auth.TelegramAuthPollPolicy
-import com.example.bymevpn.data.auth.TelegramLinkOpener
 import com.example.bymevpn.theme.AppColors
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val EMAIL_REGEX = Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
@@ -103,30 +96,17 @@ fun SignInScreen(
     var authError by remember { mutableStateOf<String?>(null) }
     var isEmailLoading by remember { mutableStateOf(false) }
     var isGoogleLoading by remember { mutableStateOf(false) }
-    var isTelegramLoading by remember { mutableStateOf(false) }
     var showPasswordReset by remember { mutableStateOf(false) }
     var resetEmail by remember { mutableStateOf("") }
     var resetPending by remember { mutableStateOf(false) }
     var resetSent by remember { mutableStateOf(false) }
     var resetError by remember { mutableStateOf<String?>(null) }
-    var telegramLoginJob by remember { mutableStateOf<Job?>(null) }
-    var telegramStatusText by remember { mutableStateOf<String?>(null) }
-    var telegramBotUrl by remember { mutableStateOf<String?>(null) }
-    var telegramWaitSeconds by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         AccountRepository.prefetchGoogleSignInNonce(context)
     }
 
-    LaunchedEffect(isTelegramLoading) {
-        if (isTelegramLoading) {
-            telegramWaitSeconds = 0
-            while (isTelegramLoading) {
-                delay(1000)
-                telegramWaitSeconds += 1
-            }
-        }
-    }
+
 
     fun submitLogin() {
         focusManager.clearFocus()
@@ -180,65 +160,7 @@ fun SignInScreen(
         }
     }
 
-    fun startTelegramSignIn() {
-        focusManager.clearFocus()
-        isTelegramLoading = true
-        authError = null
-        telegramStatusText = if (isRu) "Открываем Telegram..." else "Opening Telegram..."
-        telegramLoginJob = scope.launch {
-            val sessionRes = AccountRepository.createTelegramAuthSession(context)
-            if (sessionRes.isSuccess) {
-                val session = sessionRes.getOrThrow()
-                if (!TelegramLinkOpener.open(context, session.botUrl)) {
-                    isTelegramLoading = false
-                    telegramStatusText = null
-                    authError = if (isRu) "Не удалось открыть Telegram. Попробуйте ещё раз." else "Could not open Telegram. Please try again."
-                    return@launch
-                }
-                telegramBotUrl = session.botUrl
-                telegramStatusText = if (isRu) "Ожидаем подтверждение в боте…" else "Waiting for confirmation in the bot…"
 
-                var confirmed = false
-                var transientFailures = 0
-                var checkError: Throwable? = null
-                for (attempt in 1..TelegramAuthPollPolicy.MAX_POLL_ATTEMPTS) {
-                    val checkRes = AccountRepository.checkTelegramAuthSession(context, session.sessionToken)
-                    if (checkRes.isSuccess && checkRes.getOrNull() != null) {
-                        confirmed = true
-                        break
-                    }
-                    val error = checkRes.exceptionOrNull()
-                    if (error != null) {
-                        if (TelegramAuthPollPolicy.shouldRetry(error, transientFailures)) {
-                            transientFailures++
-                            delay(TelegramAuthPollPolicy.POLL_INTERVAL_MS)
-                            continue
-                        }
-                        checkError = error
-                        break
-                    }
-                    if (attempt % 10 == 0) {
-                        telegramStatusText = if (isRu) "Всё ещё ждём подтверждение в боте…" else "Still waiting for the bot confirmation…"
-                    }
-                    delay(TelegramAuthPollPolicy.POLL_INTERVAL_MS)
-                }
-                isTelegramLoading = false
-                telegramStatusText = null
-                telegramBotUrl = null
-                if (confirmed) {
-                    onSignInSuccess()
-                } else if (checkError != null) {
-                    authError = AccountActionErrorMessages.telegramSignInCheck(checkError, isRu)
-                } else {
-                    authError = if (isRu) "Подтверждение не получено. Начните вход заново и нажмите «Старт» в боте." else "Confirmation was not received. Start again and tap Start in the bot."
-                }
-            } else {
-                isTelegramLoading = false
-                telegramStatusText = null
-                authError = AccountActionErrorMessages.telegramSignInStart(sessionRes.exceptionOrNull(), isRu)
-            }
-        }
-    }
 
     if (showPasswordReset) {
         AlertDialog(
@@ -301,24 +223,9 @@ fun SignInScreen(
         )
     }
 
-    if (isTelegramLoading) {
-        TelegramSignInDialog(
-            isRu = isRu,
-            statusText = telegramStatusText,
-            waitSeconds = telegramWaitSeconds,
-            onOpenTelegramAgain = {
-                telegramBotUrl?.let { TelegramLinkOpener.open(context, it) }
-            },
-            onCancel = {
-                telegramLoginJob?.cancel()
-                isTelegramLoading = false
-                telegramStatusText = null
-                telegramBotUrl = null
-            }
-        )
-    }
 
-    val anyLoading = isEmailLoading || isGoogleLoading || isTelegramLoading
+
+    val anyLoading = isEmailLoading || isGoogleLoading
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -502,6 +409,7 @@ fun SignInScreen(
 
                 Spacer(modifier = Modifier.height(if (compactScreen) 22.dp else 28.dp))
 
+                if (ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -525,7 +433,7 @@ fun SignInScreen(
                     if (ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxWidth()
                                 .height(58.dp)
                                 .clip(RoundedCornerShape(17.dp))
                                 .background(AppColors.BgSurface)
@@ -558,41 +466,9 @@ fun SignInScreen(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(58.dp)
-                            .clip(RoundedCornerShape(17.dp))
-                            .background(AppColors.BgSurface)
-                            .border(1.dp, AppColors.BorderDefault, RoundedCornerShape(13.dp))
-                            .clickable(enabled = !anyLoading) { startTelegramSignIn() }
-                            .testTag("telegram_login_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isTelegramLoading) {
-                            CircularProgressIndicator(
-                                color = AppColors.SkyBlue,
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                PaperPlaneIcon(color = AppColors.TelegramBlue, size = 23.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Telegram",
-                                    color = AppColors.TextPrimary,
-                                    fontSize = 16.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
                 }
 
+                }
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Row(

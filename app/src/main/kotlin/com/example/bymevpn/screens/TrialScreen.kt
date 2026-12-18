@@ -43,6 +43,8 @@ import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.data.subscription.TrialActivationPolicy
+import com.example.bymevpn.data.storage.SecureTokenStorage
+import com.example.bymevpn.vpn.VpnManager
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.AppGradients
 import kotlinx.coroutines.CancellationException
@@ -225,6 +227,20 @@ fun TrialScreen(
                                     val checkout = withContext(Dispatchers.IO) {
                                         api.createPaidTrialPayment("yookassa", autoRenewConsent)
                                     }
+                                    val invoiceId = checkout.invoiceId
+                                        ?.takeIf { it.isNotBlank() }
+                                        ?: throw IllegalStateException(
+                                            t(
+                                                "Сервер не вернул номер платежа. Оплата не запускалась.",
+                                                "The server did not return a payment reference. Checkout was not opened."
+                                            )
+                                        )
+                                    SecureTokenStorage.getInstance(context).savePendingPayment(
+                                        "paid_trial",
+                                        7,
+                                        invoiceId,
+                                        checkout.provider
+                                    )
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(checkout.paymentUrl))
                                     )
@@ -266,6 +282,8 @@ fun TrialScreen(
                                 scope.launch {
                                     val refreshed = subManager.refreshStatus(forceBackend = true)
                                     if (refreshed.getOrNull()?.isUsable == true) {
+                                        SecureTokenStorage.getInstance(context).clearPendingPayment()
+                                        VpnManager.getInstance(context).loadServers()
                                         paymentStarted = false
                                     }
                                 }

@@ -168,14 +168,14 @@ private fun LegalDocumentDialog(
                         )
 
                         val dataBodyRu = buildString {
-                            append("• Учётная запись: адрес электронной почты (или Google / Telegram ID) для входа и синхронизации доступа.\n")
+                            append("• Учётная запись: адрес электронной почты (или Google ID) для входа и синхронизации доступа.\n")
                             append("• Подписка: срок действия и количество активных устройств по условиям вашего аккаунта.")
                             if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                                 append("\n• Платежи: обрабатываются ЮKassa. Приложение не хранит реквизиты банковских карт.")
                             }
                         }
                         val dataBodyEn = buildString {
-                            append("• Account: email address (or Google / Telegram ID) for sign-in and access sync.\n")
+                            append("• Account: email address (or Google account identifier) for sign-in and access sync.\n")
                             append("• Subscription: validity period and active device limits for your account.")
                             if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                                 append("\n• Payments: processed by YooKassa. The app does not store card numbers.")

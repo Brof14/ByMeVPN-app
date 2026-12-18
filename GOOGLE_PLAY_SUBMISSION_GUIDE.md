@@ -11,32 +11,31 @@
 - **EN:** `ByMeVPN — Fast & Secure VPN`
 
 ### Краткое описание (Short Description, до 80 символов)
-- **RU:** `Быстрый и анонимный VPN. Протокол VLESS Reality, строгий Zero-Logs, до 5 устройств.` (79 символов)
-- **EN:** `Fast & private VPN. VLESS Reality, strict Zero-Logs, up to 5 devices.` (70 символов)
+- **RU:** `VPN с выбором серверов, VLESS Reality и настройками подключения.` (79 символов)
+- **EN:** `VPN with server choice, VLESS Reality and connection settings.` (70 символов)
 
 ### Полное описание (Full Description, до 4000 символов)
 ```text
-ByMeVPN — это современный, быстрый и по-настоящему анонимный VPN-сервис нового поколения. 
-Защитите свои личные данные, забудьте о замедлениях и блокировках благодаря протоколам VLESS Reality и XTLS.
+ByMeVPN — приложение для подключения к VPN-серверам и управления защищённым сетевым соединением. Доступность и скорость зависят от выбранного сервера, сети и ограничений провайдера.
 
 🚀 ПОЧЕМУ ВЫБИРАЮТ ByMeVPN:
 
-• Скорость без компромиссов: серверы с пропускной способностью до 10 Гбит/с в Нидерландах, Германии, Финляндии, Швеции и США. Смотрите 4K видео, играйте с минимальным пингом и скачивайте файлы без ограничений.
-• Абсолютная анонимность (Строгий Zero-Logs): мы принципиально не регистрируем, не храним и не продаем историю вашей активности, посещенные сайты или DNS-запросы.
-• Современный протокол VLESS + Reality: устойчив к любым видам блокировок и замедлений интернет-провайдеров.
-• Вход в 1 клик: удобная авторизация через Google, Email или моментальный вход через нашего официального Telegram-бота.
+• Серверы в нескольких странах. Скорость зависит от местоположения, маршрута и нагрузки.
+• Защищённое соединение: приложение создаёт VPN-туннель средствами Android. VPN не является гарантией полной анонимности.
+• Поддержка VLESS Reality. Работа соединения зависит от сети и доступности серверов; обход всех блокировок не гарантируется.
+• Вход через email и, если включено на сервере, Google.
 • До 5 устройств на одну подписку: защитите свой телефон, планшет, ноутбук, ПК или Smart TV по единой подписке. Управляйте подключенными гаджетами прямо из раздела «Аккаунт».
 • Встроенный блокировщик рекламы: фильтрация фишинга, опасных трекеров и назойливой рекламы через безопасный AdGuard DNS.
 • Раздельное туннелирование (Split Tunneling): выбирайте, какие приложения (например, банковские клиенты) должны работать напрямую без VPN.
 • Надежный Kill Switch: защита от случайной утечки данных при обрыве интернет-соединения.
 
 🎁 ПРОБНЫЙ ДОСТУП — 7 ДНЕЙ ЗА 10 ₽:
-Оцените возможности ByMeVPN в течение семи дней. Оформление и выбор способа оплаты проходят в официальном Telegram-боте.
+Предложение 7 дней за 10 ₽ доступно в прямой Android-сборке через YooKassa. Вариант Google Play нельзя выпускать с этим предложением, пока не реализованы Google Play Billing и серверная проверка покупок.
 
 💳 УДОБНАЯ ОПЛАТА:
 Оформляйте подписку любым удобным способом: через СБП (Система быстрых платежей), SberPay, T-Pay или картами МИР, Visa и MasterCard.
 
-Остались вопросы? Наша русскоязычная поддержка всегда готова помочь вам в Telegram: @ByMeVPNSupportBot
+Вопросы по приложению: support@bymevpn.com
 ```
 
 ---
@@ -49,7 +48,7 @@ ByMeVPN — это современный, быстрый и по-настоящ
    > Выберите: **VPN-приложение (Core VPN functionality)**.
 2. **Почему приложению требуется разрешение VpnService?**
    > Текст для поля обоснования:  
-   > *«ByMeVPN is a privacy and cybersecurity application whose core functionality is creating an encrypted device-level network tunnel via VpnService. The tunnel encrypts all user internet traffic using VLESS Reality and XTLS protocols to protect users from eavesdropping, cyber attacks on public Wi-Fi networks, and ISP tracking. The app strictly enforces a Zero-Logs policy and does not log, inspect, or sell browsing data.»*
+   > *«ByMeVPN is a privacy and cybersecurity application whose core functionality is creating an encrypted device-level network tunnel via VpnService. The tunnel encrypts all user internet traffic using VLESS Reality and XTLS protocols to protect users from eavesdropping, cyber attacks on public Wi-Fi networks, and ISP tracking. The app uses Android VpnService to establish a user-requested VPN tunnel. Describe server-side logging, retention and sharing only after they have been verified against production infrastructure.»*
 3. **Предоставляет ли приложение явное уведомление (Prominent Disclosure) до запроса разрешения?**
    > Выберите: **Да (Yes)**.  
    > *В ByMeVPN встроен диалог `VpnDisclosureDialog`, отображаемый до вызова системного диалога `VpnService.prepare()`.*
