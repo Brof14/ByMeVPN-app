@@ -484,7 +484,8 @@ fun MainAppNav() {
                     onBackClick = { navController.popBackStack() },
                     onNavigateToHome = { navigateTab(AppRoute.Home) },
                     onNavigateToSettings = { navigateTab(AppRoute.Settings) },
-                    onNavigateToAccount = { navigateTab(AppRoute.Account) }
+                    onNavigateToAccount = { navigateTab(AppRoute.Account) },
+                    onNavigateToPricing = { devices -> navigate(AppRoute.Pricing.replace("{deviceCount}", devices.toString())) }
                 )
         }
         composable(
