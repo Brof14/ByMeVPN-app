@@ -151,23 +151,23 @@ fun WhitelistScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "\${pack.packageGb} \${if (isRu) "ГБ" else "GB"}",
+                                text = "${pack.packageGb} ${if (isRu) "ГБ" else "GB"}",
                                 color = AppColors.TextPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = if (isRu) {
-                                    "\${"%.2f".format(pack.priceRub.toDouble() / pack.packageGb).replace('.', ',')} ₽ за 1 ГБ"
+                                    "${"%.2f".format(pack.priceRub.toDouble() / pack.packageGb).replace('.', ',')} ₽ за 1 ГБ"
                                 } else {
-                                    "\${"%.2f".format(pack.priceRub.toDouble() / pack.packageGb)} RUB per GB"
+                                    "${"%.2f".format(pack.priceRub.toDouble() / pack.packageGb)} RUB per GB"
                                 },
                                 color = AppColors.TextSecondary,
                                 fontSize = 11.5.sp
                             )
                         }
                         Text(
-                            text = "\${pack.priceRub} ₽",
+                            text = "${pack.priceRub} ₽",
                             color = AppColors.TextPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
