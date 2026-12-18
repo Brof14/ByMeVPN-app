@@ -51,6 +51,9 @@ object AccountRepository {
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
 
+    private val _googleSignInAvailable = MutableStateFlow<Boolean?>(null)
+    val googleSignInAvailable: StateFlow<Boolean?> = _googleSignInAvailable.asStateFlow()
+
     private val repoScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private data class GoogleNonceTicket(
         val createdAtElapsedMs: Long,
@@ -60,6 +63,24 @@ object AccountRepository {
     private var pendingGoogleNonce: GoogleNonceTicket? = null
     private var googleSignInInProgress = false
     private const val GOOGLE_NONCE_MAX_AGE_MS = 240_000L
+
+    private fun createGoogleNonceRequest(context: Context): Deferred<String> =
+        repoScope.async {
+            if (!com.example.bymevpn.data.api.ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
+                _googleSignInAvailable.value = false
+                throw ApiError("GOOGLE_AUTH_UNAVAILABLE", "Google sign-in is disabled in this app build")
+            }
+            try {
+                val nonce = ByMeApiClient(context.applicationContext).createGoogleAuthNonce()
+                _googleSignInAvailable.value = true
+                nonce
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _googleSignInAvailable.value = false
+                throw error
+            }
+        }
 
     @Volatile
     private var isInitializedFlag = false
@@ -94,9 +115,7 @@ object AccountRepository {
                 ) return@withLock
 
                 current?.request?.cancel()
-                val request = repoScope.async {
-                    ByMeApiClient(appContext).createGoogleAuthNonce()
-                }
+                val request = createGoogleNonceRequest(appContext)
                 pendingGoogleNonce = GoogleNonceTicket(now, request)
                 request.invokeOnCompletion { cause ->
                     if (cause != null) {
@@ -127,9 +146,7 @@ object AccountRepository {
                 current.request
             } else {
                 current?.request?.cancel()
-                repoScope.async {
-                    ByMeApiClient(appContext).createGoogleAuthNonce()
-                }
+                createGoogleNonceRequest(appContext)
             }
         }
         return try {
