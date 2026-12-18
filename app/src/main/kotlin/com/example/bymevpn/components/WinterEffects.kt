@@ -659,7 +659,7 @@ private fun WinterFlybyScene(
         } else {
             var firstPass = true
             while (true) {
-                // Start-to-start cadence is 30 seconds, including the 8-second crossing.
+                // Start-to-start cadence is 12 seconds, including the 8-second crossing.
                 // The coroutine is cancelled on pause/stop; no timer or drawing runs in background.
                 delay(if (firstPass) WINTER_FLYBY_INTERVAL_MS else WINTER_FLYBY_INTERVAL_MS - WINTER_FLYBY_DURATION_MS)
                 firstPass = false
@@ -1216,41 +1216,222 @@ object WinterCalendarPolicy {
 }
 
 @Composable
-fun WinterNewYearCelebration(isRussian: Boolean, year: Int, activeWindow: Boolean, modifier: Modifier = Modifier) {
+fun WinterNewYearCelebration(
+    isRussian: Boolean,
+    year: Int,
+    activeWindow: Boolean,
+    modifier: Modifier = Modifier
+) {
     val transition = rememberInfiniteTransition(label = "new-year-fireworks")
     val phase by transition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(if (activeWindow) 1_450 else 3_800, easing = LinearEasing)),
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = if (activeWindow) 1_250 else 3_800,
+                easing = LinearEasing
+            )
+        ),
         label = "firework-phase"
     )
+
     Box(
-        modifier = modifier.clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF173B35), Color(0xFF172E3C), Color(0xFF34243C))))
-            .border(1.dp, Color(0xB8E9C777), RoundedCornerShape(14.dp)),
+        modifier = modifier
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFF163B32),
+                        Color(0xFF172E3C),
+                        Color(0xFF39243A),
+                        Color(0xFF3B2A22)
+                    )
+                )
+            )
+            .border(1.dp, Color(0xD6E4BD73), RoundedCornerShape(15.dp)),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val bursts = listOf(Offset(size.width * .08f, size.height * .22f), Offset(size.width * .30f, size.height * .84f), Offset(size.width * .70f, size.height * .12f), Offset(size.width * .93f, size.height * .78f))
-            val colors = listOf(Color(0xFFFFD166), Color(0xFFFF6B75), Color(0xFF75E3AA), Color(0xFF9BD8FF))
+            val bursts = listOf(
+                Offset(size.width * 0.07f, size.height * 0.30f),
+                Offset(size.width * 0.27f, size.height * 0.86f),
+                Offset(size.width * 0.51f, size.height * 0.12f),
+                Offset(size.width * 0.74f, size.height * 0.84f),
+                Offset(size.width * 0.94f, size.height * 0.26f)
+            )
+            val colors = listOf(
+                Color(0xFFFFD166),
+                Color(0xFFFF6B75),
+                Color(0xFF75E3AA),
+                Color(0xFF9BD8FF),
+                Color(0xFFFFC58B)
+            )
+
             bursts.forEachIndexed { index, center ->
-                val progress = (phase + index * .23f) % 1f
-                val radius = size.minDimension * (.04f + progress * if (activeWindow) .28f else .19f)
-                val color = colors[index].copy(alpha = (1f - progress) * if (activeWindow) .78f else .28f)
-                repeat(10) { ray ->
-                    val angle = (2.0 * Math.PI * ray / 10.0).toFloat()
-                    val inner = Offset(center.x + kotlin.math.cos(angle) * radius * .36f, center.y + kotlin.math.sin(angle) * radius * .36f)
-                    val outer = Offset(center.x + kotlin.math.cos(angle) * radius, center.y + kotlin.math.sin(angle) * radius)
-                    drawLine(color, inner, outer, strokeWidth = 1.25.dp.toPx(), cap = StrokeCap.Round)
-                    drawCircle(color, 1.35.dp.toPx(), outer)
+                val progress = (phase + index * 0.19f) % 1f
+                val radius = size.minDimension *
+                    (0.035f + progress * if (activeWindow) 0.44f else 0.25f)
+                val intensity = if (activeWindow) 0.82f else 0.34f
+                val color = colors[index].copy(alpha = (1f - progress) * intensity)
+
+                drawCircle(
+                    color = color.copy(alpha = color.alpha * 0.14f),
+                    radius = radius * 1.35f,
+                    center = center
+                )
+                repeat(if (activeWindow) 16 else 12) { ray ->
+                    val angle = (2.0 * Math.PI * ray / (if (activeWindow) 16 else 12)).toFloat()
+                    val inner = Offset(
+                        center.x + kotlin.math.cos(angle) * radius * 0.30f,
+                        center.y + kotlin.math.sin(angle) * radius * 0.30f
+                    )
+                    val outer = Offset(
+                        center.x + kotlin.math.cos(angle) * radius,
+                        center.y + kotlin.math.sin(angle) * radius
+                    )
+                    drawLine(
+                        color,
+                        inner,
+                        outer,
+                        strokeWidth = if (activeWindow) 1.55.dp.toPx() else 1.05.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(color, if (activeWindow) 1.55.dp.toPx() else 1.1.dp.toPx(), outer)
                 }
             }
-        }
-        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(if (isRussian) "С Новым годом!" else "Happy New Year!", color = Color(0xFFFFE7B0), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(if (isRussian) "Пусть год начнётся ярко." else "Let the year start bright.", color = Color(0xFFE7F1F4), fontSize = 10.5.sp, maxLines = 1)
+
+            // Fine gold sparks travel independently from the larger bursts.
+            repeat(if (activeWindow) 28 else 12) { index ->
+                val drift = (phase + index * 0.071f) % 1f
+                val xFraction = ((index * 37 + 11) % 97) / 97f
+                val yFraction = (drift + (index % 4) * 0.13f) % 1f
+                val x = xFraction * size.width
+                val y = yFraction * size.height
+                val alpha = (1f - drift) * if (activeWindow) 0.88f else 0.35f
+                val radius = if (index % 3 == 0) 1.4.dp.toPx() else 0.8.dp.toPx()
+                drawCircle(Color(0xFFFFE6A6).copy(alpha = alpha), radius, Offset(x, y))
             }
-            Text(year.toString(), color = Color(0xFF8EF0A9), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+        }
+
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = if (isRussian) "С Новым годом!" else "Happy New Year!",
+                    color = Color(0xFFFFE7B0),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = if (activeWindow) {
+                        if (isRussian) "Пусть этот год начнётся ярко." else "Let the year begin with a little magic."
+                    } else {
+                        if (isRussian) "Спасибо, что вы с ByMeVPN." else "Thank you for being with ByMeVPN."
+                    },
+                    color = Color(0xFFE7F1F4),
+                    fontSize = 10.5.sp,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = year.toString(),
+                color = Color(0xFF8EF0A9),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
     }
 }
+
+/**
+ * Decorative, non-interactive fireworks for the first six hours of local New Year's Day.
+ * The drawing stays near the screen edges so navigation, controls and text remain unobstructed.
+ */
+@Composable
+fun WinterNewYearAtmosphereOverlay() {
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+
+    if (!WinterCalendarPolicy.isNewYearCelebrationWindow(nowMillis)) return
+
+    val transition = rememberInfiniteTransition(label = "new-year-atmosphere")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4_600, easing = LinearEasing)
+        ),
+        label = "atmosphere-phase"
+    )
+
+    Canvas(Modifier.fillMaxSize()) {
+        val minDimension = size.minDimension
+        val centers = listOf(
+            Offset(size.width * 0.055f, size.height * 0.16f),
+            Offset(size.width * 0.945f, size.height * 0.18f),
+            Offset(size.width * 0.045f, size.height * 0.82f),
+            Offset(size.width * 0.955f, size.height * 0.84f)
+        )
+        val palette = listOf(
+            Color(0xFFFFD166),
+            Color(0xFFFF7180),
+            Color(0xFF78E0A7),
+            Color(0xFF9BD8FF)
+        )
+
+        centers.forEachIndexed { index, center ->
+            val progress = (phase + index * 0.25f) % 1f
+            val radius = minDimension * (0.025f + progress * 0.145f)
+            val color = palette[index].copy(alpha = (1f - progress) * 0.56f)
+
+            drawCircle(
+                color = color.copy(alpha = color.alpha * 0.14f),
+                radius = radius * 1.45f,
+                center = center
+            )
+
+            repeat(18) { ray ->
+                val angle = (2.0 * Math.PI * ray / 18.0).toFloat()
+                val inner = Offset(
+                    center.x + kotlin.math.cos(angle) * radius * 0.28f,
+                    center.y + kotlin.math.sin(angle) * radius * 0.28f
+                )
+                val outer = Offset(
+                    center.x + kotlin.math.cos(angle) * radius,
+                    center.y + kotlin.math.sin(angle) * radius
+                )
+                drawLine(
+                    color,
+                    inner,
+                    outer,
+                    strokeWidth = 1.1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawCircle(color, 1.15.dp.toPx(), outer)
+            }
+        }
+
+        // Sparse falling sparks stay close to the left and right edges.
+        repeat(34) { index ->
+            val drift = (phase + index * 0.037f) % 1f
+            val side = if (index % 2 == 0) 0.035f else 0.965f
+            val x = size.width * (side + kotlin.math.sin(phase * 2f + index) * 0.012f)
+            val y = size.height * ((drift + (index % 5) * 0.17f) % 1f)
+            val radius = if (index % 4 == 0) 1.7.dp.toPx() else 1.0.dp.toPx()
+            val alpha = (0.18f + 0.48f * (1f - drift)).coerceIn(0f, 0.62f)
+            drawCircle(Color(0xFFFFE6A6).copy(alpha = alpha), radius, Offset(x, y))
+        }
+    }
+}
+
