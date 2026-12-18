@@ -324,9 +324,9 @@ fun AdvancedSettingsScreen(
                     ByMeSettingRow(
                         title = if (isRu) "Напоминания о подписке" else "Subscription reminders",
                         subtitle = if (isRu)
-                            "Одно тихое уведомление за сутки, если автопродление выключено"
+                            "Одно тихое уведомление за сутки, если автопродление выключено. Нужно разрешение Android."
                         else
-                            "One quiet reminder 24 hours before expiry when auto-renew is off",
+                            "One quiet reminder 24 hours before expiry when auto-renew is off. Android notification permission required.",
                         icon = { SmartphoneIcon(color = AppColors.SkyBlue, size = 20.dp) },
                         trailing = {
                             ByMeToggle(
