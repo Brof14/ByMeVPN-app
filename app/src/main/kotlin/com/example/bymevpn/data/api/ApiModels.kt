@@ -4,6 +4,12 @@ import com.example.bymevpn.data.CountryFlags
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class EmailRegistrationResult(
+    val verificationRequired: Boolean,
+    val email: String,
+    val auth: AuthResponse? = null
+)
+
 data class AuthResponse(
     val access: String,
     val refresh: String,
