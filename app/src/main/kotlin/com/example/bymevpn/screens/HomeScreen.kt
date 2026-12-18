@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -364,8 +365,10 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(AppColors.BgCanvas)
+            .clipToBounds()
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        // Fixed viewport by design: the home screen never becomes a vertical scroll container.
+        Column(modifier = Modifier.fillMaxSize().clipToBounds()) {
             ByMeTopBar(
                 title = null,
                 onHelpClick = { showFaqDialog = true },
@@ -374,7 +377,7 @@ fun HomeScreen(
 
             WinterHomeFlyby(
                 isRussian = isRu,
-                modifier = Modifier.fillMaxWidth().height(68.dp)
+                modifier = Modifier.fillMaxWidth().height(56.dp)
             )
 
             if (BuildConfig.DIRECT_APK_UPDATES_ENABLED && updateInfo != null) {
