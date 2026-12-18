@@ -456,7 +456,7 @@ fun SignInScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
+                    if (googleSignInAvailable == true) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
