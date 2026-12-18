@@ -602,9 +602,9 @@ fun WinterHomeFlyby(
 ) {
     val captions = remember(isRussian) {
         if (isRussian) {
-            listOf("С Новым годом от ByMeVPN", "Пусть всё работает быстро", "Оставайтесь на связи")
+            listOf("С Новым годом!", "Скорость. Анонимность. Честность.", "ByMeVPN — всегда на связи")
         } else {
-            listOf("Happy New Year from ByMeVPN", "A faster start to the new year", "Stay connected")
+            listOf("Happy New Year", "Speed. Privacy. Honesty.", "ByMeVPN — stay connected")
         }
     }
     WinterFlybyScene(modifier = modifier, captions = captions)
