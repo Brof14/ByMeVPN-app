@@ -117,7 +117,7 @@ fun PricingScreen(
         mutableIntStateOf(initialDeviceCount.takeIf { it in setOf(2, 5, 10) } ?: 2)
     }
     var selectedPlan by remember { mutableStateOf(PlanDuration.Month1) }
-    val selectedProvider = "yookassa" // Only payment method accepted by the current backend.
+    var selectedProvider by remember { mutableStateOf("yookassa") }
     var serverPlans by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
     var displayPlans by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
     var plansLoading by remember { mutableStateOf(true) }
@@ -508,6 +508,42 @@ fun PricingScreen(
                     fontSize = 11.5.sp,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
+
+                Text(
+                    text = t("Способ оплаты", "Payment method"),
+                    color = AppColors.TextKicker,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("yookassa" to "ЮKassa", "crypto" to "CryptoBot").forEach { (provider, label) ->
+                        val selected = selectedProvider == provider
+                        Text(
+                            text = label,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(if (selected) AppColors.BgSurfaceElevated else AppColors.BgSurface)
+                                .border(
+                                    1.dp,
+                                    if (selected) AppColors.SkyBlue else AppColors.BorderDefault,
+                                    RoundedCornerShape(13.dp)
+                                )
+                                .clickable(enabled = !isPaying) { selectedProvider = provider }
+                                .padding(vertical = 13.dp),
+                            color = if (selected) AppColors.TextPrimary else AppColors.TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                    }
+                }
 
                 // CTA Button
                 ByMePrimaryButton(
