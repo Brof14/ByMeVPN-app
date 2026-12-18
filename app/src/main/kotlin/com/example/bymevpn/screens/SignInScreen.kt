@@ -264,7 +264,16 @@ fun SignInScreen(
 
                 Spacer(modifier = Modifier.height(if (compactScreen) 20.dp else 24.dp))
                 TelegramAuthButton(isRu = isRu, onSuccess = onSignInSuccess)
-                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = if (isRu) "Подписка из Telegram-бота привязана к Telegram ID. Для неё входите через Telegram."
+                    else "Subscriptions bought in the Telegram bot are linked to your Telegram ID. Use Telegram to access them.",
+                    color = AppColors.TextMuted,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
