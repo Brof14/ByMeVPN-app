@@ -30,7 +30,7 @@ internal fun AuthBrandPanel(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WinterSleighFlyby(
-            modifier = Modifier.fillMaxWidth().height(if (compact) 72.dp else 84.dp)
+            modifier = Modifier.fillMaxWidth().height(if (compact) 92.dp else 100.dp)
         )
 
         ShieldLogo(size = if (compact) 94.dp else 112.dp, isActive = true)
