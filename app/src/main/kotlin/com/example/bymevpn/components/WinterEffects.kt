@@ -611,6 +611,9 @@ fun WinterHomeFlyby(
 }
 
 @Composable
+private const val WINTER_FLYBY_INTERVAL_MS = 30_000L
+private const val WINTER_FLYBY_DURATION_MS = 8_000
+
 private fun WinterFlybyScene(
     modifier: Modifier,
     captions: List<String>
@@ -644,17 +647,18 @@ private fun WinterFlybyScene(
             visible = false
             flight.snapTo(0f)
         } else {
-            var firstPass = true
             while (true) {
-                // A single short crossing, then a quiet interval. The effect is
-                // cancelled on pause, so no animation work runs in the background.
-                delay(if (firstPass) 30_000L else 22_000L)
-                firstPass = false
+                // Starts are exactly 30 seconds apart. The coroutine is cancelled
+                // on pause/stop, so neither the timer nor the drawing runs in background.
+                delay(WINTER_FLYBY_INTERVAL_MS)
                 flight.snapTo(0f)
                 visible = true
                 flight.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 8_000, easing = LinearEasing)
+                    animationSpec = tween(
+                        durationMillis = WINTER_FLYBY_DURATION_MS,
+                        easing = LinearEasing
+                    )
                 )
                 visible = false
                 if (captions.isNotEmpty()) captionIndex = (captionIndex + 1) % captions.size
@@ -666,27 +670,30 @@ private fun WinterFlybyScene(
         val density = LocalDensity.current
         val artworkWidth = (maxWidth * 0.62f).coerceAtMost(250.dp)
         val captionWidth = if (captions.isEmpty()) 0.dp else (maxWidth * 0.32f).coerceAtMost(132.dp)
-        val captionGap = if (captions.isEmpty()) 0.dp else 6.dp
-        val sceneWidth = artworkWidth + captionWidth + captionGap
+        val connectorWidth = if (captions.isEmpty()) 0.dp else 12.dp
+        val sceneWidth = artworkWidth + captionWidth + connectorWidth
         val sceneWidthPx = with(density) { sceneWidth.toPx() }
-        val travelPx = with(density) { maxWidth.toPx() } + sceneWidthPx
+        val travelPx = maxWidth.toPx() + sceneWidthPx
         val xOffsetPx = -sceneWidthPx + flight.value * travelPx
 
         if (visible) {
             Row(
                 modifier = Modifier
                     .offset(x = with(density) { xOffsetPx.toDp() })
+                    .width(sceneWidth)
                     .fillMaxHeight(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (captions.isNotEmpty()) {
+                    // This is a trailing banner, not a screen-fixed label. It shares
+                    // the convoy's parent translation and is physically tethered to the sleigh.
                     Box(
                         modifier = Modifier
                             .width(captionWidth)
-                            .clip(RoundedCornerShape(15.dp))
+                            .clip(RoundedCornerShape(11.dp))
                             .background(Color(0xE51B2934))
-                            .border(1.dp, Color(0x997D6A4D), RoundedCornerShape(15.dp))
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                            .border(1.dp, Color(0x997D6A4D), RoundedCornerShape(11.dp))
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -698,7 +705,25 @@ private fun WinterFlybyScene(
                             maxLines = 2
                         )
                     }
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(captionGap))
+                    Canvas(
+                        modifier = Modifier
+                            .width(connectorWidth)
+                            .height(18.dp)
+                    ) {
+                        val centerY = size.height / 2f
+                        drawLine(
+                            color = Color(0xFFD8B77A),
+                            start = Offset(0f, centerY),
+                            end = Offset(size.width, centerY),
+                            strokeWidth = 1.25.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(
+                            color = Color(0xFFFFE7B2),
+                            radius = 1.4.dp.toPx(),
+                            center = Offset(size.width - 1.dp.toPx(), centerY)
+                        )
+                    }
                 }
                 Canvas(
                     modifier = Modifier
@@ -713,50 +738,64 @@ private fun WinterFlybyScene(
 }
 
 private fun DrawScope.drawWinterConvoy(progress: Float) {
-    val fitScale = minOf(size.height / (84f * density), size.width / (250f * density)).coerceIn(0.58f, 1.12f)
+    val fitScale = minOf(size.height / (86f * density), size.width / (250f * density)).coerceIn(0.58f, 1.08f)
     val scale = density * fitScale
-    val groundY = size.height * 0.57f + sin(progress * PI.toFloat() * 2f) * 0.9f * scale
+    val gait = progress * PI.toFloat() * 14f
+    val groundY = size.height * 0.60f + sin(progress * PI.toFloat() * 2f) * 0.8f * scale
 
-    // Two clear, continuous reins run from the sleigh to the nearest harness.
-    val reinColor = Color(0xFFD8C39C)
-    val reinUpper = Path().apply {
-        moveTo(59f * scale, groundY - 8f * scale)
-        cubicTo(104f * scale, groundY - 12f * scale, 128f * scale, groundY - 10f * scale, 150f * scale, groundY - 7f * scale)
-        cubicTo(175f * scale, groundY - 11f * scale, 198f * scale, groundY - 10f * scale, 220f * scale, groundY - 8f * scale)
+    // The sleigh is behind the team. Taut traces run forward from Santa's hand
+    // and attach to the lead harness; the animals face and travel to the right.
+    val trace = Path().apply {
+        moveTo(78f * scale, groundY - 12f * scale)
+        cubicTo(104f * scale, groundY - 17f * scale, 125f * scale, groundY - 13f * scale, 151f * scale, groundY - 10f * scale)
+        cubicTo(178f * scale, groundY - 13f * scale, 203f * scale, groundY - 13f * scale, 232f * scale, groundY - 11f * scale)
     }
-    val reinLower = Path().apply {
-        moveTo(59f * scale, groundY - 2f * scale)
-        cubicTo(104f * scale, groundY - 2f * scale, 128f * scale, groundY + 2f * scale, 150f * scale, groundY + 1f * scale)
-        cubicTo(176f * scale, groundY - 3f * scale, 198f * scale, groundY - 1f * scale, 220f * scale, groundY - 1f * scale)
+    val lowerTrace = Path().apply {
+        moveTo(78f * scale, groundY - 6f * scale)
+        cubicTo(108f * scale, groundY - 5f * scale, 130f * scale, groundY - 2f * scale, 153f * scale, groundY - 3f * scale)
+        cubicTo(180f * scale, groundY - 5f * scale, 205f * scale, groundY - 5f * scale, 232f * scale, groundY - 5f * scale)
     }
-    drawPath(reinUpper, reinColor, style = Stroke(width = 1.3f * scale, cap = StrokeCap.Round))
-    drawPath(reinLower, reinColor.copy(alpha = 0.9f), style = Stroke(width = 1.05f * scale, cap = StrokeCap.Round))
+    drawPath(trace, Color(0xFFB88B54), style = Stroke(width = 1.45f * scale, cap = StrokeCap.Round))
+    drawPath(lowerTrace, Color(0xFFE0C28F), style = Stroke(width = 1.05f * scale, cap = StrokeCap.Round))
 
-    // Three reindeer are ahead of the sleigh, all facing the direction of travel.
-    val deerPositions = listOf(112f, 153f, 194f)
-    deerPositions.forEachIndexed { index, deerX ->
+    // Three distinct deer lead the convoy. The nearest animal is drawn last so
+    // its harness and body sit naturally in front of the traces.
+    val team = listOf(
+        Triple(194f, 0.98f, 0.15f),
+        Triple(151f, 0.94f, 0.72f),
+        Triple(108f, 0.90f, 1.28f)
+    )
+    team.forEachIndexed { index, deer ->
         drawReindeer(
-            x = deerX * scale,
+            x = deer.first * scale,
             y = groundY,
-            scale = scale,
-            gait = progress * PI.toFloat() * 20f + index * 1.05f,
-            isLeader = index == deerPositions.lastIndex
+            scale = scale * deer.second,
+            gait = gait + deer.third,
+            isLeader = index == 0
         )
     }
 
     drawSleighAndSanta(
-        x = 2f * scale,
+        x = 1.5f * scale,
         y = groundY,
         scale = scale,
         motion = progress * PI.toFloat() * 4f
     )
 
-    // Quiet snow glints give the crossing depth without a trail of floating props.
+    // A restrained ground shadow and a few snow glints give the group depth.
+    drawOval(
+        Color(0xFF07111A).copy(alpha = 0.24f),
+        topLeft = Offset(8f * scale, groundY + 19f * scale),
+        size = Size(232f * scale, 5f * scale)
+    )
     val sparklePhase = progress * PI.toFloat() * 2f
-    listOf(20f to -25f, 91f to -30f, 174f to -28f, 232f to -19f).forEachIndexed { i, point ->
-        val alpha = (0.25f + 0.22f * sin(sparklePhase + i * 1.7f)).coerceIn(0.08f, 0.55f)
-        val center = Offset(point.first * scale, groundY + point.second * scale)
-        drawCircle(Color.White.copy(alpha = alpha), radius = 1.15f * scale, center = center)
+    listOf(24f to -25f, 96f to -31f, 174f to -28f, 238f to -20f).forEachIndexed { index, point ->
+        val alpha = (0.20f + 0.18f * sin(sparklePhase + index * 1.7f)).coerceIn(0.06f, 0.42f)
+        drawCircle(
+            Color.White.copy(alpha = alpha),
+            radius = 1.0f * scale,
+            center = Offset(point.first * scale, groundY + point.second * scale)
+        )
     }
 }
 
@@ -767,133 +806,172 @@ private fun DrawScope.drawReindeer(
     gait: Float,
     isLeader: Boolean
 ) {
-    val bounce = sin(gait * 2f) * 1.4f * scale
-    val bodyY = y + bounce
-    val bodyCenter = Offset(x + 16f * scale, bodyY - 1f * scale)
+    val bodyBounce = sin(gait * 2f) * 1.05f * scale
+    val headNod = sin(gait + 0.8f) * 1.15f * scale
+    val bodyY = y + bodyBounce
+    val body = Brush.linearGradient(
+        colors = listOf(Color(0xFFE9C18B), Color(0xFFC28A52), Color(0xFF89552F)),
+        start = Offset(x + 4f * scale, bodyY - 14f * scale),
+        end = Offset(x + 34f * scale, bodyY + 9f * scale)
+    )
 
-    // Tail and hind legs sit behind the torso.
+    // Tail and four independently phased legs remain behind the torso.
+    val tailMotion = sin(gait * 1.25f) * 2.2f * scale
     val tail = Path().apply {
-        moveTo(x + 2f * scale, bodyY - 4f * scale)
-        quadraticTo(x - 5f * scale, bodyY - 8f * scale, x - 6f * scale, bodyY - 2f * scale)
-        quadraticTo(x - 2f * scale, bodyY + 1f * scale, x + 3f * scale, bodyY - 1f * scale)
+        moveTo(x + 4f * scale, bodyY - 5f * scale)
+        cubicTo(
+            x - 1f * scale, bodyY - 10f * scale + tailMotion,
+            x - 6f * scale, bodyY - 7f * scale + tailMotion,
+            x - 5f * scale, bodyY - 2f * scale
+        )
     }
-    drawPath(tail, Color(0xFF8A5934), style = Stroke(width = 2.0f * scale, cap = StrokeCap.Round))
+    drawPath(tail, Color(0xFF9A653D), style = Stroke(width = 2.3f * scale, cap = StrokeCap.Round))
+    drawReindeerLeg(x + 10f * scale, bodyY + 5f * scale, gait + PI.toFloat(), scale, backLeg = true)
+    drawReindeerLeg(x + 25f * scale, bodyY + 5f * scale, gait + 0.2f, scale, backLeg = true)
+    drawReindeerLeg(x + 23f * scale, bodyY + 4f * scale, gait + 0.9f, scale, backLeg = false)
+    drawReindeerLeg(x + 30f * scale, bodyY + 4f * scale, gait + PI.toFloat() + 0.9f, scale, backLeg = false)
 
-    drawReindeerLeg(x + 9f * scale, bodyY + 5f * scale, gait + PI.toFloat(), scale, backLeg = true)
-    drawReindeerLeg(x + 24f * scale, bodyY + 5f * scale, gait, scale, backLeg = true)
-
-    val bodyBrush = Brush.linearGradient(
-        colors = listOf(Color(0xFFE7BD83), Color(0xFFB77A45), Color(0xFF85532F)),
-        start = Offset(x + 4f * scale, bodyY - 10f * scale),
-        end = Offset(x + 29f * scale, bodyY + 10f * scale)
+    // Full torso, shoulder and warm underside form one readable animal silhouette.
+    drawOval(
+        body,
+        topLeft = Offset(x + 2f * scale, bodyY - 11f * scale),
+        size = Size(33f * scale, 19f * scale)
     )
     drawOval(
-        bodyBrush,
-        topLeft = Offset(x + 2f * scale, bodyY - 10f * scale),
-        size = Size(31f * scale, 17f * scale)
-    )
-    drawOval(
-        Color(0xFFF0D5AE).copy(alpha = 0.9f),
+        Color(0xFFF0D7B3),
         topLeft = Offset(x + 10f * scale, bodyY - 2f * scale),
-        size = Size(17f * scale, 7f * scale)
+        size = Size(18f * scale, 8f * scale)
     )
     drawOval(
-        Color(0xFF85532F).copy(alpha = 0.38f),
-        topLeft = Offset(x + 4f * scale, bodyY - 8.5f * scale),
-        size = Size(8f * scale, 5f * scale)
+        Color(0xFF74472B).copy(alpha = 0.26f),
+        topLeft = Offset(x + 5f * scale, bodyY - 9f * scale),
+        size = Size(9f * scale, 5f * scale)
     )
 
-    // Neck, chest and head lean forward into the harness.
+    // Neck leans into the pull. Its angle and the head nod change subtly while running.
     val neck = Path().apply {
-        moveTo(x + 22f * scale, bodyY - 6f * scale)
-        cubicTo(x + 24f * scale, bodyY - 13f * scale, x + 27f * scale, bodyY - 20f * scale, x + 32f * scale, bodyY - 22f * scale)
-        lineTo(x + 37f * scale, bodyY - 15f * scale)
-        cubicTo(x + 34f * scale, bodyY - 8f * scale, x + 31f * scale, bodyY - 3f * scale, x + 28f * scale, bodyY - 1f * scale)
+        moveTo(x + 23f * scale, bodyY - 7f * scale)
+        cubicTo(
+            x + 26f * scale, bodyY - 15f * scale,
+            x + 28f * scale, bodyY - 22f * scale + headNod,
+            x + 34f * scale, bodyY - 25f * scale + headNod
+        )
+        lineTo(x + 42f * scale, bodyY - 16f * scale + headNod)
+        cubicTo(
+            x + 38f * scale, bodyY - 8f * scale,
+            x + 33f * scale, bodyY - 3f * scale,
+            x + 28f * scale, bodyY - 1f * scale
+        )
         close()
     }
     drawPath(
         neck,
         Brush.linearGradient(
-            listOf(Color(0xFFE2B37A), Color(0xFFAC6F3C)),
-            Offset(x + 23f * scale, bodyY - 19f * scale),
-            Offset(x + 36f * scale, bodyY - 2f * scale)
+            listOf(Color(0xFFE8BD88), Color(0xFFB77B48), Color(0xFF8A552F)),
+            Offset(x + 25f * scale, bodyY - 23f * scale),
+            Offset(x + 41f * scale, bodyY - 1f * scale)
         )
     )
+    drawPath(
+        Path().apply {
+            moveTo(x + 31f * scale, bodyY - 12f * scale)
+            quadraticTo(x + 35f * scale, bodyY - 8f * scale, x + 38f * scale, bodyY - 8f * scale)
+        },
+        Color(0xFFF2D7B1).copy(alpha = 0.82f),
+        style = Stroke(width = 1.4f * scale, cap = StrokeCap.Round)
+    )
+
+    // Head, cheek and muzzle are intentionally larger than the legs: the face reads at phone size.
+    val headY = bodyY - 25f * scale + headNod
     drawOval(
-        Color(0xFFE9BD86),
-        topLeft = Offset(x + 30f * scale, bodyY - 28f * scale),
-        size = Size(13f * scale, 11f * scale)
+        Color(0xFFE7B982),
+        topLeft = Offset(x + 31f * scale, headY - 6f * scale),
+        size = Size(15f * scale, 12f * scale)
     )
     drawOval(
-        Color(0xFFD6A36B),
-        topLeft = Offset(x + 38f * scale, bodyY - 23f * scale),
-        size = Size(8f * scale, 6f * scale)
+        Color(0xFFD49A61),
+        topLeft = Offset(x + 40f * scale, headY - 2f * scale),
+        size = Size(9f * scale, 7f * scale)
     )
     drawOval(
-        Color(0xFFF3D5AD),
-        topLeft = Offset(x + 40f * scale, bodyY - 20f * scale),
+        Color(0xFFF3DAB8),
+        topLeft = Offset(x + 43f * scale, headY + 1f * scale),
         size = Size(7f * scale, 4f * scale)
     )
     drawCircle(
-        Color(0xFF34251E),
-        radius = 1.05f * scale,
-        center = Offset(x + 36.5f * scale, bodyY - 24f * scale)
+        Color(0xFF34251F),
+        radius = 0.95f * scale,
+        center = Offset(x + 39f * scale, headY - 2.8f * scale)
     )
     drawCircle(
-        if (isLeader) Color(0xFFD94E55) else Color(0xFF66402B),
-        radius = if (isLeader) 2.3f * scale else 1.45f * scale,
-        center = Offset(x + 46f * scale, bodyY - 19f * scale)
+        if (isLeader) Color(0xFFD94A50) else Color(0xFF5B3928),
+        radius = if (isLeader) 2.25f * scale else 1.45f * scale,
+        center = Offset(x + 49f * scale, headY + 1.4f * scale)
     )
-
-    // Ears and branched antlers: a small number of confident strokes, not wire-like spikes.
-    val ear = Path().apply {
-        moveTo(x + 31f * scale, bodyY - 25f * scale)
-        quadraticTo(x + 27f * scale, bodyY - 33f * scale, x + 24f * scale, bodyY - 31f * scale)
-        quadraticTo(x + 27f * scale, bodyY - 25f * scale, x + 31f * scale, bodyY - 24f * scale)
+    if (isLeader) {
+        drawCircle(
+            Color(0xFFFFB7A2).copy(alpha = 0.7f),
+            radius = 3.5f * scale,
+            center = Offset(x + 49f * scale, headY + 1.4f * scale)
+        )
+        drawCircle(
+            Color(0xFFD94A50),
+            radius = 2.0f * scale,
+            center = Offset(x + 49f * scale, headY + 1.4f * scale)
+        )
     }
-    drawPath(ear, Color(0xFFC58B5C))
+
+    // Ear and branching antlers have a solid silhouette rather than thin random spikes.
+    val ear = Path().apply {
+        moveTo(x + 34f * scale, headY - 4f * scale)
+        quadraticTo(x + 29f * scale, headY - 12f * scale, x + 25f * scale, headY - 9f * scale)
+        quadraticTo(x + 29f * scale, headY - 3f * scale, x + 34f * scale, headY - 2f * scale)
+        close()
+    }
+    drawPath(ear, Color(0xFFC58B5B))
     val antlers = Path().apply {
-        moveTo(x + 34f * scale, bodyY - 27f * scale)
-        cubicTo(x + 33f * scale, bodyY - 34f * scale, x + 31f * scale, bodyY - 37f * scale, x + 29f * scale, bodyY - 39f * scale)
-        moveTo(x + 31f * scale, bodyY - 34f * scale)
-        lineTo(x + 26f * scale, bodyY - 35f * scale)
-        moveTo(x + 32f * scale, bodyY - 36f * scale)
-        lineTo(x + 36f * scale, bodyY - 39f * scale)
-        moveTo(x + 40f * scale, bodyY - 26f * scale)
-        cubicTo(x + 41f * scale, bodyY - 32f * scale, x + 44f * scale, bodyY - 35f * scale, x + 46f * scale, bodyY - 36f * scale)
-        moveTo(x + 43f * scale, bodyY - 33f * scale)
-        lineTo(x + 48f * scale, bodyY - 34f * scale)
+        moveTo(x + 35f * scale, headY - 5f * scale)
+        cubicTo(x + 34f * scale, headY - 12f * scale, x + 32f * scale, headY - 17f * scale, x + 29f * scale, headY - 20f * scale)
+        moveTo(x + 33f * scale, headY - 14f * scale)
+        lineTo(x + 27f * scale, headY - 15f * scale)
+        moveTo(x + 32f * scale, headY - 17f * scale)
+        lineTo(x + 36f * scale, headY - 20f * scale)
+        moveTo(x + 42f * scale, headY - 5f * scale)
+        cubicTo(x + 43f * scale, headY - 12f * scale, x + 46f * scale, headY - 16f * scale, x + 49f * scale, headY - 18f * scale)
+        moveTo(x + 45f * scale, headY - 12f * scale)
+        lineTo(x + 51f * scale, headY - 13f * scale)
     }
     drawPath(
         antlers,
-        Color(0xFFE5D1A5),
-        style = Stroke(width = 2.05f * scale, cap = StrokeCap.Round)
+        Color(0xFFEBD8B5),
+        style = Stroke(width = 2.15f * scale, cap = StrokeCap.Round)
     )
 
-    // Collar and brass bell identify the harness; the lead animal has the red nose.
+    // Leather breast strap, collar and bell make the pulling harness unmistakable.
     drawLine(
-        Color(0xFF8D303B),
-        Offset(x + 27f * scale, bodyY - 11f * scale),
-        Offset(x + 34f * scale, bodyY - 9f * scale),
-        strokeWidth = 3.2f * scale,
+        Color(0xFF713A31),
+        Offset(x + 26f * scale, bodyY - 10f * scale),
+        Offset(x + 35f * scale, bodyY - 8f * scale),
+        strokeWidth = 3.4f * scale,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        Color(0xFFE5C48A),
+        Offset(x + 34f * scale, bodyY - 8f * scale),
+        Offset(x + 40f * scale, bodyY - 13f * scale),
+        strokeWidth = 1.4f * scale,
         cap = StrokeCap.Round
     )
     drawCircle(
         Color(0xFFE7BD58),
-        radius = 2.0f * scale,
-        center = Offset(x + 31f * scale, bodyY - 7f * scale)
+        radius = 1.9f * scale,
+        center = Offset(x + 31f * scale, bodyY - 6.5f * scale)
     )
-
-    // Forelegs follow the same gallop with a slight phase offset from the rear pair.
-    drawReindeerLeg(x + 22f * scale, bodyY + 5f * scale, gait + 0.65f, scale, backLeg = false)
-    drawReindeerLeg(x + 29f * scale, bodyY + 4f * scale, gait + PI.toFloat() + 0.65f, scale, backLeg = false)
-
-    // A soft highlight keeps the body readable on the dark home-screen background.
     drawLine(
-        Color(0xFFFFE4BF).copy(alpha = 0.45f),
-        Offset(bodyCenter.x - 7f * scale, bodyCenter.y - 5f * scale),
-        Offset(bodyCenter.x + 5f * scale, bodyCenter.y - 6f * scale),
-        strokeWidth = 1f * scale,
+        Color(0xFFFFE6C1).copy(alpha = 0.48f),
+        Offset(x + 8f * scale, bodyY - 7f * scale),
+        Offset(x + 22f * scale, bodyY - 8f * scale),
+        strokeWidth = 1.0f * scale,
         cap = StrokeCap.Round
     )
 }
@@ -906,35 +984,36 @@ private fun DrawScope.drawReindeerLeg(
     backLeg: Boolean
 ) {
     val swing = sin(phase)
-    val kneeX = anchorX + swing * (4.2f * scale)
-    val kneeY = anchorY + (if (backLeg) 6.5f else 6f) * scale
-    val hoofX = anchorX + swing * 8f * scale + (if (backLeg) -1.5f else 1.2f) * scale
-    val hoofY = anchorY + (10.5f + kotlin.math.abs(swing) * 2f) * scale
-    val legColor = if (backLeg) Color(0xFF82502F) else Color(0xFF9B6038)
+    val lift = maxOf(0f, -swing)
+    val kneeX = anchorX + swing * 3.7f * scale
+    val kneeY = anchorY + (if (backLeg) 6.3f else 5.7f) * scale - lift * 1.2f * scale
+    val hoofX = anchorX + swing * 7.2f * scale + (if (backLeg) -1.3f else 1.2f) * scale
+    val hoofY = anchorY + (10.4f - lift * 3.0f) * scale
+    val legColor = if (backLeg) Color(0xFF81502F) else Color(0xFF9B6038)
+
     drawLine(
         legColor,
         Offset(anchorX, anchorY),
         Offset(kneeX, kneeY),
-        strokeWidth = 2.15f * scale,
+        strokeWidth = 2.2f * scale,
         cap = StrokeCap.Round
     )
     drawLine(
         legColor,
         Offset(kneeX, kneeY),
         Offset(hoofX, hoofY),
-        strokeWidth = 1.9f * scale,
+        strokeWidth = 1.85f * scale,
         cap = StrokeCap.Round
     )
-    drawLine(
-        Color(0xFF3B3028),
-        Offset(hoofX - 1.1f * scale, hoofY + 0.6f * scale),
-        Offset(hoofX + 2.3f * scale, hoofY + 0.6f * scale),
-        strokeWidth = 2.1f * scale,
-        cap = StrokeCap.Round
+    drawRoundRect(
+        Color(0xFF392B24),
+        topLeft = Offset(hoofX - 1.25f * scale, hoofY - 0.1f * scale),
+        size = Size(3.9f * scale, 1.8f * scale),
+        cornerRadius = CornerRadius(0.7f * scale)
     )
     drawCircle(
         Color(0xFF6D452B),
-        radius = 1.05f * scale,
+        radius = 0.9f * scale,
         center = Offset(kneeX, kneeY)
     )
 }
@@ -945,164 +1024,160 @@ private fun DrawScope.drawSleighAndSanta(
     scale: Float,
     motion: Float
 ) {
-    val bob = sin(motion) * 1.15f * scale
+    val bob = sin(motion) * 1.35f * scale
+    val sway = sin(motion * 0.5f) * 0.55f * scale
     val sy = y + bob
 
-    // Curved runner and polished gold rail.
+    // Runner: a single continuous gold curve with a second highlight edge.
     val runner = Path().apply {
         moveTo(x + 5f * scale, sy + 17f * scale)
-        cubicTo(x + 1f * scale, sy + 25f * scale, x + 9f * scale, sy + 29f * scale, x + 20f * scale, sy + 27f * scale)
-        lineTo(x + 68f * scale, sy + 27f * scale)
-        cubicTo(x + 82f * scale, sy + 27f * scale, x + 86f * scale, sy + 20f * scale, x + 80f * scale, sy + 16f * scale)
+        cubicTo(x - 1f * scale, sy + 26f * scale, x + 8f * scale, sy + 30f * scale, x + 22f * scale, sy + 28f * scale)
+        lineTo(x + 72f * scale, sy + 28f * scale)
+        cubicTo(x + 84f * scale, sy + 28f * scale, x + 91f * scale, sy + 21f * scale, x + 84f * scale, sy + 15f * scale)
     }
-    drawPath(runner, Color(0xFFDAB86C), style = Stroke(width = 2.8f * scale, cap = StrokeCap.Round))
-    drawPath(
-        runner,
-        Color(0xFFFFE7A8).copy(alpha = 0.7f),
-        style = Stroke(width = 0.8f * scale, cap = StrokeCap.Round)
-    )
+    drawPath(runner, Color(0xFF9D713D), style = Stroke(width = 3.1f * scale, cap = StrokeCap.Round))
+    drawPath(runner, Color(0xFFFFE5A4), style = Stroke(width = 1.0f * scale, cap = StrokeCap.Round))
 
-    // Sleigh body, raised bow and gold trim.
+    // Deep-red wooden hull, raised front tip and carved gold side rail.
     val hull = Path().apply {
-        moveTo(x + 8f * scale, sy - 1f * scale)
-        cubicTo(x + 24f * scale, sy + 1f * scale, x + 54f * scale, sy + 2f * scale, x + 75f * scale, sy + 4f * scale)
-        cubicTo(x + 82f * scale, sy + 7f * scale, x + 82f * scale, sy + 14f * scale, x + 73f * scale, sy + 18f * scale)
-        lineTo(x + 23f * scale, sy + 16f * scale)
-        cubicTo(x + 13f * scale, sy + 15f * scale, x + 8f * scale, sy + 10f * scale, x + 8f * scale, sy - 1f * scale)
+        moveTo(x + 7f * scale, sy - 1f * scale)
+        cubicTo(x + 23f * scale, sy + 1f * scale, x + 52f * scale, sy + 1f * scale, x + 75f * scale, sy + 3f * scale)
+        cubicTo(x + 83f * scale, sy + 5f * scale, x + 87f * scale, sy + 1f * scale, x + 88f * scale, sy - 7f * scale)
+        cubicTo(x + 95f * scale, sy - 2f * scale, x + 92f * scale, sy + 10f * scale, x + 82f * scale, sy + 16f * scale)
+        lineTo(x + 25f * scale, sy + 17f * scale)
+        cubicTo(x + 12f * scale, sy + 16f * scale, x + 7f * scale, sy + 9f * scale, x + 7f * scale, sy - 1f * scale)
         close()
     }
     drawPath(
         hull,
         Brush.linearGradient(
-            listOf(Color(0xFFE25355), Color(0xFF9E2739), Color(0xFF681F31)),
-            Offset(x + 15f * scale, sy - 3f * scale),
-            Offset(x + 66f * scale, sy + 20f * scale)
+            listOf(Color(0xFFE85B5A), Color(0xFFB92E42), Color(0xFF6F2034)),
+            Offset(x + 15f * scale, sy - 4f * scale),
+            Offset(x + 76f * scale, sy + 19f * scale)
         )
     )
-    drawPath(hull, Color(0xFFE8B96C), style = Stroke(width = 1.35f * scale))
+    drawPath(hull, Color(0xFFE9BD70), style = Stroke(width = 1.4f * scale))
     drawLine(
-        Color(0xFFFFD98A),
-        Offset(x + 21f * scale, sy + 5f * scale),
-        Offset(x + 70f * scale, sy + 7f * scale),
-        strokeWidth = 1.05f * scale,
+        Color(0xFFFFE0A0),
+        Offset(x + 19f * scale, sy + 5f * scale),
+        Offset(x + 75f * scale, sy + 6f * scale),
+        strokeWidth = 1.1f * scale,
         cap = StrokeCap.Round
     )
-
-    // Backrest and scroll at the rear of the sleigh.
-    val backrest = Path().apply {
-        moveTo(x + 15f * scale, sy + 1f * scale)
-        cubicTo(x + 6f * scale, sy - 5f * scale, x + 8f * scale, sy - 15f * scale, x + 18f * scale, sy - 17f * scale)
-        cubicTo(x + 25f * scale, sy - 18f * scale, x + 27f * scale, sy - 10f * scale, x + 23f * scale, sy - 7f * scale)
+    for (rivet in listOf(28f, 42f, 56f, 70f)) {
+        drawCircle(Color(0xFFFFD98A), 0.8f * scale, Offset(x + rivet * scale, sy + 12f * scale))
     }
-    drawPath(backrest, Color(0xFFB83243), style = Stroke(width = 4.2f * scale, cap = StrokeCap.Round))
-    drawPath(backrest, Color(0xFFE8B96C), style = Stroke(width = 1.05f * scale, cap = StrokeCap.Round))
 
-    // Sack is tucked behind Santa rather than floating over the sleigh.
+    // Curved backrest and the gift sack sit behind Santa, inside the sleigh.
+    val backrest = Path().apply {
+        moveTo(x + 20f * scale, sy + 2f * scale)
+        cubicTo(x + 9f * scale, sy - 2f * scale, x + 10f * scale, sy - 17f * scale, x + 22f * scale, sy - 19f * scale)
+        cubicTo(x + 30f * scale, sy - 20f * scale, x + 31f * scale, sy - 11f * scale, x + 26f * scale, sy - 7f * scale)
+    }
+    drawPath(backrest, Color(0xFF9C293C), style = Stroke(width = 5.0f * scale, cap = StrokeCap.Round))
+    drawPath(backrest, Color(0xFFE8BD70), style = Stroke(width = 1.1f * scale, cap = StrokeCap.Round))
+    val sackY = sy - 16f * scale + sway
     val sack = Path().apply {
-        moveTo(x + 54f * scale, sy - 8f * scale)
-        cubicTo(x + 52f * scale, sy - 22f * scale, x + 60f * scale, sy - 29f * scale, x + 70f * scale, sy - 26f * scale)
-        cubicTo(x + 80f * scale, sy - 23f * scale, x + 79f * scale, sy - 12f * scale, x + 69f * scale, sy - 8f * scale)
+        moveTo(x + 12f * scale, sackY + 5f * scale)
+        cubicTo(x + 7f * scale, sackY - 5f * scale, x + 13f * scale, sackY - 20f * scale, x + 25f * scale, sackY - 19f * scale)
+        cubicTo(x + 37f * scale, sackY - 18f * scale, x + 38f * scale, sackY - 5f * scale, x + 29f * scale, sackY + 3f * scale)
         close()
     }
-    drawPath(sack, Color(0xFF8B5C3C))
-    drawPath(sack, Color(0xFFD0A36A), style = Stroke(width = 1.1f * scale))
+    drawPath(sack, Color(0xFF76503A))
+    drawPath(sack, Color(0xFFD4AA70), style = Stroke(width = 1.2f * scale))
     drawLine(
-        Color(0xFFE4C68F),
-        Offset(x + 61f * scale, sy - 24f * scale),
-        Offset(x + 70f * scale, sy - 25f * scale),
-        strokeWidth = 2f * scale,
+        Color(0xFFE7D0A7),
+        Offset(x + 19f * scale, sackY - 16f * scale),
+        Offset(x + 28f * scale, sackY - 16f * scale),
+        strokeWidth = 2.0f * scale,
         cap = StrokeCap.Round
     )
-    drawCircle(Color(0xFFD8B77A), 1.7f * scale, Offset(x + 69f * scale, sy - 26f * scale))
+    drawCircle(Color(0xFFE7BD70), 1.7f * scale, Offset(x + 28f * scale, sackY - 17f * scale))
 
-    // Santa's coat and shoulders.
+    // Santa's coat and fur trim have a clear waist and shoulders.
     val coat = Path().apply {
-        moveTo(x + 30f * scale, sy - 17f * scale)
-        cubicTo(x + 23f * scale, sy - 17f * scale, x + 21f * scale, sy - 8f * scale, x + 24f * scale, sy + 3f * scale)
-        lineTo(x + 53f * scale, sy + 5f * scale)
-        cubicTo(x + 56f * scale, sy - 7f * scale, x + 51f * scale, sy - 18f * scale, x + 42f * scale, sy - 19f * scale)
+        moveTo(x + 34f * scale, sy - 20f * scale)
+        cubicTo(x + 26f * scale, sy - 18f * scale, x + 25f * scale, sy - 7f * scale, x + 29f * scale, sy + 5f * scale)
+        lineTo(x + 59f * scale, sy + 6f * scale)
+        cubicTo(x + 63f * scale, sy - 6f * scale, x + 58f * scale, sy - 20f * scale, x + 47f * scale, sy - 22f * scale)
         close()
     }
     drawPath(
         coat,
         Brush.linearGradient(
-            listOf(Color(0xFFE24B50), Color(0xFFB9273A), Color(0xFF7E2034)),
-            Offset(x + 28f * scale, sy - 18f * scale),
-            Offset(x + 49f * scale, sy + 5f * scale)
+            listOf(Color(0xFFF05B59), Color(0xFFC72E42), Color(0xFF8D2638)),
+            Offset(x + 29f * scale, sy - 20f * scale),
+            Offset(x + 59f * scale, sy + 7f * scale)
         )
     )
-    drawPath(coat, Color(0xFF7C2431), style = Stroke(width = 0.8f * scale))
+    drawPath(coat, Color(0xFF792638), style = Stroke(width = 0.9f * scale))
     drawRoundRect(
-        Color(0xFFF2E8D8),
-        topLeft = Offset(x + 27f * scale, sy - 1f * scale),
-        size = Size(24f * scale, 4f * scale),
-        cornerRadius = CornerRadius(1.7f * scale)
+        Color(0xFFF5EEE3),
+        topLeft = Offset(x + 31f * scale, sy - 1f * scale),
+        size = Size(27f * scale, 4.2f * scale),
+        cornerRadius = CornerRadius(1.8f * scale)
     )
     drawRoundRect(
         Color(0xFFD7B66D),
-        topLeft = Offset(x + 36f * scale, sy - 2f * scale),
-        size = Size(7f * scale, 6f * scale),
-        cornerRadius = CornerRadius(1.2f * scale)
+        topLeft = Offset(x + 42f * scale, sy - 3f * scale),
+        size = Size(7f * scale, 7f * scale),
+        cornerRadius = CornerRadius(1.4f * scale)
     )
-    drawCircle(Color(0xFFFFE09A), 1f * scale, Offset(x + 39.5f * scale, sy + 1f * scale))
+    drawCircle(Color(0xFFFFE6A4), 1.1f * scale, Offset(x + 45.5f * scale, sy + 0.5f * scale))
 
-    // Face, moustache and full beard.
-    drawCircle(
-        Color(0xFFF1C7A2),
-        radius = 8.8f * scale,
-        center = Offset(x + 40f * scale, sy - 22f * scale)
-    )
+    // Face, moustache and layered beard.
+    val faceCenter = Offset(x + 47f * scale, sy - 27f * scale + sway * 0.3f)
+    drawCircle(Color(0xFFEEC9A8), 9.0f * scale, faceCenter)
     val beard = Path().apply {
-        moveTo(x + 32f * scale, sy - 20f * scale)
-        cubicTo(x + 30f * scale, sy - 13f * scale, x + 34f * scale, sy - 9f * scale, x + 40f * scale, sy - 8f * scale)
-        cubicTo(x + 47f * scale, sy - 9f * scale, x + 50f * scale, sy - 14f * scale, x + 48f * scale, sy - 21f * scale)
-        cubicTo(x + 45f * scale, sy - 17f * scale, x + 35f * scale, sy - 17f * scale, x + 32f * scale, sy - 20f * scale)
+        moveTo(x + 38f * scale, sy - 25f * scale)
+        cubicTo(x + 35f * scale, sy - 17f * scale, x + 39f * scale, sy - 11f * scale, x + 47f * scale, sy - 10f * scale)
+        cubicTo(x + 56f * scale, sy - 11f * scale, x + 60f * scale, sy - 18f * scale, x + 56f * scale, sy - 26f * scale)
+        cubicTo(x + 52f * scale, sy - 20f * scale, x + 42f * scale, sy - 20f * scale, x + 38f * scale, sy - 25f * scale)
         close()
     }
-    drawPath(beard, Color(0xFFF6F0E7))
+    drawPath(beard, Color(0xFFF4F0E9))
     drawPath(
         Path().apply {
-            moveTo(x + 34f * scale, sy - 21f * scale)
-            quadraticTo(x + 40f * scale, sy - 17f * scale, x + 47f * scale, sy - 21f * scale)
+            moveTo(x + 39f * scale, sy - 24f * scale)
+            quadraticTo(x + 47f * scale, sy - 19f * scale, x + 55f * scale, sy - 24f * scale)
         },
-        Color(0xFFFFFBF4),
+        Color(0xFFFFFCF7),
         style = Stroke(width = 2.7f * scale, cap = StrokeCap.Round)
     )
-    drawCircle(Color(0xFF3B2C27), 0.95f * scale, Offset(x + 37f * scale, sy - 23f * scale))
-    drawCircle(Color(0xFF3B2C27), 0.95f * scale, Offset(x + 43f * scale, sy - 23f * scale))
-    drawCircle(Color(0xFFD98779), 1.5f * scale, Offset(x + 40f * scale, sy - 19f * scale))
+    drawCircle(Color(0xFF3B2C27), 0.9f * scale, Offset(x + 44f * scale, sy - 29f * scale))
+    drawCircle(Color(0xFF3B2C27), 0.9f * scale, Offset(x + 50f * scale, sy - 29f * scale))
+    drawCircle(Color(0xFFD58B7C), 1.35f * scale, Offset(x + 47f * scale, sy - 24f * scale))
 
-    // Hat: red cap, fur brim and pom-pom.
+    // Hat: recognisable red cap, broad fur brim and pom-pom.
     val hat = Path().apply {
-        moveTo(x + 31f * scale, sy - 28f * scale)
-        cubicTo(x + 34f * scale, sy - 39f * scale, x + 45f * scale, sy - 40f * scale, x + 49f * scale, sy - 29f * scale)
-        lineTo(x + 47f * scale, sy - 27f * scale)
+        moveTo(x + 37f * scale, sy - 33f * scale)
+        cubicTo(x + 39f * scale, sy - 43f * scale, x + 50f * scale, sy - 45f * scale, x + 56f * scale, sy - 34f * scale)
+        lineTo(x + 54f * scale, sy - 31f * scale)
         close()
     }
-    drawPath(hat, Color(0xFFC73542))
+    drawPath(hat, Color(0xFFC93645))
     drawPath(
         Path().apply {
-            moveTo(x + 31f * scale, sy - 28f * scale)
-            quadraticTo(x + 40f * scale, sy - 24f * scale, x + 49f * scale, sy - 29f * scale)
+            moveTo(x + 37f * scale, sy - 33f * scale)
+            quadraticTo(x + 47f * scale, sy - 29f * scale, x + 56f * scale, sy - 34f * scale)
         },
         Color(0xFFFFF8EE),
-        style = Stroke(width = 3.2f * scale, cap = StrokeCap.Round)
+        style = Stroke(width = 3.3f * scale, cap = StrokeCap.Round)
     )
-    drawCircle(Color(0xFFFFF8EE), 3f * scale, Offset(x + 49f * scale, sy - 31f * scale))
+    drawCircle(Color(0xFFFFF8EE), 3.0f * scale, Offset(x + 56f * scale, sy - 36f * scale))
 
-    // Right arm holds the reins; the glove is clearly in front of the chest.
+    // Santa reaches forward and visibly holds the reins; the hand meets their origin.
+    val armSwing = sin(motion + 0.7f) * 1.0f * scale
     drawLine(
-        Color(0xFFB52D3C),
-        Offset(x + 46f * scale, sy - 12f * scale),
-        Offset(x + 58f * scale, sy - 8f * scale),
-        strokeWidth = 5f * scale,
+        Color(0xFFB72C3F),
+        Offset(x + 53f * scale, sy - 14f * scale),
+        Offset(x + 70f * scale, sy - 10f * scale + armSwing),
+        strokeWidth = 5.1f * scale,
         cap = StrokeCap.Round
     )
-    drawCircle(Color(0xFFF4EDE2), 3.0f * scale, Offset(x + 59f * scale, sy - 8f * scale))
-    drawCircle(Color(0xFFD8B66A), 1.2f * scale, Offset(x + 59f * scale, sy - 8f * scale))
+    drawCircle(Color(0xFFF4EEE5), 3.1f * scale, Offset(x + 72f * scale, sy - 10f * scale + armSwing))
+    drawCircle(Color(0xFFD6B66C), 1.1f * scale, Offset(x + 72f * scale, sy - 10f * scale + armSwing))
 }
-
-
 
 private fun Context.findLifecycleOwner(): LifecycleOwner? {
     var current: Context? = this
