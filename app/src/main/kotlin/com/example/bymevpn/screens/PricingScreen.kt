@@ -501,8 +501,8 @@ fun PricingScreen(
                 if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                 Text(
                     text = t(
-                        "Разовый платёж · без автосписаний",
-                        "One-time payment · no auto-renewal"
+                        "ЮKassa · разовый платёж · без автосписаний",
+                        "YooKassa · one-time payment · no auto-renewal"
                     ),
                     color = AppColors.TextSecondary,
                     fontSize = 11.5.sp,
