@@ -666,11 +666,13 @@ class ByMeApiClient(private val context: Context) {
 
     suspend fun createPaidTrialPayment(
         provider: String = "yookassa",
+        autoRenewConsent: Boolean = false,
         requestId: String = UUID.randomUUID().toString()
     ): TrialPaymentCreateResponse {
         val body = JSONObject().apply {
             put("request_id", requestId)
             put("provider", provider)
+            put("auto_renew_consent", autoRenewConsent)
         }
         val json = request("POST", "/mobile/v2/trial/payment/create", body, requiresAuth = true)
         val paymentUrl = json.optString("payment_url")
