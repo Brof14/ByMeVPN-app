@@ -578,7 +578,7 @@ class ByMeApiClient(private val context: Context) {
     }
 
     // -------------------------------------------------------------
-    // IN-APP PAYMENTS (YooKassa Cards/SBP & CryptoBot)
+    // IN-APP PAYMENTS (direct YooKassa checkout)
     // -------------------------------------------------------------
 
     suspend fun createPayment(
