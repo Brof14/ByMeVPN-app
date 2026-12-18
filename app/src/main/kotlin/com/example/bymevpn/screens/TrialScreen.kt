@@ -42,7 +42,6 @@ import com.example.bymevpn.components.ByMeSecondaryButton
 import com.example.bymevpn.components.ByMeTopBar
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ByMeApiClient
-import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.data.subscription.TrialActivationPolicy
 import com.example.bymevpn.theme.AppColors
