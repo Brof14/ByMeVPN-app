@@ -95,7 +95,7 @@ class ByMeApiClient(private val context: Context) {
         }
     }
 
-    suspend fun register(email: String, password: String, name: String): AuthResponse {
+    suspend fun register(email: String, password: String, name: String): EmailRegistrationResult {
         val body = JSONObject().apply {
             put("email", email.trim())
             put("password", password)
@@ -103,9 +103,43 @@ class ByMeApiClient(private val context: Context) {
             put("install_id", storage.getInstallId(context))
         }
         val json = request("POST", "/auth/register", body, requiresAuth = false)
+        if (json.optBoolean("verification_required")) {
+            return EmailRegistrationResult(
+                verificationRequired = true,
+                email = json.optString("email").ifBlank { email.trim() }
+            )
+        }
+        val auth = ApiJsonParsers.parseAuthResponse(json)
+        processAuthPayload(json, auth)
+        return EmailRegistrationResult(
+            verificationRequired = false,
+            email = auth.user.email,
+            auth = auth
+        )
+    }
+
+    suspend fun verifyEmailRegistrationCode(email: String, code: String): AuthResponse {
+        val body = JSONObject().apply {
+            put("email", email.trim())
+            put("code", code)
+            put("install_id", storage.getInstallId(context))
+        }
+        val json = request("POST", "/auth/email/verify-code", body, requiresAuth = false)
         val auth = ApiJsonParsers.parseAuthResponse(json)
         processAuthPayload(json, auth)
         return auth
+    }
+
+    suspend fun resendEmailVerificationCode(email: String) {
+        val json = request(
+            "POST",
+            "/auth/email/resend-code",
+            JSONObject().put("email", email.trim()),
+            requiresAuth = false
+        )
+        if (json.optString("status") != "accepted") {
+            throw ApiError("INVALID_RESPONSE", "Email verification code was not accepted")
+        }
     }
 
     suspend fun login(email: String, password: String): AuthResponse {
@@ -159,6 +193,15 @@ class ByMeApiClient(private val context: Context) {
         return TelegramSessionResponse(
             sessionToken = json.optString("session_token"),
             botUrl = json.optString("bot_url")
+        )
+    }
+
+    suspend fun cancelTelegramSession(token: String) {
+        request(
+            "POST",
+            TelegramAuthRequest.CANCEL_SESSION_PATH,
+            TelegramAuthRequest.sessionBody(token),
+            requiresAuth = false
         )
     }
 
