@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.bymevpn.BuildConfig
 import com.example.bymevpn.components.ByMePrimaryButton
 import com.example.bymevpn.components.ByMeTopBar
 import com.example.bymevpn.data.LocaleManager
@@ -221,7 +220,7 @@ fun WhitelistScreen(
             }
 
             if (!error.isNullOrBlank()) {
-                Text(error.orEmpty(), color = AppColors.Error, fontSize = 12.sp)
+                Text(error.orEmpty(), color = AppColors.StatusError, fontSize = 12.sp)
             }
 
             if (!purchaseEnabled && !isLoading) {
