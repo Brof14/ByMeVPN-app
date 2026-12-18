@@ -58,6 +58,12 @@ class SubscriptionReminderPolicyTest {
                 remaining
             )
         )
+        assertTrue(
+            SubscriptionReminderPolicy.shouldNotify(
+                SubscriptionStatus(status = "grace", secondsRemaining = 21_600, autoRenew = true),
+                remaining
+            )
+        )
     }
 
     @Test
