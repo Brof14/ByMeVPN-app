@@ -97,6 +97,7 @@ fun SignUpScreen(
     var authError by remember { mutableStateOf<String?>(null) }
     var isEmailLoading by remember { mutableStateOf(false) }
     var isGoogleLoading by remember { mutableStateOf(false) }
+    var isTelegramLoading by remember { mutableStateOf(false) }
     var verificationRequired by remember { mutableStateOf(false) }
     var verificationEmail by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
@@ -201,7 +202,7 @@ fun SignUpScreen(
         }
     }
 
-    val anyLoading = isEmailLoading || isGoogleLoading || isVerifyingCode || isResendingCode
+    val anyLoading = isEmailLoading || isGoogleLoading || isVerifyingCode || isResendingCode || isTelegramLoading
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -251,7 +252,12 @@ fun SignUpScreen(
                 )
 
                 if (!verificationRequired) {
-                    TelegramAuthButton(isRu = isRu, onSuccess = onSignUpSuccess)
+                    TelegramAuthButton(
+                        isRu = isRu,
+                        onSuccess = onSignUpSuccess,
+                        enabled = !anyLoading,
+                        onAuthStateChanged = { isTelegramLoading = it }
+                    )
                     Text(
                         text = if (isRu) "Уже есть подписка в Telegram-боте? Используйте вход через Telegram."
                         else "Already subscribed through the Telegram bot? Continue with Telegram.",
