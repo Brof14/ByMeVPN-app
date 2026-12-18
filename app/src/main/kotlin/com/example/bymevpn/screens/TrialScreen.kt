@@ -68,7 +68,6 @@ fun TrialScreen(
     val api = remember(context) { ByMeApiClient(context) }
     var checkoutEnabled by remember { mutableStateOf(false) }
 
-    var selectedProvider by remember { mutableStateOf("yookassa") }
     var autoRenewConsent by remember { mutableStateOf(false) }
     var isPaying by remember { mutableStateOf(false) }
     var paymentStarted by remember { mutableStateOf(false) }
@@ -167,73 +166,37 @@ fun TrialScreen(
                         "YooKassa: renewal at 119 RUB per 30 days only with explicit consent and supported payment-method saving."
                     )
                 )
-                TrialFeatureRow(t("CryptoBot: разовая оплата без автопродления", "CryptoBot: one-time payment without auto-renewal"))
             }
 
             Spacer(Modifier.height(16.dp))
 
             if (offerTrial && !active && checkoutEnabled && BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                 Text(
-                    text = t("Способ оплаты", "Payment method"),
-                    color = AppColors.TextKicker,
+                    text = t("Оплата через ЮKassa", "Payment via YooKassa"),
+                    color = AppColors.TextSecondary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("yookassa" to "ЮKassa", "crypto" to "CryptoBot").forEach { (provider, label) ->
-                        val selected = selectedProvider == provider
-                        Text(
-                            text = label,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(if (selected) AppColors.BgSurfaceElevated else AppColors.BgSurface)
-                                .border(
-                                    1.dp,
-                                    if (selected) AppColors.SkyBlue else AppColors.BorderDefault,
-                                    RoundedCornerShape(13.dp)
-                                )
-                                .clickable(enabled = !isPaying) {
-                                    selectedProvider = provider
-                                    autoRenewConsent = false
-                                }
-                                .padding(vertical = 13.dp),
-                            color = if (selected) AppColors.TextPrimary else AppColors.TextSecondary,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-                if (selectedProvider == "yookassa") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(AppColors.BgSurface)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = autoRenewConsent,
-                            onCheckedChange = { autoRenewConsent = it }
-                        )
-                        Text(
-                            text = t(
-                                "Согласен на автопродление: 119 ₽ за каждые следующие 30 дней. Отключить можно в настройках подписки.",
-                                "I agree to auto-renewal at 119 RUB every following 30 days. It can be cancelled in subscription settings."
-                            ),
-                            color = AppColors.TextSecondary,
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp
-                        )
-                    }
-                } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AppColors.BgSurface)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = autoRenewConsent,
+                        onCheckedChange = { autoRenewConsent = it }
+                    )
                     Text(
-                        text = t("Разовая оплата без автопродления.", "One-time payment without auto-renewal."),
-                        color = AppColors.TextMuted,
-                        fontSize = 11.5.sp
+                        text = t(
+                            "Согласен на автопродление: 119 ₽ за каждые следующие 30 дней. Отключить можно в настройках подписки.",
+                            "I agree to auto-renewal at 119 RUB every following 30 days. It can be cancelled in subscription settings."
+                        ),
+                        color = AppColors.TextSecondary,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp
                     )
                 }
             }
@@ -253,14 +216,14 @@ fun TrialScreen(
                     ByMePrimaryButton(
                         text = if (isPaying) t("Создаём счёт…", "Preparing payment…")
                         else t("Оплатить 10 ₽", "Pay 10 RUB"),
-                        enabled = !isPaying && !checking && (selectedProvider != "yookassa" || autoRenewConsent),
+                        enabled = !isPaying && !checking && autoRenewConsent,
                         onClick = {
                             scope.launch {
                                 isPaying = true
                                 error = null
                                 try {
                                     val checkout = withContext(Dispatchers.IO) {
-                                        api.createPaidTrialPayment(selectedProvider, autoRenewConsent)
+                                        api.createPaidTrialPayment("yookassa", autoRenewConsent)
                                     }
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(checkout.paymentUrl))
