@@ -719,12 +719,12 @@ private fun DrawScope.drawWinterConvoy(progress: Float) {
     // Two clear, continuous reins run from the sleigh to the nearest harness.
     val reinColor = Color(0xFFD8C39C)
     val reinUpper = Path().apply {
-        moveTo(78f * scale, groundY - 5f * scale)
+        moveTo(59f * scale, groundY - 8f * scale)
         cubicTo(104f * scale, groundY - 12f * scale, 128f * scale, groundY - 10f * scale, 150f * scale, groundY - 7f * scale)
         cubicTo(175f * scale, groundY - 11f * scale, 198f * scale, groundY - 10f * scale, 220f * scale, groundY - 8f * scale)
     }
     val reinLower = Path().apply {
-        moveTo(78f * scale, groundY + 1f * scale)
+        moveTo(59f * scale, groundY - 2f * scale)
         cubicTo(104f * scale, groundY - 2f * scale, 128f * scale, groundY + 2f * scale, 150f * scale, groundY + 1f * scale)
         cubicTo(176f * scale, groundY - 3f * scale, 198f * scale, groundY - 1f * scale, 220f * scale, groundY - 1f * scale)
     }
