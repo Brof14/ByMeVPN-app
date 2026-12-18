@@ -62,6 +62,7 @@ import com.example.bymevpn.components.EyeIcon
 import com.example.bymevpn.components.GoogleLogoIcon
 import com.example.bymevpn.components.LockIcon
 import com.example.bymevpn.components.MailIcon
+import com.example.bymevpn.components.TelegramAuthButton
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.AccountActionErrorMessages
@@ -96,6 +97,12 @@ fun SignUpScreen(
     var authError by remember { mutableStateOf<String?>(null) }
     var isEmailLoading by remember { mutableStateOf(false) }
     var isGoogleLoading by remember { mutableStateOf(false) }
+    var verificationRequired by remember { mutableStateOf(false) }
+    var verificationEmail by remember { mutableStateOf("") }
+    var verificationCode by remember { mutableStateOf("") }
+    var verificationError by remember { mutableStateOf<String?>(null) }
+    var isVerifyingCode by remember { mutableStateOf(false) }
+    var isResendingCode by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         AccountRepository.prefetchGoogleSignInNonce(context)
@@ -136,7 +143,15 @@ fun SignUpScreen(
                 val result = AccountRepository.registerWithEmail(context, trimmed, password)
                 isEmailLoading = false
                 if (result.isSuccess) {
-                    onSignUpSuccess()
+                    val registration = result.getOrNull()
+                    if (registration?.verificationRequired == true) {
+                        verificationRequired = true
+                        verificationEmail = registration.email.ifBlank { trimmed }
+                        verificationCode = ""
+                        verificationError = null
+                    } else {
+                        onSignUpSuccess()
+                    }
                 } else {
                     val raw = result.exceptionOrNull()?.message
                         ?: (if (isRu) "Ошибка регистрации" else "Registration failed")
@@ -149,8 +164,44 @@ fun SignUpScreen(
 
 
 
+ 
+    fun verifyEmailCode() {
+        if (!verificationCode.matches(Regex("^[0-9]{6}$"))) {
+            verificationError = if (isRu) "Введите шестизначный код из письма" else "Enter the six-digit code from your email"
+            return
+        }
+        isVerifyingCode = true
+        verificationError = null
+        scope.launch {
+            val result = AccountRepository.verifyEmailRegistrationCode(context, verificationEmail, verificationCode)
+            isVerifyingCode = false
+            if (result.isSuccess) {
+                onSignUpSuccess()
+            } else {
+                val raw = result.exceptionOrNull()?.message
+                    ?: if (isRu) "Не удалось подтвердить email" else "Could not verify email"
+                verificationError = raw.replace(Regex("^\\[[A-Za-z0-9_]+\\]\\s*"), "")
+            }
+        }
+    }
 
-    val anyLoading = isEmailLoading || isGoogleLoading
+    fun resendEmailCode() {
+        if (isResendingCode) return
+        isResendingCode = true
+        verificationError = null
+        scope.launch {
+            val result = AccountRepository.resendEmailVerificationCode(context, verificationEmail)
+            isResendingCode = false
+            verificationError = if (result.isSuccess) {
+                if (isRu) "Если адрес ожидает подтверждения, новый код отправлен."
+                else "A new code has been sent if this address is awaiting verification."
+            } else {
+                if (isRu) "Не удалось отправить код. Попробуйте позже." else "Could not send the code. Try again later."
+            }
+        }
+    }
+
+    val anyLoading = isEmailLoading || isGoogleLoading || isVerifyingCode || isResendingCode
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -199,9 +250,25 @@ fun SignUpScreen(
                     lineHeight = 19.sp
                 )
 
-                Spacer(modifier = Modifier.height(if (compactScreen) 18.dp else 24.dp))
+                if (!verificationRequired) {
+                    TelegramAuthButton(isRu = isRu, onSuccess = onSignUpSuccess)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = AppColors.BorderSubtle, thickness = 1.dp)
+                        Text(
+                            text = if (isRu) "или создайте аккаунт по email" else "or create an account with email",
+                            color = AppColors.TextMuted,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = AppColors.BorderSubtle, thickness = 1.dp)
+                    }
+                    Spacer(modifier = Modifier.height(if (compactScreen) 18.dp else 24.dp))
 
-                SignUpInputField(
+                    SignUpInputField(
                     value = email,
                     onValueChange = {
                         email = it
@@ -353,9 +420,112 @@ fun SignUpScreen(
                     }
                 }
 
+                } else {
+                    Text(
+                        text = if (isRu) "Проверьте почту" else "Check your email",
+                        color = AppColors.TextPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (isRu) "Введите код из письма, отправленного на $verificationEmail. Код действует 10 минут."
+                        else "Enter the code sent to $verificationEmail. It is valid for 10 minutes.",
+                        color = AppColors.TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    SignUpInputField(
+                        value = verificationCode,
+                        onValueChange = { value ->
+                            verificationCode = value.filter { it.isDigit() }.take(6)
+                            verificationError = null
+                        },
+                        hintText = if (isRu) "Шестизначный код" else "Six-digit code",
+                        leadingIcon = {
+                            MailIcon(
+                                color = if (verificationError != null) AppColors.StatusError else AppColors.TextMuted,
+                                size = 22.dp
+                            )
+                        },
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                        onImeAction = { verifyEmailCode() },
+                        isError = verificationError != null
+                    )
+                    if (verificationError != null) {
+                        val isInformational = verificationError.orEmpty().contains("отправлен") ||
+                            verificationError.orEmpty().contains("sent")
+                        Text(
+                            text = verificationError.orEmpty(),
+                            color = if (isInformational) AppColors.TextSecondary else AppColors.StatusError,
+                            fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(58.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(AppColors.White)
+                            .clickable(enabled = !anyLoading) { verifyEmailCode() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isVerifyingCode) {
+                            CircularProgressIndicator(color = AppColors.BgCanvas, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text(
+                                text = if (isRu) "Подтвердить email" else "Verify email",
+                                color = AppColors.BgCanvas,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = !anyLoading) { resendEmailCode() },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (isResendingCode) {
+                                if (isRu) "Отправляем…" else "Sending…"
+                            } else {
+                                if (isRu) "Отправить код повторно" else "Resend code"
+                            },
+                            color = AppColors.SkyBlue,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                            .clickable(enabled = !anyLoading) {
+                                verificationRequired = false
+                                verificationEmail = ""
+                                verificationCode = ""
+                                verificationError = null
+                            },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isRu) "Изменить email" else "Change email",
+                            color = AppColors.TextMuted,
+                            fontSize = 12.5.sp
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(if (compactScreen) 20.dp else 26.dp))
 
-                if (ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
+                if (!verificationRequired && ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
