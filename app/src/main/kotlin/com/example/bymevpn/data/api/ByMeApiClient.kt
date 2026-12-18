@@ -593,6 +593,94 @@ class ByMeApiClient(private val context: Context) {
         )
     }
 
+    suspend fun getWhitelistPackages(): WhitelistCatalog {
+        val json = request("GET", "/mobile/v2/whitelist/packages", null, requiresAuth = true)
+        val packagesJson = json.optJSONArray("packages")
+        val packages = buildList {
+            if (packagesJson != null) {
+                for (index in 0 until packagesJson.length()) {
+                    val item = packagesJson.optJSONObject(index) ?: continue
+                    val gb = item.optInt("package_gb")
+                    val price = item.optInt("price_rub")
+                    if (gb in setOf(10, 20, 50, 100) && price > 0) {
+                        add(WhitelistPackageItem(gb, price))
+                    }
+                }
+            }
+        }
+        return WhitelistCatalog(
+            purchaseEnabled = json.optBoolean("purchase_enabled", false),
+            packages = packages
+        )
+    }
+
+    suspend fun createWhitelistPayment(
+        packageGb: Int,
+        provider: String = "yookassa",
+        requestId: String = UUID.randomUUID().toString()
+    ): WhitelistPaymentCreateResponse {
+        require(packageGb in setOf(10, 20, 50, 100))
+        val body = JSONObject().apply {
+            put("package_gb", packageGb)
+            put("request_id", requestId)
+            put("provider", provider)
+        }
+        val json = request("POST", "/mobile/v2/whitelist/payment/create", body, requiresAuth = true)
+        val paymentUrl = json.optString("payment_url")
+        if (!paymentUrl.startsWith("https://")) {
+            throw ApiError("INVALID_PAYMENT_RESPONSE", "Payment provider returned an invalid URL")
+        }
+        return WhitelistPaymentCreateResponse(
+            orderId = json.optString("order_id"),
+            invoiceId = json.optString("invoice_id"),
+            paymentUrl = paymentUrl,
+            provider = json.optString("provider", provider),
+            packageGb = json.optInt("package_gb", packageGb),
+            priceRub = json.optInt("price_rub"),
+            status = json.optString("status", "pending")
+        )
+    }
+
+    suspend fun checkWhitelistPayment(orderId: String): WhitelistPaymentCheckResult {
+        require(orderId.matches(Regex("[A-Za-z0-9_-]{16,64}")))
+        val encoded = java.net.URLEncoder.encode(orderId, "UTF-8")
+        val json = request(
+            "GET",
+            "/mobile/v2/whitelist/payment/check?order_id=$encoded",
+            null,
+            requiresAuth = true
+        )
+        return WhitelistPaymentCheckResult(
+            status = json.optString("status", "pending"),
+            packageGb = json.optInt("package_gb"),
+            priceRub = json.optInt("price_rub"),
+            subscriptionUrl = json.optString("subscription_url").ifEmpty { null }
+        )
+    }
+
+    suspend fun createPaidTrialPayment(
+        provider: String = "yookassa",
+        requestId: String = UUID.randomUUID().toString()
+    ): TrialPaymentCreateResponse {
+        val body = JSONObject().apply {
+            put("request_id", requestId)
+            put("provider", provider)
+        }
+        val json = request("POST", "/mobile/v2/trial/payment/create", body, requiresAuth = true)
+        val paymentUrl = json.optString("payment_url")
+        if (!paymentUrl.startsWith("https://")) {
+            throw ApiError("INVALID_PAYMENT_RESPONSE", "Payment provider returned an invalid URL")
+        }
+        return TrialPaymentCreateResponse(
+            paymentUrl = paymentUrl,
+            invoiceId = json.optString("invoice_id").ifEmpty { null },
+            provider = json.optString("provider", provider),
+            claimId = json.optString("claim_id"),
+            status = json.optString("status", "pending"),
+            autoRenew = json.optBoolean("auto_renew", false)
+        )
+    }
+
     suspend fun checkPayment(invoiceId: String, provider: String): PaymentCheckResult {
         val encodedInvoiceId = java.net.URLEncoder.encode(invoiceId, "UTF-8")
         val encodedProvider = java.net.URLEncoder.encode(provider, "UTF-8")
