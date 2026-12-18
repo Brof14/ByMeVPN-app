@@ -664,9 +664,10 @@ private fun WinterFlybyScene(
 
     BoxWithConstraints(modifier = modifier.clipToBounds()) {
         val density = LocalDensity.current
-        val artworkWidth = 250.dp
-        val captionWidth = if (captions.isEmpty()) 0.dp else 132.dp
-        val sceneWidth = artworkWidth + captionWidth + if (captions.isEmpty()) 0.dp else 8.dp
+        val artworkWidth = (maxWidth * 0.62f).coerceAtMost(250.dp)
+        val captionWidth = if (captions.isEmpty()) 0.dp else (maxWidth * 0.32f).coerceAtMost(132.dp)
+        val captionGap = if (captions.isEmpty()) 0.dp else 6.dp
+        val sceneWidth = artworkWidth + captionWidth + captionGap
         val sceneWidthPx = with(density) { sceneWidth.toPx() }
         val travelPx = with(density) { maxWidth.toPx() } + sceneWidthPx
         val xOffsetPx = -sceneWidthPx + flight.value * travelPx
@@ -697,7 +698,7 @@ private fun WinterFlybyScene(
                             maxLines = 2
                         )
                     }
-                    androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(captionGap))
                 }
                 Canvas(
                     modifier = Modifier
