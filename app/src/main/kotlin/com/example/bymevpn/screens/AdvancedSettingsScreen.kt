@@ -321,6 +321,24 @@ fun AdvancedSettingsScreen(
                         },
                         showBottomDivider = false
                     )
+                    ByMeSettingRow(
+                        title = if (isRu) "Напоминания о подписке" else "Subscription reminders",
+                        subtitle = if (isRu)
+                            "Одно тихое уведомление за сутки до окончания доступа"
+                        else
+                            "One quiet reminder 24 hours before access expires",
+                        icon = { SmartphoneIcon(color = AppColors.SkyBlue, size = 20.dp) },
+                        trailing = {
+                            ByMeToggle(
+                                checked = settings.subscriptionReminders,
+                                onCheckedChange = { checked ->
+                                    haptics.selection()
+                                    scope.launch { settingsRepo.updateSubscriptionReminders(checked) }
+                                }
+                            )
+                        },
+                        showBottomDivider = false
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
