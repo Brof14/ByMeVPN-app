@@ -114,7 +114,8 @@
 - [ ] iOS StoreKit 2: signed transaction validation, restore, renewals, refunds, account linking.
 - [ ] Одинаковая коммерческая логика 7 дней за 10 ₽ и прозрачные условия последующих списаний.
 - [ ] Полный end-to-end onboarding с чистой установкой до первого успешного VPN-трафика.
-- [ ] Подписные уведомления с дедупликацией, настройками и ограниченной частотой.
+- [x] Локальное напоминание за 24 часа до окончания доступа: настройка, тихий канал, дедупликация.
+- [ ] Серверные уведомления об оплате, неуспешном продлении, возврате и смене способа оплаты.
 - [ ] Реальные устройства: DNS, IPv4/IPv6, kill switch, split tunneling, смена сети, фон, батарея.
 - [ ] Подтверждённая App Store organization enrollment и VPN entitlement.
 - [ ] Google Play Data Safety, App access, privacy policy, VPN foreground-service declaration и merged manifest review.
