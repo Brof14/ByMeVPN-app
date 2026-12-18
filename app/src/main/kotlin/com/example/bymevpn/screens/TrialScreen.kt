@@ -201,7 +201,7 @@ fun TrialScreen(
             }
 
             if (!error.isNullOrBlank()) {
-                Text(error.orEmpty(), color = AppColors.Error, fontSize = 12.sp)
+                Text(error.orEmpty(), color = AppColors.StatusError, fontSize = 12.sp)
             }
 
             Spacer(Modifier.height(12.dp))
