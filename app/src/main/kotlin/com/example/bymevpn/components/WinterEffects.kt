@@ -748,12 +748,12 @@ private fun DrawScope.drawWinterConvoy(progress: Float) {
     // The sleigh is behind the team. Taut traces run forward from Santa's hand
     // and attach to the lead harness; the animals face and travel to the right.
     val trace = Path().apply {
-        moveTo(78f * scale, groundY - 12f * scale)
+        moveTo(72f * scale, groundY - 10f * scale)
         cubicTo(104f * scale, groundY - 17f * scale, 125f * scale, groundY - 13f * scale, 151f * scale, groundY - 10f * scale)
         cubicTo(178f * scale, groundY - 13f * scale, 203f * scale, groundY - 13f * scale, 232f * scale, groundY - 11f * scale)
     }
     val lowerTrace = Path().apply {
-        moveTo(78f * scale, groundY - 6f * scale)
+        moveTo(72f * scale, groundY - 6f * scale)
         cubicTo(108f * scale, groundY - 5f * scale, 130f * scale, groundY - 2f * scale, 153f * scale, groundY - 3f * scale)
         cubicTo(180f * scale, groundY - 5f * scale, 205f * scale, groundY - 5f * scale, 232f * scale, groundY - 5f * scale)
     }
