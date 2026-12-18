@@ -122,8 +122,8 @@ fun SignUpScreen(
             emailError = null
         }
 
-        if (password.length < 6) {
-            passwordError = if (isRu) "Пароль должен содержать от 6 символов" else "Password must be at least 6 characters"
+        if (password.length < 10) {
+            passwordError = if (isRu) "Пароль должен содержать от 10 символов" else "Password must be at least 10 characters"
             valid = false
         } else {
             passwordError = null
@@ -314,7 +314,7 @@ fun SignUpScreen(
                         passwordError = null
                         authError = null
                     },
-                    hintText = if (isRu) "Пароль (от 6 символов)" else "Password (6+ characters)",
+                    hintText = if (isRu) "Пароль (от 10 символов)" else "Password (10+ characters)",
                     leadingIcon = {
                         LockIcon(
                             color = if (passwordError != null) AppColors.StatusError else AppColors.TextMuted,
