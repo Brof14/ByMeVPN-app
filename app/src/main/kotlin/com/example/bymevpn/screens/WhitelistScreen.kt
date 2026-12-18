@@ -42,6 +42,7 @@ import com.example.bymevpn.data.api.WhitelistPackageItem
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.AppGradients
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,6 +73,8 @@ fun WhitelistScreen(
     var isCheckingPayment by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var activeOrderId by remember { mutableStateOf<String?>(null) }
+    var activePaymentUrl by remember { mutableStateOf<String?>(null) }
+    var pendingRequestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
     var paymentStatus by remember { mutableStateOf<String?>(null) }
     var deliveredProfileUrl by remember { mutableStateOf<String?>(null) }
 
@@ -144,7 +147,10 @@ fun WhitelistScreen(
                                 color = if (selected) AppColors.SkyBlue else AppColors.BorderDefault,
                                 shape = RoundedCornerShape(18.dp)
                             )
-                            .clickable(enabled = !isPaying) { selectedPackage = pack.packageGb }
+                            .clickable(enabled = !isPaying && activeOrderId == null) {
+                                selectedPackage = pack.packageGb
+                                pendingRequestId = UUID.randomUUID().toString()
+                            }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -196,7 +202,10 @@ fun WhitelistScreen(
                                 if (selected) AppColors.SkyBlue else AppColors.BorderDefault,
                                 RoundedCornerShape(13.dp)
                             )
-                            .clickable(enabled = !isPaying) { selectedProvider = provider }
+                            .clickable(enabled = !isPaying && activeOrderId == null) {
+                                selectedProvider = provider
+                                pendingRequestId = UUID.randomUUID().toString()
+                            }
                             .padding(vertical = 13.dp),
                         color = if (selected) AppColors.TextPrimary else AppColors.TextSecondary,
                         fontSize = 13.sp,
@@ -240,7 +249,7 @@ fun WhitelistScreen(
                     !hasActivePlan -> t("Выбрать основную подписку", "Choose a main subscription")
                     else -> t("Оплатить пакет", "Pay for package")
                 },
-                enabled = !isLoading && !isPaying && purchaseEnabled && packages.any { it.packageGb == selectedPackage } && hasActivePlan,
+                enabled = !isLoading && !isPaying && activeOrderId == null && purchaseEnabled && packages.any { it.packageGb == selectedPackage } && hasActivePlan,
                 onClick = {
                     if (!hasActivePlan) {
                         onChoosePlanClick()
@@ -250,9 +259,10 @@ fun WhitelistScreen(
                             error = null
                             try {
                                 val invoice = withContext(Dispatchers.IO) {
-                                    api.createWhitelistPayment(selectedPackage, selectedProvider)
+                                    api.createWhitelistPayment(selectedPackage, selectedProvider, pendingRequestId)
                                 }
                                 activeOrderId = invoice.orderId
+                                activePaymentUrl = invoice.paymentUrl
                                 paymentStatus = invoice.status
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(invoice.paymentUrl)))
                             } catch (cancelled: CancellationException) {
@@ -268,6 +278,21 @@ fun WhitelistScreen(
             )
 
             if (activeOrderId != null) {
+                if (!activePaymentUrl.isNullOrBlank() && paymentStatus != "fulfilled") {
+                    Text(
+                        text = t("Открыть страницу оплаты", "Open payment page"),
+                        color = AppColors.SkyBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activePaymentUrl)))
+                            }
+                            .padding(vertical = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
                 ByMePrimaryButton(
                     text = if (isCheckingPayment) t("Проверяем оплату…", "Checking payment…")
                     else t("Проверить оплату", "Check payment"),
@@ -315,6 +340,25 @@ fun WhitelistScreen(
                                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(deliveredProfileUrl)))
                             }
                             .padding(vertical = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                if (paymentStatus == "fulfilled") {
+                    Text(
+                        text = t("Купить ещё пакет", "Buy another package"),
+                        color = AppColors.SkyBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                activeOrderId = null
+                                activePaymentUrl = null
+                                paymentStatus = null
+                                deliveredProfileUrl = null
+                                pendingRequestId = UUID.randomUUID().toString()
+                            }
+                            .padding(vertical = 12.dp),
                         textAlign = TextAlign.Center
                     )
                 }
