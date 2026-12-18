@@ -21,7 +21,7 @@ class SubscriptionReminderPolicyTest {
 
         val expiry = SubscriptionReminderPolicy.expiryAtMillis(status)
 
-        assertEquals(now + 3L * 24L * 60L * 60L * 1000L, expiry)
+        assertEquals(now + 3L * 24L * 60L * 60L * 1000L, expiry!!)
         assertEquals(
             2L * 24L * 60L * 60L * 1000L,
             SubscriptionReminderPolicy.delayUntilReminder(expiry!!, now)
