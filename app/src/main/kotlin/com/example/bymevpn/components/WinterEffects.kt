@@ -718,11 +718,13 @@ private fun DrawScope.drawWinterConvoy(progress: Float) {
     val reinColor = Color(0xFFD8C39C)
     val reinUpper = Path().apply {
         moveTo(78f * scale, groundY - 5f * scale)
-        cubicTo(92f * scale, groundY - 12f * scale, 100f * scale, groundY - 12f * scale, 116f * scale, groundY - 7f * scale)
+        cubicTo(104f * scale, groundY - 12f * scale, 128f * scale, groundY - 10f * scale, 150f * scale, groundY - 7f * scale)
+        cubicTo(175f * scale, groundY - 11f * scale, 198f * scale, groundY - 10f * scale, 220f * scale, groundY - 8f * scale)
     }
     val reinLower = Path().apply {
         moveTo(78f * scale, groundY + 1f * scale)
-        cubicTo(93f * scale, groundY - 2f * scale, 102f * scale, groundY + 3f * scale, 116f * scale, groundY + 2f * scale)
+        cubicTo(104f * scale, groundY - 2f * scale, 128f * scale, groundY + 2f * scale, 150f * scale, groundY + 1f * scale)
+        cubicTo(176f * scale, groundY - 3f * scale, 198f * scale, groundY - 1f * scale, 220f * scale, groundY - 1f * scale)
     }
     drawPath(reinUpper, reinColor, style = Stroke(width = 1.3f * scale, cap = StrokeCap.Round))
     drawPath(reinLower, reinColor.copy(alpha = 0.9f), style = Stroke(width = 1.05f * scale, cap = StrokeCap.Round))
