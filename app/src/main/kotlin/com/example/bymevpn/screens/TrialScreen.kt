@@ -164,8 +164,8 @@ fun TrialScreen(
                 TrialFeatureRow(t("Все доступные серверы и протоколы", "All available servers and protocols"))
                 TrialFeatureRow(
                     t(
-                        "ЮKassa: автопродление 119 ₽ за 30 дней при явном согласии и поддержке сохранения способа оплаты.",
-                        "YooKassa: renewal at 119 RUB per 30 days only with explicit consent and supported payment-method saving."
+                        "Автопродление — по желанию: 119 ₽ за 30 дней только при отдельном согласии и поддержке ЮKassa.",
+                        "Optional auto-renewal: 119 RUB per 30 days only with separate consent and YooKassa support."
                     )
                 )
             }
@@ -178,6 +178,17 @@ fun TrialScreen(
                     color = AppColors.TextSecondary,
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = if (autoRenewConsent) {
+                        t("После пробных 7 дней может подключиться автопродление за 119 ₽/30 дней.", "After the 7-day trial, auto-renewal at 119 RUB/30 days may be enabled.")
+                    } else {
+                        t("Без автопродления: после 7 дней доступ можно продлить вручную.", "Without auto-renewal: after 7 days, renew manually whenever you choose.")
+                    },
+                    color = AppColors.TextMuted,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
                 )
                 Row(
                     modifier = Modifier
@@ -218,7 +229,7 @@ fun TrialScreen(
                     ByMePrimaryButton(
                         text = if (isPaying) t("Создаём счёт…", "Preparing payment…")
                         else t("Оплатить 10 ₽", "Pay 10 RUB"),
-                        enabled = !isPaying && !checking && autoRenewConsent,
+                        enabled = !isPaying && !checking,
                         onClick = {
                             scope.launch {
                                 isPaying = true
