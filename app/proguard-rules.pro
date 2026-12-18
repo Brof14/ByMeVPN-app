@@ -23,3 +23,7 @@
 # 5. VPN Service & Core Engine
 -keep class com.example.bymevpn.vpn.** { *; }
 -keep class com.example.bymevpn.vpn.xray.** { *; }
+
+
+# 6. WorkManager reflectively restores persisted subscription reminder workers
+-keep class com.example.bymevpn.data.notifications.SubscriptionReminderWorker { *; }
