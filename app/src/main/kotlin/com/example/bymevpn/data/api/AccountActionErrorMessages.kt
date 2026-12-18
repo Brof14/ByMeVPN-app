@@ -12,14 +12,14 @@ object AccountActionErrorMessages {
                 "No Google account found on this device. Add one in Settings or sign in with email."
             }
             apiError?.code == "GOOGLE_CREDENTIAL_UNAVAILABLE" -> if (isRussian) {
-                "Вход через Google недоступен на этом устройстве. Войдите по почте или через Telegram."
+                "Вход через Google недоступен на этом устройстве. Войдите по почте."
             } else {
-                "Google sign-in is unavailable on this device. Sign in with email or Telegram."
+                "Google sign-in is unavailable on this device. Sign in with email."
             }
             apiError?.code == "GOOGLE_AUTH_CONFIG_ERROR" -> if (isRussian) {
-                "Ошибка конфигурации входа Google. Проверьте настройки Google Play Services или войдите по почте / через Telegram."
+                "Ошибка конфигурации входа Google. Проверьте настройки Google Play Services или войдите по почте."
             } else {
-                "Google sign-in configuration error. Check Google Play Services or sign in with email / Telegram."
+                "Google sign-in configuration error. Check Google Play Services or sign in with email."
             }
             apiError?.code == "GOOGLE_AUTH_INTERRUPTED" -> if (isRussian) {
                 "Вход через Google был прерван. Попробуйте ещё раз."
