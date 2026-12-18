@@ -93,8 +93,8 @@ private val FAQ_ITEMS: List<FaqItem> by lazy {
         FaqItem(
             "Не получается войти",
             "I can't sign in",
-            "Войдите тем же способом, которым регистрировались. Доступ, оформленный через прежний Telegram-аккаунт, пока нельзя автоматически перенести: напишите на support@bymevpn.com.",
-            "Use the same sign-in method you registered with. Access linked to an older Telegram account cannot yet be migrated automatically; contact support@bymevpn.com."
+            "Войдите тем же способом, которым регистрировались. Если подписка из старой версии не отображается, напишите на support@bymevpn.com — поможем проверить доступ.",
+            "Use the sign-in method you registered with. If access from an older app version is missing, contact support@bymevpn.com and we will help verify it."
         )
     )
 }
