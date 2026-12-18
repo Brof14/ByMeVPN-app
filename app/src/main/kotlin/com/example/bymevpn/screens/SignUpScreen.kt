@@ -66,7 +66,6 @@ import com.example.bymevpn.components.TelegramAuthButton
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.AccountActionErrorMessages
-import com.example.bymevpn.data.api.ApiConfig
 import com.example.bymevpn.theme.AppColors
 import kotlinx.coroutines.launch
 
@@ -81,6 +80,7 @@ fun SignUpScreen(
     val context = LocalContext.current
     val currentLanguage by LocaleManager.currentLanguage.collectAsState()
     val isRu = remember(currentLanguage) { LocaleManager.isRussian(language = currentLanguage) }
+    val googleSignInAvailable by AccountRepository.googleSignInAvailable.collectAsState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
@@ -534,7 +534,7 @@ fun SignUpScreen(
 
                 Spacer(modifier = Modifier.height(if (compactScreen) 20.dp else 26.dp))
 
-                if (!verificationRequired && ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
+                if (!verificationRequired && googleSignInAvailable == true) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -555,7 +555,7 @@ fun SignUpScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
+                    if (googleSignInAvailable == true) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
