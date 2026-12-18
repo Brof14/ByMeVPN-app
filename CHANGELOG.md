@@ -5,12 +5,6 @@ This release follows the **PARTIAL Redesign / HIGH Freedom / BALANCED-PLUS Prior
 
 ---
 
-# Changelog: ByMeVPN Android — Master Project Improvement
-
-All notable changes to the ByMeVPN Android project are documented in this file.
-
----
-
 ## [0.0.19] - 2026-12-18
 
 ### Original winter artwork and fixed home layout
