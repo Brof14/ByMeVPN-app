@@ -101,6 +101,7 @@ class ByMeApiClient(private val context: Context) {
             put("password", password)
             put("name", name.trim())
             put("install_id", storage.getInstallId(context))
+            put("supports_email_code", true)
         }
         val json = request("POST", "/auth/register", body, requiresAuth = false)
         if (json.optBoolean("verification_required")) {
