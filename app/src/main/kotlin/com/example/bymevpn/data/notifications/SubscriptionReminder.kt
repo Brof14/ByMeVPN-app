@@ -24,6 +24,7 @@ import com.example.bymevpn.data.api.SubscriptionStatus
 import com.example.bymevpn.data.settings.SettingsRepository
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import java.util.Locale
+import kotlin.math.abs
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 
@@ -89,11 +90,12 @@ class SubscriptionReminderWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val settings = SettingsRepository.getInstance(applicationContext).settingsFlow
-        val remindersEnabled = runCatching { settings.first().subscriptionReminders }.getOrElse {
+        val appSettings = runCatching {
+            SettingsRepository.getInstance(applicationContext).settingsFlow.first()
+        }.getOrElse {
             return Result.retry()
         }
-        if (!remindersEnabled) return Result.success()
+        if (!appSettings.subscriptionReminders) return Result.success()
 
         val status = runCatching {
             SubscriptionManager.getInstance(applicationContext)
@@ -105,7 +107,7 @@ class SubscriptionReminderWorker(
 
         val expiryAt = SubscriptionReminderPolicy.expiryAtMillis(status) ?: return Result.success()
         val expectedExpiry = inputData.getLong(KEY_EXPECTED_EXPIRY, 0L)
-        if (expectedExpiry > 0L && expectedExpiry != expiryAt) {
+        if (expectedExpiry > 0L && abs(expectedExpiry - expiryAt) > EXPIRY_MATCH_TOLERANCE_MILLIS) {
             SubscriptionReminderScheduler.sync(applicationContext, status, enabled = true)
             return Result.success()
         }
@@ -119,7 +121,10 @@ class SubscriptionReminderWorker(
         if (!SubscriptionReminderPolicy.shouldNotify(status, remaining)) return Result.success()
 
         val preferences = applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-        if (preferences.getLong(KEY_LAST_NOTIFIED_EXPIRY, 0L) == expiryAt) return Result.success()
+        val lastNotifiedExpiry = preferences.getLong(KEY_LAST_NOTIFIED_EXPIRY, 0L)
+        if (lastNotifiedExpiry > 0L &&
+            abs(lastNotifiedExpiry - expiryAt) <= EXPIRY_MATCH_TOLERANCE_MILLIS
+        ) return Result.success()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -128,20 +133,25 @@ class SubscriptionReminderWorker(
             return Result.success()
         }
 
-        showReminder(status.status == "trial")
+        val isRussian = when (appSettings.language) {
+            "ru" -> true
+            "en" -> false
+            else -> Locale.getDefault().language.equals("ru", ignoreCase = true)
+        }
+        showReminder(status.status == "trial", isRussian)
         preferences.edit().putLong(KEY_LAST_NOTIFIED_EXPIRY, expiryAt).apply()
         return Result.success()
     }
 
-    private fun showReminder(isTrial: Boolean) {
+    private fun showReminder(isTrial: Boolean, ru: Boolean) {
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                if (isRussian()) "Напоминания о подписке" else "Subscription reminders",
+                if (ru) "Напоминания о подписке" else "Subscription reminders",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = if (isRussian())
+                description = if (ru)
                     "Одно тихое напоминание перед окончанием доступа"
                 else
                     "One quiet reminder before access expires"
@@ -161,7 +171,6 @@ class SubscriptionReminderWorker(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val ru = isRussian()
         val title = when {
             ru && isTrial -> "Пробный доступ заканчивается"
             ru -> "Подписка скоро закончится"
@@ -190,13 +199,12 @@ class SubscriptionReminderWorker(
         manager.notify(NOTIFICATION_ID, notification)
     }
 
-    private fun isRussian(): Boolean = Locale.getDefault().language.equals("ru", ignoreCase = true)
-
     companion object {
         const val KEY_EXPECTED_EXPIRY = "expected_expiry_at"
         private const val CHANNEL_ID = "subscription_reminders"
         private const val NOTIFICATION_ID = 8102
         private const val PREFERENCES_NAME = "subscription_reminder_state"
         private const val KEY_LAST_NOTIFIED_EXPIRY = "last_notified_expiry"
+        private const val EXPIRY_MATCH_TOLERANCE_MILLIS = 5L * 60L * 1000L
     }
 }
