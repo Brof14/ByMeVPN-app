@@ -133,17 +133,17 @@ fun SupportScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     ByMePrimaryButton(
-                        text = t("Написать в поддержку", "Contact support"),
+                        text = t("Написать по email", "Email support"),
                         onClick = {
                             ByMeHaptics.tap(context)
-                            val url = "https://t.me/ByMeVPNSupportBot"
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            val mailIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@bymevpn.com")).apply {
+                                putExtra(Intent.EXTRA_SUBJECT, t("Поддержка ByMeVPN", "ByMeVPN support"))
+                            }
+                            runCatching { context.startActivity(mailIntent) }
                                 .onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        t("Не удалось открыть Telegram. Напишите на support@bymevpn.com", "Could not open Telegram. Email support@bymevpn.com"),
-                                        Toast.LENGTH_LONG
-                                    ).show()
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    clipboard?.setPrimaryClip(ClipData.newPlainText("ByMeVPN support", "support@bymevpn.com"))
+                                    Toast.makeText(context, t("Адрес поддержки скопирован: support@bymevpn.com", "Support email copied: support@bymevpn.com"), Toast.LENGTH_LONG).show()
                                 }
                         }
                     )
