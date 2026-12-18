@@ -175,7 +175,7 @@ private fun LegalDocumentDialog(
                             }
                         }
                         val dataBodyEn = buildString {
-                            append("• Account: email address (or Google / Telegram ID) for sign-in and access sync.\n")
+                            append("• Account: email address (or Google account identifier) for sign-in and access sync.\n")
                             append("• Subscription: validity period and active device limits for your account.")
                             if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                                 append("\n• Payments: processed by YooKassa. The app does not store card numbers.")
