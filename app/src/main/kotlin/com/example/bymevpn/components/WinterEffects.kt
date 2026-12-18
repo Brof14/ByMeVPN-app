@@ -673,7 +673,7 @@ private fun WinterFlybyScene(
         val connectorWidth = if (captions.isEmpty()) 0.dp else 12.dp
         val sceneWidth = artworkWidth + captionWidth + connectorWidth
         val sceneWidthPx = with(density) { sceneWidth.toPx() }
-        val travelPx = maxWidth.toPx() + sceneWidthPx
+        val travelPx = with(density) { maxWidth.toPx() } + sceneWidthPx
         val xOffsetPx = -sceneWidthPx + flight.value * travelPx
 
         if (visible) {
