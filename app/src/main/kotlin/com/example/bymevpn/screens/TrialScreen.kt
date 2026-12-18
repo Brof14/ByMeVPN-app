@@ -264,8 +264,10 @@ fun TrialScreen(
                             else t("Проверить статус оплаты", "Check payment status"),
                             onClick = {
                                 scope.launch {
-                                    subManager.refreshStatus(forceBackend = true)
-                                    paymentStarted = false
+                                    val refreshed = subManager.refreshStatus(forceBackend = true)
+                                    if (refreshed.getOrNull()?.isUsable == true) {
+                                        paymentStarted = false
+                                    }
                                 }
                             }
                         )
