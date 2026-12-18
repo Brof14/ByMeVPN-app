@@ -670,7 +670,7 @@ private fun WinterFlybyScene(
 
     BoxWithConstraints(modifier = modifier.clipToBounds()) {
         val density = LocalDensity.current
-        val artworkWidth = (maxWidth * 0.62f).coerceAtMost(250.dp)
+        val artworkWidth = (maxWidth * 0.70f).coerceAtMost(290.dp)
         val captionWidth = if (captions.isEmpty()) 0.dp else (maxWidth * 0.32f).coerceAtMost(132.dp)
         val connectorWidth = if (captions.isEmpty()) 0.dp else 12.dp
         val sceneWidth = artworkWidth + captionWidth + connectorWidth
@@ -740,7 +740,7 @@ private fun WinterFlybyScene(
 }
 
 private fun DrawScope.drawWinterConvoy(progress: Float) {
-    val fitScale = minOf(size.height / (86f * density), size.width / (250f * density)).coerceIn(0.58f, 1.08f)
+    val fitScale = minOf(size.height / (86f * density), size.width / (250f * density)).coerceIn(0.72f, 1.12f)
     val scale = density * fitScale
     val gait = progress * PI.toFloat() * 14f
     val groundY = size.height * 0.60f + sin(progress * PI.toFloat() * 2f) * 0.8f * scale
