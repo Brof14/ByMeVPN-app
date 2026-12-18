@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.example.bymevpn.components.ShieldLogo
 import com.example.bymevpn.components.WinterBrandWordmark
 import com.example.bymevpn.components.WinterSnowfall
+import com.example.bymevpn.components.WinterNewYearAtmosphereOverlay
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.storage.SecureTokenStorage
 import com.example.bymevpn.data.subscription.SubscriptionManager
@@ -125,6 +126,7 @@ class MainActivity : ComponentActivity() {
                     }
                     // One non-interactive overlay covers every navigation destination.
                     WinterSnowfall()
+                    WinterNewYearAtmosphereOverlay()
                 }
             }
         }
