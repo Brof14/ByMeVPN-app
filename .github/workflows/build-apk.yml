@@ -169,7 +169,7 @@ jobs:
 
   android-ui-smoke:
     name: Android emulator UI smoke tests
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/'))
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -377,7 +378,7 @@ fun HomeScreen(
 
             WinterHomeFlyby(
                 isRussian = isRu,
-                modifier = Modifier.fillMaxWidth().height(56.dp)
+                modifier = Modifier.fillMaxWidth().height(76.dp)
             )
 
             if (BuildConfig.DIRECT_APK_UPDATES_ENABLED && updateInfo != null) {
@@ -627,9 +628,9 @@ private fun HomeNoPlanContent(
                         Text(
                             text = when {
                                 trialAvailable -> if (isRu) {
-                                    "Полный доступ на 7 дней за 10 ₽. Затем — 119 ₽ за 30 дней. Условия оплаты и автопродления будут показаны в Telegram-боте."
+                                    "7 дней полного доступа за 10 ₽. Далее — 119 ₽ за 30 дней, только при отдельном согласии на автопродление."
                                 } else {
-                                    "Full access for 7 days at 10 RUB, then 119 RUB per 30 days. Payment and renewal terms are shown in the Telegram bot."
+                                    "7 days of full access for 10 RUB. Then 119 RUB per 30 days, only with separate auto-renewal consent."
                                 }
                                 trialUnavailableReason == "trial_already_used" -> if (hasCheckout) {
                                     if (isRu) "Пробный период уже использован. Выберите тариф, чтобы продолжить пользоваться VPN." else "Your introductory period has been used. Choose a plan to continue using VPN."
@@ -652,7 +653,7 @@ private fun HomeNoPlanContent(
                             Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
                             HomeTrialPerkRow(if (isRu) "Все серверы и протоколы · 2 устройства" else "All servers and protocols · 2 devices")
                             Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
-                            HomeTrialPerkRow(if (isRu) "Оплата 10 ₽ через официальный Telegram-бот" else "Pay 10 RUB through the official Telegram bot")
+                            HomeTrialPerkRow(if (isRu) "Оплата 10 ₽ через ЮKassa в приложении" else "Pay 10 RUB through YooKassa in the app")
                         }
                         Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
                         val shouldRetry = trialUnavailableReason in setOf(
@@ -730,9 +731,10 @@ private fun HomeDisconnectedContent(
     val isRu = homeIsRussian()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val buttonSize = when {
-            maxHeight < 520.dp -> 188.dp
-            maxHeight < 600.dp -> 216.dp
-            else -> 244.dp
+            maxHeight < 480.dp -> 164.dp
+            maxHeight < 540.dp -> 180.dp
+            maxHeight < 620.dp -> 204.dp
+            else -> 232.dp
         }
         Column(
             modifier = Modifier
@@ -825,9 +827,10 @@ private fun HomeConnectedContent(
     val isRu = homeIsRussian()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val buttonSize = when {
-            maxHeight < 520.dp -> 188.dp
-            maxHeight < 600.dp -> 216.dp
-            else -> 244.dp
+            maxHeight < 480.dp -> 164.dp
+            maxHeight < 540.dp -> 180.dp
+            maxHeight < 620.dp -> 204.dp
+            else -> 232.dp
         }
         Column(
             modifier = Modifier
@@ -915,7 +918,7 @@ private fun WinterCountdownCell(value: String, label: String) {
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF1B2934))
             .border(1.dp, Color(0xFF3B4B54), RoundedCornerShape(8.dp))
-            .padding(horizontal = 7.dp, vertical = 5.dp),
+            .padding(horizontal = 7.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
@@ -966,7 +969,7 @@ private fun WinterCountdown(isRu: Boolean) {
             .clip(RoundedCornerShape(14.dp))
             .background(AppColors.BgSurface.copy(alpha = 0.96f))
             .border(1.dp, Color(0xFF4A4439), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1023,15 +1026,15 @@ private fun HomeBottomDock(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         WinterCountdown(isRu = isRu)
         WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(6.dp)
+                    .padding(4.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(AppColors.BgSurface)
                     .border(
@@ -1040,7 +1043,7 @@ private fun HomeBottomDock(
                         RoundedCornerShape(20.dp)
                     )
                     .clickable(onClick = if (currentServer == null) onRefreshServers else onServerSelectClick)
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1137,7 +1140,7 @@ private fun HomeBottomDock(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(6.dp)
+                    .padding(4.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(AppColors.BgSurface)
                     .border(
@@ -1145,14 +1148,15 @@ private fun HomeBottomDock(
                         if (isTrial) AppColors.BorderAccent else AppColors.BorderDefault,
                         RoundedCornerShape(16.dp)
                     )
-                    .clickable(onClick = onSubscriptionClick)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .clickable(role = Role.Button, onClick = onSubscriptionClick)
+                    .heightIn(min = 64.dp)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(AppColors.BgSurfaceAccent)
                     .border(1.dp, AppColors.BorderDefault, CircleShape),
@@ -1173,14 +1177,18 @@ private fun HomeBottomDock(
                     },
                     color = if (isTrial) AppColors.BrandMint else AppColors.TextPrimary,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = remainingDays?.let { if (isRu) "Осталось $it дн." else "$it days remaining" }
                         ?: if (isRu) "Срок доступа не подтверждён" else "Duration not confirmed",
                     color = AppColors.TextSecondary,
-                    fontSize = 11.5.sp
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 

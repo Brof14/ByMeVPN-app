@@ -220,10 +220,17 @@ private fun LegalDocumentDialog(
 
                         LegalSection(
                             title = if (isRussian) "3. Пробный доступ и поддержка" else "3. Trial Access & Support",
-                            body = if (isRussian)
-                                "Предложение для новых аккаунтов: 7 дней за 10 ₽. Оформление и выбор способа оплаты проходят в официальном Telegram-боте. После пробного периода базовый тариф — 119 ₽ за 30 дней. По вопросам работы сервиса обращайтесь на support@bymevpn.com."
-                            else
-                                "New accounts can get 7 days for 10 RUB. Complete checkout and choose a payment method in the official Telegram bot. After the introductory period, the base plan is 119 RUB per 30 days. For assistance, contact support@bymevpn.com."
+                            body = if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
+                                if (isRussian)
+                                    "Для новых аккаунтов: 7 дней за 10 ₽. Оплата проходит через ЮKassa. Автопродление по 119 ₽ за следующие 30 дней включается только при отдельном согласии и подтверждённой поддержке сохранения способа оплаты. Если автопродление не подключено, доступ нужно продлить вручную. По вопросам: support@bymevpn.com."
+                                else
+                                    "New accounts: 7 days for 10 RUB, paid through YooKassa. Auto-renewal at 119 RUB per following 30 days is enabled only with separate consent and confirmed payment-method saving. If auto-renewal is not enabled, renew manually. Support: support@bymevpn.com."
+                            } else {
+                                if (isRussian)
+                                    "В этой версии приложения новые покупки пока недоступны. Вы можете войти в аккаунт и пользоваться подпиской, оформленной ранее. По вопросам: support@bymevpn.com."
+                                else
+                                    "New purchases are not available in this app version yet. You can sign in and use a subscription purchased earlier. Support: support@bymevpn.com."
+                            }
                         )
                     }
                 }
