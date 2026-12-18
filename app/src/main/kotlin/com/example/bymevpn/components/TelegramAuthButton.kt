@@ -48,6 +48,8 @@ import kotlinx.coroutines.launch
 fun TelegramAuthButton(
     isRu: Boolean,
     onSuccess: () -> Unit,
+    enabled: Boolean = true,
+    onAuthStateChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -74,6 +76,7 @@ fun TelegramAuthButton(
     fun cancelSession() {
         val token = session?.sessionToken
         session = null
+        onAuthStateChanged(false)
         if (!token.isNullOrBlank()) {
             scope.launch { AccountRepository.cancelTelegramAuthSession(context, token) }
         }
@@ -93,6 +96,7 @@ fun TelegramAuthButton(
                 statusText = message
                 AccountRepository.cancelTelegramAuthSession(context, activeToken)
                 session = null
+                onAuthStateChanged(false)
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 return@LaunchedEffect
             }
@@ -101,6 +105,7 @@ fun TelegramAuthButton(
             val user = result.getOrNull()
             if (result.isSuccess && user != null) {
                 session = null
+                onAuthStateChanged(false)
                 onSuccess()
                 return@LaunchedEffect
             }
@@ -109,6 +114,7 @@ fun TelegramAuthButton(
                 val message = if (isRu) "Ссылка для входа уже истекла. Начните заново." else "This sign-in link has expired. Start again."
                 statusText = message
                 session = null
+                onAuthStateChanged(false)
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 return@LaunchedEffect
             }
@@ -127,8 +133,9 @@ fun TelegramAuthButton(
             .clip(RoundedCornerShape(17.dp))
             .background(AppColors.BgSurface)
             .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(17.dp))
-            .clickable(enabled = !isStarting && session == null, role = Role.Button) {
+            .clickable(enabled = enabled && !isStarting && session == null, role = Role.Button) {
                 isStarting = true
+                onAuthStateChanged(true)
                 scope.launch {
                     val result = AccountRepository.createTelegramAuthSession(context)
                     isStarting = false
@@ -138,6 +145,7 @@ fun TelegramAuthButton(
                         openTelegram(created.botUrl)
                         session = created
                     }.onFailure {
+                        onAuthStateChanged(false)
                         val message = if (isRu) "Не удалось начать вход через Telegram. Попробуйте ещё раз."
                         else "Could not start Telegram sign-in. Try again."
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
