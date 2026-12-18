@@ -147,6 +147,58 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         val data = intent?.data ?: return
+        if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED &&
+            data.scheme.equals("bymevpn", ignoreCase = true) &&
+            data.host.equals("whitelist-payment", ignoreCase = true)
+        ) {
+            val orderId = data.getQueryParameter("order_id")
+            if (orderId.isNullOrBlank()) {
+                Toast.makeText(
+                    applicationContext,
+                    if (com.example.bymevpn.data.LocaleManager.isRussian()) {
+                        "Не удалось определить заказ белого списка."
+                    } else {
+                        "Could not identify the allowlist order."
+                    },
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            lifecycleScope.launch {
+                val isRu = com.example.bymevpn.data.LocaleManager.isRussian()
+                val message = runCatching {
+                    com.example.bymevpn.data.api.ByMeApiClient(applicationContext)
+                        .checkWhitelistPayment(orderId)
+                }.fold(
+                    onSuccess = { payment ->
+                        when (payment.status) {
+                            "fulfilled" -> if (isRu) {
+                                "Пакет белого списка оплачен и активирован."
+                            } else {
+                                "Allowlist package paid and activated."
+                            }
+                            "reconciliation_required" -> if (isRu) {
+                                "Платёж проверяется. Не оплачивайте повторно."
+                            } else {
+                                "Payment is under review. Do not pay again."
+                            }
+                            else -> if (isRu) {
+                                "Оплата ещё подтверждается. Проверьте статус в разделе «Белые списки»."
+                            } else {
+                                "Payment is still processing. Check its status in Allowlist."
+                            }
+                        }
+                    },
+                    onFailure = {
+                        if (isRu) "Не удалось проверить оплату. Откройте раздел «Белые списки» и повторите проверку."
+                        else "Could not verify payment. Open Allowlist and check again."
+                    }
+                )
+                Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+
         if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED && data.scheme == "bymevpn" && data.host == "payment") {
             val planCode = data.getQueryParameter("plan") ?: "1m"
             val days = data.getQueryParameter("days")?.toIntOrNull() ?: 30
