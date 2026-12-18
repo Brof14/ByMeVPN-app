@@ -1,0 +1,64 @@
+name: Sync Android release notes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/releases/android-80.md
+
+permissions:
+  contents: write
+
+jobs:
+  sync-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for the signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if gh release view android-80 >/dev/null 2>&1; then
+              break
+            fi
+            sleep 30
+          done
+          gh release view android-80 >/dev/null
+
+      - name: Regenerate update manifest and release description
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download android-80 --pattern ByMeVPN.apk --dir dist
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          apk = Path("dist/ByMeVPN.apk")
+          notes = Path("docs/releases/android-80.md").read_text(encoding="utf-8").strip()
+          asset = {
+              "download_url": "https://github.com/Brof14/ByMeVPN-app/releases/download/android-80/ByMeVPN.apk",
+              "sha256": hashlib.sha256(apk.read_bytes()).hexdigest(),
+          }
+          manifest = {
+              "version_name": "0.0.18",
+              "version_code": 80,
+              "download_url": asset["download_url"],
+              "sha256": asset["sha256"],
+              "abi_downloads": {"arm64-v8a": asset},
+              "release_notes": notes,
+          }
+          Path("dist/update.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          gh release upload android-80 dist/update.json --clobber
+          gh release edit android-80 --notes-file docs/releases/android-80.md
