@@ -1096,3 +1096,13 @@ private fun DrawScope.drawSleighAndSanta(
     drawCircle(Color(0xFFD8B66A), 1.2f * scale, Offset(x + 59f * scale, sy - 8f * scale))
 }
 
+
+
+private fun Context.findLifecycleOwner(): LifecycleOwner? {
+    var current: Context? = this
+    while (current != null) {
+        if (current is LifecycleOwner) return current
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
+}
