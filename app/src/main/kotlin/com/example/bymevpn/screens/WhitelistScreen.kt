@@ -2,9 +2,9 @@ package com.example.bymevpn.screens
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,12 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,24 +37,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bymevpn.components.ByMePrimaryButton
 import com.example.bymevpn.components.ByMeTopBar
-import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.data.LocaleManager
+import com.example.bymevpn.data.api.ByMeApiClient
+import com.example.bymevpn.data.api.WhitelistPackageItem
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.theme.AppColors
-import com.example.bymevpn.theme.AppGradients
-
-private data class WhitelistPackage(
-    val gigabytes: Int,
-    val priceRub: Int,
-    val pricePerGb: String
-)
-
-private val whitelistPackages = listOf(
-    WhitelistPackage(10, 39, "3,90"),
-    WhitelistPackage(20, 69, "3,45"),
-    WhitelistPackage(50, 139, "2,78"),
-    WhitelistPackage(100, 249, "2,49")
-)
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun WhitelistScreen(
@@ -58,15 +55,43 @@ fun WhitelistScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val language by LocaleManager.currentLanguage.collectAsState()
     val isRu = LocaleManager.isRussian(language = language)
     val t: (String, String) -> String = { ru, en -> if (isRu) ru else en }
     val subManager = remember { SubscriptionManager.getInstance(context) }
     val subscription by subManager.subscriptionStatus.collectAsState()
-    val isChecking by subManager.isSyncing.collectAsState()
+    val api = remember(context) { ByMeApiClient(context) }
+
+    var packages by remember { mutableStateOf<List<WhitelistPackageItem>>(emptyList()) }
+    var purchaseEnabled by remember { mutableStateOf(false) }
+    var selectedPackage by rememberSaveable { mutableStateOf(20) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isPaying by remember { mutableStateOf(false) }
+    var isCheckingPayment by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var activeOrderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activePaymentUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingRequestId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var paymentStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    var deliveredProfileUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         subManager.refreshStatus(forceBackend = true)
+        try {
+            val catalog = withContext(Dispatchers.IO) { api.getWhitelistPackages() }
+            packages = catalog.packages
+            purchaseEnabled = catalog.purchaseEnabled
+            if (packages.none { it.packageGb == selectedPackage }) {
+                selectedPackage = packages.firstOrNull()?.packageGb ?: 20
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            error = e.message ?: t("Не удалось загрузить пакеты.", "Could not load packages.")
+        } finally {
+            isLoading = false
+        }
     }
 
     val nowMs = remember(subscription) { System.currentTimeMillis() }
@@ -101,39 +126,57 @@ fun WhitelistScreen(
                 fontSize = 13.sp,
                 lineHeight = 19.sp
             )
+            Text(
+                text = t("Оплата напрямую через ЮKassa.", "Direct payment through YooKassa."),
+                color = AppColors.TextMuted,
+                fontSize = 11.5.sp
+            )
 
-            whitelistPackages.forEach { pack ->
-                WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    color = AppColors.SkyBlue
+                )
+            } else {
+                packages.forEach { pack ->
+                    val selected = selectedPackage == pack.packageGb
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(6.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .background(AppGradients.AccentCard)
-                            .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(18.dp))
-                            .padding(horizontal = 16.dp, vertical = 15.dp),
+                            .background(if (selected) AppColors.BgSurfaceElevated else AppColors.BgSurface)
+                            .border(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) AppColors.SkyBlue else AppColors.BorderDefault,
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                            .clickable(enabled = !isPaying && activeOrderId == null) {
+                                selectedPackage = pack.packageGb
+                                pendingRequestId = UUID.randomUUID().toString()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${pack.gigabytes} ${if (isRu) "ГБ" else "GB"}",
+                                text = "${pack.packageGb} ${if (isRu) "ГБ" else "GB"}",
                                 color = AppColors.TextPrimary,
-                                fontSize = 21.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Spacer(Modifier.height(3.dp))
                             Text(
-                                text = t(
-                                    "${pack.pricePerGb} ₽ за 1 ГБ",
-                                    "${pack.priceRub.toDouble() / pack.gigabytes} RUB per GB"
-                                ),
+                                text = if (isRu) {
+                                    "${"%.2f".format(pack.priceRub.toDouble() / pack.packageGb).replace('.', ',')} ₽ за 1 ГБ"
+                                } else {
+                                    "${"%.2f".format(pack.priceRub.toDouble() / pack.packageGb)} RUB per GB"
+                                },
                                 color = AppColors.TextSecondary,
                                 fontSize = 11.5.sp
                             )
                         }
                         Text(
-                            text = if (isRu) "${pack.priceRub} ₽" else "${pack.priceRub} RUB",
+                            text = "${pack.priceRub} ₽",
                             color = AppColors.TextPrimary,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
@@ -141,66 +184,6 @@ fun WhitelistScreen(
                     }
                 }
             }
-
-            WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(AppColors.BgSurface)
-                        .border(1.dp, AppColors.BorderDefault, RoundedCornerShape(18.dp))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Text(
-                        text = t("Как это работает", "How it works"),
-                        color = AppColors.TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = t(
-                            "Пакет выдаётся отдельным профилем и работает отдельно от основной VPN-подписки. Для покупки нужна активная основная подписка. Оплата и выдача пакета выполняются в Telegram-боте.",
-                            "Each package is issued as a separate profile and works independently from the main VPN subscription. An active main subscription is required. Payment and package delivery are handled by the Telegram bot."
-                        ),
-                        color = AppColors.TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            ByMePrimaryButton(
-                text = when {
-                    isChecking && !hasActivePlan -> t("Проверяем подписку…", "Checking subscription…")
-                    hasActivePlan -> t("Открыть пакеты в Telegram", "Open packages in Telegram")
-                    else -> t("Выбрать основную подписку", "Choose a main subscription")
-                },
-                enabled = !isChecking || hasActivePlan,
-                onClick = {
-                    if (hasActivePlan) {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("https://t.me/ByMeVPNbot?start=web_traffic")
-                                )
-                            )
-                        }.onFailure {
-                            Toast.makeText(
-                                context,
-                                t("Не удалось открыть Telegram. Попробуйте ещё раз.", "Could not open Telegram. Please try again."),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    } else {
-                        onChoosePlanClick()
-                    }
-                }
-            )
 
             if (!hasActivePlan) {
                 Text(
@@ -214,7 +197,144 @@ fun WhitelistScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            Spacer(Modifier.height(16.dp))
+
+            if (!error.isNullOrBlank()) {
+                Text(error.orEmpty(), color = AppColors.StatusError, fontSize = 12.sp)
+            }
+
+            if (!purchaseEnabled && !isLoading) {
+                Text(
+                    text = t(
+                        "Покупка из приложения пока не включена на сервере.",
+                        "In-app purchases have not been enabled on the server yet."
+                    ),
+                    color = AppColors.TextMuted,
+                    fontSize = 12.sp
+                )
+            }
+
+            ByMePrimaryButton(
+                text = when {
+                    isPaying -> t("Создаём счёт…", "Preparing payment…")
+                    !hasActivePlan -> t("Выбрать основную подписку", "Choose a main subscription")
+                    else -> t("Оплатить пакет", "Pay for package")
+                },
+                enabled = !isLoading && !isPaying && activeOrderId == null && (!hasActivePlan || (purchaseEnabled && packages.any { it.packageGb == selectedPackage })),
+                onClick = {
+                    if (!hasActivePlan) {
+                        onChoosePlanClick()
+                    } else {
+                        scope.launch {
+                            isPaying = true
+                            error = null
+                            try {
+                                val invoice = withContext(Dispatchers.IO) {
+                                    api.createWhitelistPayment(selectedPackage, "yookassa", pendingRequestId)
+                                }
+                                activeOrderId = invoice.orderId
+                                activePaymentUrl = invoice.paymentUrl
+                                paymentStatus = invoice.status
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(invoice.paymentUrl)))
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (e: Exception) {
+                                error = e.message ?: t("Не удалось создать счёт.", "Could not create payment.")
+                            } finally {
+                                isPaying = false
+                            }
+                        }
+                    }
+                }
+            )
+
+            if (activeOrderId != null) {
+                if (!activePaymentUrl.isNullOrBlank() && paymentStatus != "fulfilled") {
+                    Text(
+                        text = t("Открыть страницу оплаты", "Open payment page"),
+                        color = AppColors.SkyBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activePaymentUrl)))
+                            }
+                            .padding(vertical = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                ByMePrimaryButton(
+                    text = if (isCheckingPayment) t("Проверяем оплату…", "Checking payment…")
+                    else t("Проверить оплату", "Check payment"),
+                    enabled = !isCheckingPayment,
+                    onClick = {
+                        scope.launch {
+                            isCheckingPayment = true
+                            error = null
+                            try {
+                                val result = withContext(Dispatchers.IO) {
+                                    api.checkWhitelistPayment(activeOrderId!!)
+                                }
+                                paymentStatus = result.status
+                                deliveredProfileUrl = result.subscriptionUrl
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (e: Exception) {
+                                error = e.message ?: t("Не удалось проверить оплату.", "Could not check payment.")
+                            } finally {
+                                isCheckingPayment = false
+                            }
+                        }
+                    }
+                )
+                Text(
+                    text = when (paymentStatus) {
+                        "fulfilled" -> t("Пакет оплачен и активирован.", "Package paid and activated.")
+                        "reconciliation_required" -> t("Платёж проверяется поддержкой. Не оплачивайте повторно.", "Payment is under review. Do not pay again.")
+                        else -> t("После оплаты вернитесь сюда и проверьте статус.", "Return here after payment and check its status.")
+                    },
+                    color = if (paymentStatus == "fulfilled") AppColors.BrandMint else AppColors.TextSecondary,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!deliveredProfileUrl.isNullOrBlank()) {
+                    Text(
+                        text = t("Профиль пакета готов. Открыть ссылку", "Package profile is ready. Open link"),
+                        color = AppColors.SkyBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(deliveredProfileUrl)))
+                            }
+                            .padding(vertical = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+                if (paymentStatus == "fulfilled") {
+                    Text(
+                        text = t("Купить ещё пакет", "Buy another package"),
+                        color = AppColors.SkyBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                activeOrderId = null
+                                activePaymentUrl = null
+                                paymentStatus = null
+                                deliveredProfileUrl = null
+                                pendingRequestId = UUID.randomUUID().toString()
+                            }
+                            .padding(vertical = 12.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
         }
     }
 }

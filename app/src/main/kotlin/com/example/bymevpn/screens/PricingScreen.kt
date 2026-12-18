@@ -117,7 +117,7 @@ fun PricingScreen(
         mutableIntStateOf(initialDeviceCount.takeIf { it in setOf(2, 5, 10) } ?: 2)
     }
     var selectedPlan by remember { mutableStateOf(PlanDuration.Month1) }
-    val selectedProvider = "yookassa" // Only payment method accepted by the current backend.
+    val selectedProvider = "yookassa"
     var serverPlans by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
     var displayPlans by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
     var plansLoading by remember { mutableStateOf(true) }
@@ -501,8 +501,8 @@ fun PricingScreen(
                 if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                 Text(
                     text = t(
-                        "Разовый платёж · без автосписаний",
-                        "One-time payment · no auto-renewal"
+                        "ЮKassa · разовый платёж · без автосписаний",
+                        "YooKassa · one-time payment · no auto-renewal"
                     ),
                     color = AppColors.TextSecondary,
                     fontSize = 11.5.sp,
