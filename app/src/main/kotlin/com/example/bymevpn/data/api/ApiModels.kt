@@ -47,6 +47,42 @@ data class PaymentCreateResponse(
     val invoiceId: String? = null
 )
 
+data class WhitelistPackageItem(
+    val packageGb: Int,
+    val priceRub: Int
+)
+
+data class WhitelistCatalog(
+    val purchaseEnabled: Boolean,
+    val packages: List<WhitelistPackageItem>
+)
+
+data class WhitelistPaymentCreateResponse(
+    val orderId: String,
+    val invoiceId: String,
+    val paymentUrl: String,
+    val provider: String,
+    val packageGb: Int,
+    val priceRub: Int,
+    val status: String
+)
+
+data class WhitelistPaymentCheckResult(
+    val status: String,
+    val packageGb: Int,
+    val priceRub: Int,
+    val subscriptionUrl: String?
+)
+
+data class TrialPaymentCreateResponse(
+    val paymentUrl: String,
+    val invoiceId: String?,
+    val provider: String,
+    val claimId: String,
+    val status: String,
+    val autoRenew: Boolean
+)
+
 data class PaymentCheckResult(
     val status: String,
     val isActive: Boolean,
