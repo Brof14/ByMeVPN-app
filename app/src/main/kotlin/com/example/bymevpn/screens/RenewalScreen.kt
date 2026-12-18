@@ -1,8 +1,5 @@
 package com.example.bymevpn.screens
 
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -48,6 +45,7 @@ fun RenewalScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToAccount: () -> Unit,
+    onNavigateToPricing: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -190,9 +188,9 @@ fun RenewalScreen(
                 Text(
                     text = if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                         if (isRu) {
-                            "Отключение автопродления не отменяет уже оплаченный доступ. Подключить его можно через Telegram-бота."
+                            "Отключение автопродления не отменяет уже оплаченный доступ. Чтобы подключить его, оформите оплату в приложении и разрешите сохранение способа оплаты."
                         } else {
-                            "Turning off auto-renewal keeps your current paid access. To enable it, use the Telegram bot."
+                            "Turning off auto-renewal does not cancel paid access. To enable it, complete an in-app checkout and allow the payment method to be saved."
                         }
                     } else {
                         if (isRu) {
@@ -233,23 +231,13 @@ fun RenewalScreen(
             }
             if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED && enabled == false && !canEnable) {
                 ByMeSecondaryButton(
-                    text = if (isRu) "Настроить способ оплаты в Telegram" else "Set up payment method in Telegram",
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/ByMeVPNbot")))
-                        }.onFailure {
-                            Toast.makeText(
-                                context,
-                                if (isRu) "Найдите @ByMeVPNbot в Telegram." else "Find @ByMeVPNbot in Telegram.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
+                    text = if (isRu) "Перейти к тарифам" else "View plans",
+                    onClick = { onNavigateToPricing(2) }
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (isRu) "Требуется сохранённый способ оплаты."
-                    else "Requires a saved payment method.",
+                    if (isRu) "При следующей оплате выберите сохранение способа оплаты."
+                    else "Choose to save your payment method during the next checkout.",
                     color = AppColors.TextMuted,
                     fontSize = 12.sp
                 )
