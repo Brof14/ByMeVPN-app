@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1147,7 +1148,7 @@ private fun HomeBottomDock(
                         if (isTrial) AppColors.BorderAccent else AppColors.BorderDefault,
                         RoundedCornerShape(16.dp)
                     )
-                    .clickable(onClick = onSubscriptionClick)
+                    .clickable(role = Role.Button, onClick = onSubscriptionClick)
                     .heightIn(min = 64.dp)
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1176,14 +1177,18 @@ private fun HomeBottomDock(
                     },
                     color = if (isTrial) AppColors.BrandMint else AppColors.TextPrimary,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = remainingDays?.let { if (isRu) "Осталось $it дн." else "$it days remaining" }
                         ?: if (isRu) "Срок доступа не подтверждён" else "Duration not confirmed",
                     color = AppColors.TextSecondary,
-                    fontSize = 11.5.sp
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
