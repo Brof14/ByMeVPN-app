@@ -21,8 +21,6 @@ All notable changes to the ByMeVPN Android project are documented in this file.
 - Enforced a fixed, clipped home viewport with no vertical scrolling and reduced the animation's reserved height.
 - Preserved direct YooKassa checkout for every main plan (1/3/6/12 months × 2/5/10 devices) and in-app allowlist packages. The app checkout remains independent of Telegram; production availability still depends on the companion API being enabled.
 
-## [0.0.18] - 2026-12-18
-
 ## [0.0.16] - 2026-12-17
 
 ### Bot-aligned offers and full festive home screen
