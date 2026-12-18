@@ -6,6 +6,7 @@ import android.util.Log
 import com.example.bymevpn.data.api.ApiError
 import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.api.DeviceItem
+import com.example.bymevpn.data.api.EmailRegistrationResult
 import com.example.bymevpn.data.api.SubscriptionStatus
 import com.example.bymevpn.data.api.UserProfile
 import com.example.bymevpn.data.auth.GoogleAuthHelper
@@ -206,12 +207,32 @@ object AccountRepository {
         }
     }
 
-    suspend fun registerWithEmail(context: Context, email: String, pass: String, name: String = ""): Result<UserProfile> {
+    suspend fun registerWithEmail(context: Context, email: String, pass: String, name: String = ""): Result<EmailRegistrationResult> {
         _isLoading.value = true
         return try {
             val api = ByMeApiClient(context)
             val displayName = name.ifBlank { email.substringBefore("@") }
-            val auth = api.register(email, pass, displayName)
+            val registration = api.register(email, pass, displayName)
+            registration.auth?.let { auth ->
+                _currentUser.value = auth.user
+                refreshAfterLogin(context)
+            }
+            Result.success(registration)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            _isLoading.value = false
+        }
+    }
+
+    suspend fun verifyEmailRegistrationCode(
+        context: Context,
+        email: String,
+        code: String
+    ): Result<UserProfile> {
+        _isLoading.value = true
+        return try {
+            val auth = ByMeApiClient(context).verifyEmailRegistrationCode(email, code)
             _currentUser.value = auth.user
             refreshAfterLogin(context)
             Result.success(auth.user)
@@ -219,6 +240,15 @@ object AccountRepository {
             Result.failure(e)
         } finally {
             _isLoading.value = false
+        }
+    }
+
+    suspend fun resendEmailVerificationCode(context: Context, email: String): Result<Unit> {
+        return try {
+            ByMeApiClient(context).resendEmailVerificationCode(email)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -273,6 +303,15 @@ object AccountRepository {
                 TAG,
                 "Telegram sign-in session creation failed (code=${apiError?.code ?: e.javaClass.simpleName}, status=${apiError?.httpStatusCode ?: "n/a"}, correlation=${apiError?.correlationId ?: "n/a"})"
             )
+            Result.failure(e)
+        }
+    }
+
+    suspend fun cancelTelegramAuthSession(context: Context, token: String): Result<Unit> {
+        return try {
+            ByMeApiClient(context).cancelTelegramSession(token)
+            Result.success(Unit)
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }
