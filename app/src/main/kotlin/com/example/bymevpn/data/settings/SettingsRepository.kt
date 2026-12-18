@@ -72,6 +72,7 @@ class SettingsRepository(private val context: Context) {
             language = prefs[KEY_LANGUAGE] ?: "system",
             showSpeedInNotification = prefs[KEY_SHOW_SPEED] ?: true,
             connectionNotifications = prefs[KEY_NOTIF_ENABLED] ?: true,
+            subscriptionReminders = prefs[KEY_SUBSCRIPTION_REMINDERS] ?: true,
             dnsMode = prefs[KEY_DNS_MODE] ?: "cloudflare",
             adBlockingEnabled = prefs[KEY_AD_BLOCKING] ?: true
         )
