@@ -51,8 +51,9 @@ object SubscriptionReminderScheduler {
     fun sync(context: Context, status: SubscriptionStatus?, enabled: Boolean) {
         val workManager = WorkManager.getInstance(context.applicationContext)
         val expiryAt = status?.let(SubscriptionReminderPolicy::expiryAtMillis)
+        val hasAutoRenewal = status?.let { it.autoRenew == true && it.status != "grace" } == true
 
-        if (!enabled || expiryAt == null || (status?.autoRenew == true && status.status != "grace")) {
+        if (!enabled || expiryAt == null || hasAutoRenewal) {
             workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
             return
         }
