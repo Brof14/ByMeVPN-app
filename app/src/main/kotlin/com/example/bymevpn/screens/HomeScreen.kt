@@ -75,6 +75,8 @@ import com.example.bymevpn.components.VpnDisclosureDialog
 import com.example.bymevpn.components.VpnPowerButton
 import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.components.WinterHomeFlyby
+import com.example.bymevpn.components.WinterCalendarPolicy
+import com.example.bymevpn.components.WinterNewYearCelebration
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.notifications.SubscriptionReminderScheduler
@@ -106,7 +108,6 @@ fun HomeScreen(
     onNavigateToTrial: () -> Unit = {},
     onNavigateToPricing: () -> Unit = {},
     onNavigateToSupport: () -> Unit = {},
-    onRestoreViaTelegram: () -> Unit = {},
     onLogOut: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -140,8 +141,6 @@ fun HomeScreen(
         subscription,
         subManager.canConnect()
     )
-    val offerTelegramRecovery = subscription?.status == "none" &&
-        (currentUser?.isGoogle == true || !currentUser?.email.isNullOrBlank())
 
     val remainingDays = subscription?.daysRemainingAt(subscriptionNowMs)
     val vpnError by vpnManager.errorMessage.collectAsState()
@@ -397,7 +396,7 @@ fun HomeScreen(
 
             WinterHomeFlyby(
                 isRussian = isRu,
-                modifier = Modifier.fillMaxWidth().height(76.dp)
+                modifier = Modifier.fillMaxWidth().height(92.dp)
             )
 
             if (BuildConfig.DIRECT_APK_UPDATES_ENABLED && updateInfo != null) {
@@ -464,7 +463,6 @@ fun HomeScreen(
                     HomeNoPlanContent(
                         onTrialClick = onNavigateToTrial,
                         onChoosePlanClick = onNavigateToPricing,
-                        onRestoreViaTelegram = onRestoreViaTelegram,
                         onRetrySubscription = {
                             scope.launch {
                                 val refreshed = subManager.refreshStatus(forceBackend = true).getOrNull()
@@ -475,7 +473,6 @@ fun HomeScreen(
                         accessConfirmationRequired = accessConfirmationRequired,
                         subscriptionStatus = subscription,
                         lastRefreshError = lastSubscriptionRefreshError,
-                        offerTelegramRecovery = offerTelegramRecovery,
                         isCheckingSubscription = isCheckingSubscription,
                         trialAvailable = TrialActivationPolicy.shouldOfferTrial(subscription),
                         trialUnavailableReason = subscription?.trialUnavailableReason
@@ -584,13 +581,11 @@ private fun homeIsRussian(): Boolean {
 private fun HomeNoPlanContent(
     onTrialClick: () -> Unit,
     onChoosePlanClick: () -> Unit,
-    onRestoreViaTelegram: () -> Unit,
     onRetrySubscription: () -> Unit,
     subscriptionUnknown: Boolean,
     accessConfirmationRequired: Boolean,
     subscriptionStatus: com.example.bymevpn.data.api.SubscriptionStatus?,
     lastRefreshError: com.example.bymevpn.data.subscription.SubscriptionRefreshError?,
-    offerTelegramRecovery: Boolean,
     isCheckingSubscription: Boolean,
     trialAvailable: Boolean,
     trialUnavailableReason: String?
@@ -695,21 +690,7 @@ private fun HomeNoPlanContent(
                             enabled = !isCheckingSubscription,
                             height = if (compact) 46.dp else 52.dp
                         )
-                        if (offerTelegramRecovery) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = if (isRu) "Подписка в Telegram? Войти через Telegram"
-                                else "Subscribed in Telegram? Sign in with Telegram",
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(onClick = onRestoreViaTelegram)
-                                    .padding(vertical = 4.dp),
-                                textAlign = TextAlign.Center,
-                                color = AppColors.SkyBlue,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+
                     }
                 }
             }
@@ -750,10 +731,10 @@ private fun HomeDisconnectedContent(
     val isRu = homeIsRussian()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val buttonSize = when {
-            maxHeight < 480.dp -> 164.dp
-            maxHeight < 540.dp -> 180.dp
-            maxHeight < 620.dp -> 204.dp
-            else -> 232.dp
+            maxHeight < 480.dp -> 180.dp
+            maxHeight < 540.dp -> 196.dp
+            maxHeight < 620.dp -> 220.dp
+            else -> 248.dp
         }
         Column(
             modifier = Modifier
@@ -846,10 +827,10 @@ private fun HomeConnectedContent(
     val isRu = homeIsRussian()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val buttonSize = when {
-            maxHeight < 480.dp -> 164.dp
-            maxHeight < 540.dp -> 180.dp
-            maxHeight < 620.dp -> 204.dp
-            else -> 232.dp
+            maxHeight < 480.dp -> 180.dp
+            maxHeight < 540.dp -> 196.dp
+            maxHeight < 620.dp -> 220.dp
+            else -> 248.dp
         }
         Column(
             modifier = Modifier
@@ -961,65 +942,30 @@ private fun WinterCountdownCell(value: String, label: String) {
 @Composable
 private fun WinterCountdown(isRu: Boolean) {
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000L)
-            nowMillis = System.currentTimeMillis()
-        }
+    LaunchedEffect(Unit) { while (true) { delay(1_000L); nowMillis = System.currentTimeMillis() } }
+    val local = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
+    if (WinterCalendarPolicy.isNewYearDay(nowMillis)) {
+        WinterNewYearCelebration(isRu, local.get(java.util.Calendar.YEAR), WinterCalendarPolicy.isNewYearCelebrationWindow(nowMillis), Modifier.fillMaxWidth().height(62.dp))
+        return
     }
-    val now = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
-    val newYear = (now.clone() as java.util.Calendar).apply {
-        add(java.util.Calendar.YEAR, 1)
-        set(java.util.Calendar.MONTH, java.util.Calendar.JANUARY)
-        set(java.util.Calendar.DAY_OF_MONTH, 1)
-        set(java.util.Calendar.HOUR_OF_DAY, 0)
-        set(java.util.Calendar.MINUTE, 0)
-        set(java.util.Calendar.SECOND, 0)
-        set(java.util.Calendar.MILLISECOND, 0)
+    val next = (local.clone() as java.util.Calendar).apply {
+        add(java.util.Calendar.YEAR, 1); set(java.util.Calendar.MONTH, java.util.Calendar.JANUARY); set(java.util.Calendar.DAY_OF_MONTH, 1)
+        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
     }
-    val remaining = (newYear.timeInMillis - nowMillis).coerceAtLeast(0L)
-    val days = remaining / 86_400_000L
-    val hours = (remaining / 3_600_000L) % 24L
-    val minutes = (remaining / 60_000L) % 60L
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(AppColors.BgSurface.copy(alpha = 0.96f))
-            .border(1.dp, Color(0xFF4A4439), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = if (isRu) "До Нового года" else "New Year in",
-                color = Color(0xFFE8D2A8),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-        }
+    val left = (next.timeInMillis - nowMillis).coerceAtLeast(0L)
+    val days = left / 86_400_000L; val hours = (left / 3_600_000L) % 24L; val minutes = (left / 60_000L) % 60L
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(AppColors.BgSurface.copy(alpha = .96f))
+        .border(1.dp, Color(0xFF6A583A), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(if (isRu) "До Нового года" else "New Year in", color = Color(0xFFFFD98A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            WinterCountdownCell(
-                value = days.toString().padStart(2, '0'),
-                label = if (isRu) "ДНЕЙ" else "DAYS"
-            )
-            WinterCountdownCell(
-                value = hours.toString().padStart(2, '0'),
-                label = if (isRu) "ЧАСОВ" else "HRS"
-            )
-            WinterCountdownCell(
-                value = minutes.toString().padStart(2, '0'),
-                label = if (isRu) "МИН" else "MIN"
-            )
+            WinterCountdownCell(days.toString().padStart(2, '0'), if (isRu) "ДНЕЙ" else "DAYS")
+            WinterCountdownCell(hours.toString().padStart(2, '0'), if (isRu) "ЧАСОВ" else "HRS")
+            WinterCountdownCell(minutes.toString().padStart(2, '0'), if (isRu) "МИН" else "MIN")
         }
     }
 }
+
 
 @Composable
 private fun HomeBottomDock(
