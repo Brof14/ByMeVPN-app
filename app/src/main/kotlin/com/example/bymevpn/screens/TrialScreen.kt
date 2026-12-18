@@ -70,6 +70,7 @@ fun TrialScreen(
     var autoRenewConsent by remember { mutableStateOf(false) }
     var isPaying by remember { mutableStateOf(false) }
     var paymentStarted by remember { mutableStateOf(false) }
+    var autoRenewSupported by remember { mutableStateOf<Boolean?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -127,8 +128,8 @@ fun TrialScreen(
                         "The introductory offer is available once. Choose a regular plan to continue using ByMeVPN."
                     )
                     offerTrial -> t(
-                        "Полный доступ на 7 дней для 2 устройств. Оплата проходит через защищённую страницу выбранного провайдера — Telegram для покупки не нужен.",
-                        "Full access for 7 days on 2 devices. Payment opens through the selected provider's secure checkout page; Telegram is not required."
+                        "Полный доступ на 7 дней для 2 устройств. Оплата проходит напрямую через защищённую страницу ЮKassa — Telegram для покупки не нужен.",
+                        "Full access for 7 days on 2 devices. Payment opens directly through YooKassa secure checkout; Telegram is not required."
                     )
                     checking -> t(
                         "Проверяем доступность предложения для вашего аккаунта.",
@@ -227,6 +228,7 @@ fun TrialScreen(
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(checkout.paymentUrl))
                                     )
+                                    autoRenewSupported = checkout.autoRenew
                                     paymentStarted = true
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
@@ -239,6 +241,23 @@ fun TrialScreen(
                         }
                     )
                     if (paymentStarted) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (autoRenewSupported == true) {
+                                t(
+                                    "ЮKassa подтвердила возможность автопродления после оплаты.",
+                                    "YooKassa confirmed that auto-renewal can be enabled after payment."
+                                )
+                            } else {
+                                t(
+                                    "Автопродление для этого платежа не подтверждено; после 7 дней подписку нужно будет продлить вручную.",
+                                    "Auto-renewal was not confirmed for this payment; after 7 days the subscription will need to be renewed manually."
+                                )
+                            },
+                            color = AppColors.TextSecondary,
+                            fontSize = 11.5.sp,
+                            textAlign = TextAlign.Center
+                        )
                         Spacer(Modifier.height(8.dp))
                         ByMeSecondaryButton(
                             text = if (checking) t("Проверяем статус…", "Checking status…")
