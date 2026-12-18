@@ -99,6 +99,8 @@
 ## Официальные требования, которые нужно учитывать
 
 - Google Play Payments: https://support.google.com/googleplay/android-developer/answer/9858738
+- Google Play VpnService policy and declaration: https://support.google.com/googleplay/android-developer/answer/12564964
+- Google Play User Data / prominent disclosure: https://support.google.com/googleplay/android-developer/answer/10144311
 - Google Play billing policy explanation: https://support.google.com/googleplay/android-developer/answer/10281818
 - Apple App Review Guidelines, sections 3.1 and 5.4: https://developer.apple.com/app-store/review/guidelines/
 
