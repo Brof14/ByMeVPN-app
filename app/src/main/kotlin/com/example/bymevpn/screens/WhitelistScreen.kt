@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,17 +67,17 @@ fun WhitelistScreen(
 
     var packages by remember { mutableStateOf<List<WhitelistPackageItem>>(emptyList()) }
     var purchaseEnabled by remember { mutableStateOf(false) }
-    var selectedPackage by remember { mutableStateOf(20) }
-    var selectedProvider by remember { mutableStateOf("yookassa") }
+    var selectedPackage by rememberSaveable { mutableStateOf(20) }
+    var selectedProvider by rememberSaveable { mutableStateOf("yookassa") }
     var isLoading by remember { mutableStateOf(true) }
     var isPaying by remember { mutableStateOf(false) }
     var isCheckingPayment by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var activeOrderId by remember { mutableStateOf<String?>(null) }
-    var activePaymentUrl by remember { mutableStateOf<String?>(null) }
-    var pendingRequestId by remember { mutableStateOf(UUID.randomUUID().toString()) }
-    var paymentStatus by remember { mutableStateOf<String?>(null) }
-    var deliveredProfileUrl by remember { mutableStateOf<String?>(null) }
+    var activeOrderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activePaymentUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingRequestId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+    var paymentStatus by rememberSaveable { mutableStateOf<String?>(null) }
+    var deliveredProfileUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         subManager.refreshStatus(forceBackend = true)
