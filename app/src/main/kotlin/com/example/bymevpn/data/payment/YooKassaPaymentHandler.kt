@@ -42,7 +42,7 @@ object YooKassaPaymentHandler {
     private const val TAG = "YooKassaPaymentHandler"
 
     /**
-     * Launches the YooKassa checkout flow via Chrome Custom Tabs or browser.
+     * Launches the selected payment provider's hosted checkout via Custom Tabs or browser.
      */
     suspend fun openCheckout(
         context: Context,
@@ -56,7 +56,7 @@ object YooKassaPaymentHandler {
 
         val storage = SecureTokenStorage.getInstance(context)
 
-        // YooKassa hosted payment URL or Bot fallback
+        // Provider-hosted checkout URL returned by the authenticated mobile API.
         val createResult = try {
             val api = ByMeApiClient(context)
             val res = withContext(Dispatchers.IO) {
@@ -177,8 +177,8 @@ object YooKassaPaymentHandler {
         return result.isSuccess
     }
 
-    /** Legacy API entry point. Free-trial activation is retired; use the paid Telegram offer. */
-    @Deprecated("Free-trial activation is retired. Use the 7-day paid offer in the Telegram bot.")
+    /** Legacy API entry point. Paid trial checkout is initiated by TrialScreen through the mobile API. */
+    @Deprecated("Use the native paid-trial checkout in TrialScreen.")
     suspend fun activateTrial(context: Context): Result<SubscriptionStatus> {
         val subManager = SubscriptionManager.getInstance(context)
         val result = subManager.activateTrial()
