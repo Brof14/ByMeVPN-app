@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -105,7 +106,16 @@ private val SnowParticles = listOf(
     SnowParticle(0.10f, 0.54f, 1.35f, 8.0f, 0.35f, 27f, 4.8f, 0.37f, 0.28f, true),
     SnowParticle(0.31f, 0.31f, 1.00f, 5.5f, 0.29f, 33f, 0.9f, -0.28f, 0.38f, false),
     SnowParticle(0.69f, 0.71f, 1.70f, 8.5f, 0.40f, 22f, 3.9f, 0.35f, 0.33f, true),
-    SnowParticle(0.90f, 0.16f, 0.95f, 5.0f, 0.28f, 31f, 1.7f, -0.20f, 0.42f, false)
+    SnowParticle(0.90f, 0.16f, 0.95f, 5.0f, 0.28f, 31f, 1.7f, -0.20f, 0.42f, false),
+    SnowParticle(0.06f, 0.46f, 1.20f, 6.5f, 0.33f, 28f, 2.8f, 0.26f, 0.35f, true),
+    SnowParticle(0.16f, 0.82f, 0.85f, 5.0f, 0.25f, 35f, 4.7f, -0.18f, 0.30f, false),
+    SnowParticle(0.26f, 0.12f, 1.55f, 8.0f, 0.37f, 23f, 1.6f, 0.34f, 0.39f, true),
+    SnowParticle(0.36f, 0.65f, 0.95f, 5.5f, 0.29f, 32f, 3.8f, -0.24f, 0.31f, false),
+    SnowParticle(0.56f, 0.35f, 1.35f, 7.0f, 0.35f, 26f, 5.3f, 0.31f, 0.37f, true),
+    SnowParticle(0.66f, 0.94f, 1.00f, 5.0f, 0.27f, 33f, 0.7f, -0.22f, 0.33f, false),
+    SnowParticle(0.76f, 0.08f, 1.65f, 8.5f, 0.39f, 21f, 2.5f, 0.38f, 0.41f, true),
+    SnowParticle(0.86f, 0.58f, 0.90f, 5.0f, 0.28f, 34f, 4.0f, -0.26f, 0.29f, false),
+    SnowParticle(0.96f, 0.27f, 1.25f, 6.5f, 0.34f, 27f, 1.1f, 0.29f, 0.36f, true)
 )
 
 private const val SNOW_FRAME_INTERVAL_NANOS = 33_333_333L
@@ -428,7 +438,7 @@ fun WinterBrandWordmark(
         )
         Text(
             text = "VPN",
-            color = Color(0xFF67D9EC),
+            color = Color(0xFF55E878),
             fontSize = accentFontSize,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.9).sp
@@ -602,15 +612,15 @@ fun WinterHomeFlyby(
 ) {
     val captions = remember(isRussian) {
         if (isRussian) {
-            listOf("С Новым годом!", "Скорость. Анонимность. Честность.", "ByMeVPN — всегда на связи")
+            listOf("С наступающим!", "Скорость. Анонимность. Честность.", "ByMeVPN — всегда на связи")
         } else {
-            listOf("Happy New Year", "Speed. Privacy. Honesty.", "ByMeVPN — stay connected")
+            listOf("Wishing you a bright New Year!", "Speed. Privacy. Honesty.", "ByMeVPN — stay connected")
         }
     }
     WinterFlybyScene(modifier = modifier, captions = captions)
 }
 
-private const val WINTER_FLYBY_INTERVAL_MS = 30_000L
+private const val WINTER_FLYBY_INTERVAL_MS = 12_000L
 private const val WINTER_FLYBY_DURATION_MS = 8_000
 
 @Composable
@@ -1188,4 +1198,59 @@ private fun Context.findLifecycleOwner(): LifecycleOwner? {
         current = (current as? ContextWrapper)?.baseContext
     }
     return null
+}
+
+
+object WinterCalendarPolicy {
+    fun isNewYearDay(nowMillis: Long, timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()): Boolean {
+        val c = java.util.Calendar.getInstance(timeZone).apply { timeInMillis = nowMillis }
+        return c.get(java.util.Calendar.MONTH) == java.util.Calendar.JANUARY &&
+            c.get(java.util.Calendar.DAY_OF_MONTH) == 1
+    }
+    fun isNewYearCelebrationWindow(nowMillis: Long, timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()): Boolean {
+        val c = java.util.Calendar.getInstance(timeZone).apply { timeInMillis = nowMillis }
+        return c.get(java.util.Calendar.MONTH) == java.util.Calendar.JANUARY &&
+            c.get(java.util.Calendar.DAY_OF_MONTH) == 1 &&
+            c.get(java.util.Calendar.HOUR_OF_DAY) in 0 until 6
+    }
+}
+
+@Composable
+fun WinterNewYearCelebration(isRussian: Boolean, year: Int, activeWindow: Boolean, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "new-year-fireworks")
+    val phase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(if (activeWindow) 1_450 else 3_800, easing = LinearEasing)),
+        label = "firework-phase"
+    )
+    Box(
+        modifier = modifier.clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF173B35), Color(0xFF172E3C), Color(0xFF34243C))))
+            .border(1.dp, Color(0xB8E9C777), RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val bursts = listOf(Offset(size.width * .08f, size.height * .22f), Offset(size.width * .30f, size.height * .84f), Offset(size.width * .70f, size.height * .12f), Offset(size.width * .93f, size.height * .78f))
+            val colors = listOf(Color(0xFFFFD166), Color(0xFFFF6B75), Color(0xFF75E3AA), Color(0xFF9BD8FF))
+            bursts.forEachIndexed { index, center ->
+                val progress = (phase + index * .23f) % 1f
+                val radius = size.minDimension * (.04f + progress * if (activeWindow) .28f else .19f)
+                val color = colors[index].copy(alpha = (1f - progress) * if (activeWindow) .78f else .28f)
+                repeat(10) { ray ->
+                    val angle = (2.0 * Math.PI * ray / 10.0).toFloat()
+                    val inner = Offset(center.x + kotlin.math.cos(angle) * radius * .36f, center.y + kotlin.math.sin(angle) * radius * .36f)
+                    val outer = Offset(center.x + kotlin.math.cos(angle) * radius, center.y + kotlin.math.sin(angle) * radius)
+                    drawLine(color, inner, outer, strokeWidth = 1.25.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(color, 1.35.dp.toPx(), outer)
+                }
+            }
+        }
+        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (isRussian) "С Новым годом!" else "Happy New Year!", color = Color(0xFFFFE7B0), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(if (isRussian) "Пусть год начнётся ярко." else "Let the year start bright.", color = Color(0xFFE7F1F4), fontSize = 10.5.sp, maxLines = 1)
+            }
+            Text(year.toString(), color = Color(0xFF8EF0A9), fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+        }
+    }
 }
