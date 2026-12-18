@@ -42,6 +42,7 @@ import com.example.bymevpn.components.ByMeSecondaryButton
 import com.example.bymevpn.components.ByMeTopBar
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ByMeApiClient
+import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.data.subscription.TrialActivationPolicy
 import com.example.bymevpn.theme.AppColors
@@ -66,13 +67,17 @@ fun TrialScreen(
     val subscription by subManager.subscriptionStatus.collectAsState()
     val checking by subManager.isSyncing.collectAsState()
     val api = remember(context) { ByMeApiClient(context) }
+    var checkoutEnabled by remember { mutableStateOf(false) }
 
     var selectedProvider by remember { mutableStateOf("yookassa") }
     var isPaying by remember { mutableStateOf(false) }
     var paymentStarted by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { subManager.refreshStatus(forceBackend = true) }
+    LaunchedEffect(Unit) {
+        subManager.refreshStatus(forceBackend = true)
+        checkoutEnabled = runCatching { api.isPaidTrialCheckoutEnabled() }.getOrDefault(false)
+    }
 
     val offerTrial = TrialActivationPolicy.shouldOfferTrial(subscription)
     val trialAlreadyUsed = subscription?.trialUnavailableReason == "trial_already_used"
@@ -167,7 +172,7 @@ fun TrialScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            if (offerTrial && !active && BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
+            if (offerTrial && !active && checkoutEnabled && BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                 Text(
                     text = t("Способ оплаты", "Payment method"),
                     color = AppColors.TextKicker,
@@ -211,7 +216,7 @@ fun TrialScreen(
                     text = t("Посмотреть тарифы", "View plans"),
                     onClick = onChoosePlanClick
                 )
-                offerTrial && BuildConfig.EXTERNAL_CHECKOUT_ENABLED -> {
+                offerTrial && checkoutEnabled && BuildConfig.EXTERNAL_CHECKOUT_ENABLED -> {
                     ByMePrimaryButton(
                         text = if (isPaying) t("Создаём счёт…", "Preparing payment…")
                         else t("Оплатить 10 ₽", "Pay 10 RUB"),
@@ -251,6 +256,22 @@ fun TrialScreen(
                             }
                         )
                     }
+                }
+                offerTrial && (!checkoutEnabled || !BuildConfig.EXTERNAL_CHECKOUT_ENABLED) -> {
+                    Text(
+                        text = t(
+                            "Покупка из приложения пока не включена на сервере. Telegram не используется как запасной способ оплаты.",
+                            "In-app checkout is not enabled on the server yet. Telegram is not used as a fallback payment method."
+                        ),
+                        color = AppColors.TextMuted,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    ByMePrimaryButton(
+                        text = t("Посмотреть основные тарифы", "View regular plans"),
+                        onClick = onChoosePlanClick
+                    )
                 }
                 else -> ByMePrimaryButton(
                     text = t("Посмотреть тарифы", "View plans"),
