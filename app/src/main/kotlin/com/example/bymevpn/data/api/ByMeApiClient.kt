@@ -276,6 +276,12 @@ class ByMeApiClient(private val context: Context) {
         return plans
     }
 
+    suspend fun isPaidTrialCheckoutEnabled(): Boolean {
+        val json = request("GET", "/mobile/v2/plans?devices=2", null, requiresAuth = true)
+        return json.optBoolean("purchase_enabled", false) &&
+            json.optJSONObject("trial")?.optBoolean("available", false) == true
+    }
+
     /** Last server-confirmed catalog, shown immediately while a fresh quote is fetched. */
     fun getCachedPlans(devices: Int): List<PlanItem> {
         if (devices !in setOf(2, 5, 10)) return emptyList()
