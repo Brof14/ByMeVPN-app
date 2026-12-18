@@ -1358,8 +1358,30 @@ fun WinterNewYearAtmosphereOverlay() {
 
     LaunchedEffect(Unit) {
         while (true) {
-            nowMillis = System.currentTimeMillis()
-            delay(1_000L)
+            val now = java.util.Calendar.getInstance()
+            nowMillis = now.timeInMillis
+
+            val nextBoundary = (now.clone() as java.util.Calendar).apply {
+                when {
+                    get(java.util.Calendar.MONTH) == java.util.Calendar.DECEMBER &&
+                        get(java.util.Calendar.DAY_OF_MONTH) == 31 -> {
+                        add(java.util.Calendar.DAY_OF_MONTH, 1)
+                        set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    }
+                    get(java.util.Calendar.MONTH) == java.util.Calendar.JANUARY &&
+                        get(java.util.Calendar.DAY_OF_MONTH) == 1 &&
+                        get(java.util.Calendar.HOUR_OF_DAY) < 6 -> {
+                        set(java.util.Calendar.HOUR_OF_DAY, 6)
+                    }
+                    else -> add(java.util.Calendar.HOUR_OF_DAY, 1)
+                }
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+
+            val untilBoundary = (nextBoundary.timeInMillis - now.timeInMillis).coerceAtLeast(1_000L)
+            delay(untilBoundary.coerceAtMost(60L * 60L * 1_000L))
         }
     }
 
