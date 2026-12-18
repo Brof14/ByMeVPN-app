@@ -252,7 +252,16 @@ fun SignUpScreen(
 
                 if (!verificationRequired) {
                     TelegramAuthButton(isRu = isRu, onSuccess = onSignUpSuccess)
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = if (isRu) "Уже есть подписка в Telegram-боте? Используйте вход через Telegram."
+                        else "Already subscribed through the Telegram bot? Continue with Telegram.",
+                        color = AppColors.TextMuted,
+                        fontSize = 11.5.sp,
+                        lineHeight = 16.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
