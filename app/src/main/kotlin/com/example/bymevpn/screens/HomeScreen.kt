@@ -586,8 +586,7 @@ private fun HomeNoPlanContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 16.dp),
+                .padding(horizontal = 20.dp, vertical = if (compact) 4.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (subscriptionUnknown || accessConfirmationRequired) {
@@ -600,8 +599,8 @@ private fun HomeNoPlanContent(
                     onRetry = onRetrySubscription
                 )
             } else {
-                ShieldLogo(size = if (compact) 84.dp else 104.dp)
-                Spacer(Modifier.height(if (compact) 16.dp else 24.dp))
+                ShieldLogo(size = if (compact) 64.dp else 88.dp)
+                Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
                 WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -610,7 +609,7 @@ private fun HomeNoPlanContent(
                             .clip(RoundedCornerShape(20.dp))
                             .background(AppGradients.AccentCard)
                             .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
-                            .padding(if (compact) 16.dp else 20.dp)
+                            .padding(if (compact) 12.dp else 16.dp)
                     ) {
                         Text(
                             text = when {
@@ -620,10 +619,10 @@ private fun HomeNoPlanContent(
                                 else -> if (isRu) "Доступ не активен" else "Access inactive"
                             },
                             color = AppColors.TextPrimary,
-                            fontSize = 22.sp,
+                            fontSize = if (compact) 19.sp else 22.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
                         Text(
                             text = when {
                                 trialAvailable -> if (isRu) {
@@ -645,16 +644,16 @@ private fun HomeNoPlanContent(
                                 }
                             },
                             color = AppColors.TextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp
+                            fontSize = if (compact) 11.5.sp else 13.sp,
+                            lineHeight = if (compact) 15.sp else 18.sp
                         )
                         if (trialAvailable) {
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
                             HomeTrialPerkRow(if (isRu) "Все серверы и протоколы · 2 устройства" else "All servers and protocols · 2 devices")
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
                             HomeTrialPerkRow(if (isRu) "Оплата 10 ₽ через официальный Telegram-бот" else "Pay 10 RUB through the official Telegram bot")
                         }
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
                         val shouldRetry = trialUnavailableReason in setOf(
                             "trial_activation_pending",
                             "eligibility_check_unavailable",
@@ -673,7 +672,7 @@ private fun HomeNoPlanContent(
                                 else -> onChoosePlanClick
                             },
                             enabled = !isCheckingSubscription,
-                            height = 52.dp
+                            height = if (compact) 46.dp else 52.dp
                         )
                         if (offerTelegramRecovery) {
                             Spacer(Modifier.height(12.dp))
