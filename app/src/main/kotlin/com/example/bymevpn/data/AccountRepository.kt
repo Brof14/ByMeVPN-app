@@ -208,15 +208,15 @@ object AccountRepository {
         _isInitialized.value = true
     }
 
-    suspend fun loginWithEmail(context: Context, email: String, pass: String): Result<UserProfile> {
+    suspend fun requestEmailLoginCode(
+        context: Context,
+        email: String,
+        name: String = ""
+    ): Result<Unit> {
         _isLoading.value = true
         return try {
-            val trimmedEmail = email.trim()
-            val api = ByMeApiClient(context)
-            val auth = api.login(trimmedEmail, pass)
-            _currentUser.value = auth.user
-            refreshAfterLogin(context)
-            Result.success(auth.user)
+            ByMeApiClient(context).requestEmailLoginCode(email, name)
+            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         } finally {
@@ -224,32 +224,14 @@ object AccountRepository {
         }
     }
 
-    suspend fun registerWithEmail(context: Context, email: String, pass: String, name: String = ""): Result<EmailRegistrationResult> {
-        _isLoading.value = true
-        return try {
-            val api = ByMeApiClient(context)
-            val displayName = name.ifBlank { email.substringBefore("@") }
-            val registration = api.register(email, pass, displayName)
-            registration.auth?.let { auth ->
-                _currentUser.value = auth.user
-                refreshAfterLogin(context)
-            }
-            Result.success(registration)
-        } catch (e: Exception) {
-            Result.failure(e)
-        } finally {
-            _isLoading.value = false
-        }
-    }
-
-    suspend fun verifyEmailRegistrationCode(
+    suspend fun verifyEmailLoginCode(
         context: Context,
         email: String,
         code: String
     ): Result<UserProfile> {
         _isLoading.value = true
         return try {
-            val auth = ByMeApiClient(context).verifyEmailRegistrationCode(email, code)
+            val auth = ByMeApiClient(context).verifyEmailLoginCode(email, code)
             _currentUser.value = auth.user
             refreshAfterLogin(context)
             Result.success(auth.user)
@@ -260,9 +242,9 @@ object AccountRepository {
         }
     }
 
-    suspend fun resendEmailVerificationCode(context: Context, email: String): Result<Unit> {
+    suspend fun resendEmailLoginCode(context: Context, email: String): Result<Unit> {
         return try {
-            ByMeApiClient(context).resendEmailVerificationCode(email)
+            ByMeApiClient(context).resendEmailLoginCode(email)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
