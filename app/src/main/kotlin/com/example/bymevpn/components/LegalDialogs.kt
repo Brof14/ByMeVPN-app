@@ -160,46 +160,51 @@ private fun LegalDocumentDialog(
                 ) {
                     if (showingPrivacy) {
                         LegalSection(
-                            title = if (isRussian) "1. Работа VPN" else "1. VPN operation",
+                            title = if (isRussian) "1. Аккаунт и вход" else "1. Account and sign-in",
                             body = if (isRussian)
-                                "Приложение направляет сетевой трафик через выбранный VPN-сервер. Для управления доступом и диагностики могут обрабатываться сведения об устройстве и подключении."
+                                "В зависимости от способа входа обрабатываются Telegram ID, email, Google ID, имя профиля и данные сессии. Для входа по email отправляется одноразовый шестизначный код. На сервере хранится его защищённый хеш, срок действия и число попыток; сам код не сохраняется в открытом виде."
                             else
-                                "The app routes network traffic through the selected VPN server. Device and connection information may be processed to manage access and diagnose problems."
-                        )
-
-                        val dataBodyRu = buildString {
-                            append("• Учётная запись: адрес электронной почты (или Google ID) для входа и синхронизации доступа.\n")
-                            append("• Подписка: срок действия и количество активных устройств по условиям вашего аккаунта.")
-                            if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
-                                append("\n• Платежи: обрабатываются ЮKassa. Приложение не хранит реквизиты банковских карт.")
-                            }
-                        }
-                        val dataBodyEn = buildString {
-                            append("• Account: email address (or Google account identifier) for sign-in and access sync.\n")
-                            append("• Subscription: validity period and active device limits for your account.")
-                            if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
-                                append("\n• Payments: processed by YooKassa. The app does not store card numbers.")
-                            }
-                        }
-                        LegalSection(
-                            title = if (isRussian) "2. Какие данные мы обрабатываем" else "2. Data Processed",
-                            body = if (isRussian) dataBodyRu else dataBodyEn
+                                "Depending on the sign-in method, we process a Telegram ID, email address, Google account ID, profile name and session data. Email sign-in uses a one-time six-digit code. The server stores a protected code hash, expiry and attempt count, not the code in plain text."
                         )
 
                         LegalSection(
-                            title = if (isRussian) "3. Безопасность и шифрование" else "3. Encryption & Security",
+                            title = if (isRussian) "2. Подписка, устройства и платежи" else "2. Subscription, devices and payments",
                             body = if (isRussian)
-                                "VPN-туннель использует шифрованные соединения для защиты трафика. Отдельные сайты и выбранные приложения могут открываться напрямую при настройке маршрутизации и раздельного туннелирования."
+                                "Для предоставления доступа обрабатываются тариф, срок подписки, лимит устройств, идентификаторы устройств и состояние подключения. При оплате могут обрабатываться сумма, валюта, номер заказа/платежа и его статус. Реквизиты банковской карты обрабатывает платёжный провайдер; приложение ByMeVPN не получает полный номер карты и CVC."
                             else
-                                "VPN tunnels use encrypted connections to protect traffic. Selected websites or apps may bypass the tunnel when routing exclusions are enabled."
+                                "To provide access, we process the plan, subscription term, device limit, device identifiers and connection state. A payment may involve the amount, currency, order/payment reference and status. Card details are handled by the payment provider; the ByMeVPN app does not receive the full card number or CVC."
                         )
 
                         LegalSection(
-                            title = if (isRussian) "4. Право на удаление данных" else "4. Right to Deletion",
+                            title = if (isRussian) "3. Технические и сетевые данные" else "3. Technical and network data",
                             body = if (isRussian)
-                                "Чтобы удалить аккаунт, откройте раздел «Аккаунт» и выберите «Удалить аккаунт». Доступ к VPN и активный срок будут удалены."
+                                "Для авторизации, защиты от злоупотреблений и диагностики могут обрабатываться IP-адрес запроса, время обращения, версия приложения, платформа, идентификатор установки, отпечаток устройства, выбранный сервер и диагностические события. VPN-трафик направляется через выбранный узел. Сетевые метаданные могут обрабатываться самим узлом и инфраструктурным провайдером согласно их настройкам и правилам. Мы не заявляем гарантию «нулевых логов» для всех серверов и сторонней инфраструктуры."
                             else
-                                "To delete your account, open Account and choose Delete account. VPN access and remaining subscription time will be removed."
+                                "For sign-in, abuse prevention and troubleshooting, we may process request IP address, request time, app version, platform, installation ID, device fingerprint, selected server and diagnostic events. VPN traffic is routed through the selected node. Network metadata may also be processed by that node and its infrastructure provider under their configuration and policies. We do not claim a universal zero-logs guarantee for every server and third-party system."
+                        )
+
+                        LegalSection(
+                            title = if (isRussian) "4. Сторонние поставщики" else "4. Third-party providers",
+                            body = if (isRussian)
+                                "В зависимости от используемой функции данные могут передаваться Telegram (вход и бот), Google (вход), Brevo (доставка кодов на email), ЮKassa, Telegram Stars или CryptoBot (платежи), хостинг-провайдерам и выбранному DNS-провайдеру. Каждый поставщик обрабатывает данные по своим условиям и политике конфиденциальности."
+                            else
+                                "Depending on the feature used, data may be shared with Telegram (sign-in and bot), Google (sign-in), Brevo (email code delivery), YooKassa, Telegram Stars or CryptoBot (payments), hosting providers and the DNS resolver you select. Each provider processes data under its own terms and privacy policy."
+                        )
+
+                        LegalSection(
+                            title = if (isRussian) "5. Хранение и удаление" else "5. Retention and deletion",
+                            body = if (isRussian)
+                                "Данные аккаунта и подписки хранятся, пока это необходимо для работы сервиса, безопасности, поддержки и исполнения обязательств. При удалении аккаунта доступ и профиль удаляются из рабочих систем. Платёжные подтверждения могут сохраняться отдельно для учёта, возвратов и разрешения споров; журналы инфраструктуры также могут иметь собственные сроки хранения. Удаление выполняется в разделе «Аккаунт» → «Удалить аккаунт»."
+                            else
+                                "Account and subscription data are kept while needed to operate the service, protect it, provide support and meet obligations. When an account is deleted, its profile and access are removed from operational systems. Payment evidence may be retained separately for accounting, refunds and disputes; infrastructure logs may have their own retention periods. Delete an account from Account → Delete account."
+                        )
+
+                        LegalSection(
+                            title = if (isRussian) "6. Запросы и контакты" else "6. Requests and contact",
+                            body = if (isRussian)
+                                "По вопросам доступа, исправления или удаления данных напишите на support@bymevpn.com. При запросе укажите email аккаунта или Telegram ID, но не отправляйте одноразовые коды, пароли от почты или платёжные данные."
+                            else
+                                "For access, correction or deletion requests, contact support@bymevpn.com. Include the account email or Telegram ID, but never send one-time codes, your email password or payment credentials."
                         )
                     } else {
                         LegalSection(

@@ -18,6 +18,8 @@ class TelegramBotLinkTest {
         assertFalse(TelegramAuthRequest.CHECK_SESSION_PATH.contains("?"))
         assertEquals(token, body.getString("token"))
         assertEquals(1, body.length())
+        assertEquals("/auth/telegram/cancel-session", TelegramAuthRequest.CANCEL_SESSION_PATH)
+        assertEquals(token, TelegramAuthRequest.sessionBody(token).getString("token"))
     }
     @Test
     fun acceptsOnlyExpectedBotHttpsLink() {
