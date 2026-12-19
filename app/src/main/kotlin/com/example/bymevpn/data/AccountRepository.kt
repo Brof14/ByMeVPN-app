@@ -6,7 +6,6 @@ import android.util.Log
 import com.example.bymevpn.data.api.ApiError
 import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.api.DeviceItem
-import com.example.bymevpn.data.api.EmailRegistrationResult
 import com.example.bymevpn.data.api.SubscriptionStatus
 import com.example.bymevpn.data.api.UserProfile
 import com.example.bymevpn.data.auth.GoogleAuthHelper
