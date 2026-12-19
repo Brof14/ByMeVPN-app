@@ -50,6 +50,9 @@ object AccountRepository {
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
 
+    private val _googleSignInAvailable = MutableStateFlow<Boolean?>(null)
+    val googleSignInAvailable: StateFlow<Boolean?> = _googleSignInAvailable.asStateFlow()
+
     private val repoScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private data class GoogleNonceTicket(
         val createdAtElapsedMs: Long,
@@ -59,6 +62,24 @@ object AccountRepository {
     private var pendingGoogleNonce: GoogleNonceTicket? = null
     private var googleSignInInProgress = false
     private const val GOOGLE_NONCE_MAX_AGE_MS = 240_000L
+
+    private fun createGoogleNonceRequest(context: Context): Deferred<String> =
+        repoScope.async {
+            if (!com.example.bymevpn.data.api.ApiConfig.GOOGLE_AUTH_SERVER_VERIFIED) {
+                _googleSignInAvailable.value = false
+                throw ApiError("GOOGLE_AUTH_UNAVAILABLE", "Google sign-in is disabled in this app build")
+            }
+            try {
+                val nonce = ByMeApiClient(context.applicationContext).createGoogleAuthNonce()
+                _googleSignInAvailable.value = true
+                nonce
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _googleSignInAvailable.value = false
+                throw error
+            }
+        }
 
     @Volatile
     private var isInitializedFlag = false
@@ -93,9 +114,7 @@ object AccountRepository {
                 ) return@withLock
 
                 current?.request?.cancel()
-                val request = repoScope.async {
-                    ByMeApiClient(appContext).createGoogleAuthNonce()
-                }
+                val request = createGoogleNonceRequest(appContext)
                 pendingGoogleNonce = GoogleNonceTicket(now, request)
                 request.invokeOnCompletion { cause ->
                     if (cause != null) {
@@ -126,9 +145,7 @@ object AccountRepository {
                 current.request
             } else {
                 current?.request?.cancel()
-                repoScope.async {
-                    ByMeApiClient(appContext).createGoogleAuthNonce()
-                }
+                createGoogleNonceRequest(appContext)
             }
         }
         return try {
@@ -190,12 +207,30 @@ object AccountRepository {
         _isInitialized.value = true
     }
 
-    suspend fun loginWithEmail(context: Context, email: String, pass: String): Result<UserProfile> {
+    suspend fun requestEmailLoginCode(
+        context: Context,
+        email: String,
+        name: String = ""
+    ): Result<Unit> {
         _isLoading.value = true
         return try {
-            val trimmedEmail = email.trim()
-            val api = ByMeApiClient(context)
-            val auth = api.login(trimmedEmail, pass)
+            ByMeApiClient(context).requestEmailLoginCode(email, name)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            _isLoading.value = false
+        }
+    }
+
+    suspend fun verifyEmailLoginCode(
+        context: Context,
+        email: String,
+        code: String
+    ): Result<UserProfile> {
+        _isLoading.value = true
+        return try {
+            val auth = ByMeApiClient(context).verifyEmailLoginCode(email, code)
             _currentUser.value = auth.user
             refreshAfterLogin(context)
             Result.success(auth.user)
@@ -206,19 +241,12 @@ object AccountRepository {
         }
     }
 
-    suspend fun registerWithEmail(context: Context, email: String, pass: String, name: String = ""): Result<UserProfile> {
-        _isLoading.value = true
+    suspend fun resendEmailLoginCode(context: Context, email: String): Result<Unit> {
         return try {
-            val api = ByMeApiClient(context)
-            val displayName = name.ifBlank { email.substringBefore("@") }
-            val auth = api.register(email, pass, displayName)
-            _currentUser.value = auth.user
-            refreshAfterLogin(context)
-            Result.success(auth.user)
+            ByMeApiClient(context).resendEmailLoginCode(email)
+            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
-        } finally {
-            _isLoading.value = false
         }
     }
 
@@ -273,6 +301,15 @@ object AccountRepository {
                 TAG,
                 "Telegram sign-in session creation failed (code=${apiError?.code ?: e.javaClass.simpleName}, status=${apiError?.httpStatusCode ?: "n/a"}, correlation=${apiError?.correlationId ?: "n/a"})"
             )
+            Result.failure(e)
+        }
+    }
+
+    suspend fun cancelTelegramAuthSession(context: Context, token: String): Result<Unit> {
+        return try {
+            ByMeApiClient(context).cancelTelegramSession(token)
+            Result.success(Unit)
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }

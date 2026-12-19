@@ -753,7 +753,7 @@ private fun DrawScope.drawWinterConvoy(progress: Float) {
     val fitScale = minOf(size.height / (86f * density), size.width / (250f * density)).coerceIn(0.72f, 1.12f)
     val scale = density * fitScale
     val gait = progress * PI.toFloat() * 14f
-    val groundY = size.height * 0.60f + sin(progress * PI.toFloat() * 2f) * 0.8f * scale
+    val groundY = size.height * 0.66f + sin(progress * PI.toFloat() * 2f) * 0.8f * scale
 
     // The sleigh is behind the team. Taut traces run forward from Santa's hand
     // and attach to the lead harness; the animals face and travel to the right.

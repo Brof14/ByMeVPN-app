@@ -95,38 +95,39 @@ class ByMeApiClient(private val context: Context) {
         }
     }
 
-    suspend fun register(email: String, password: String, name: String): AuthResponse {
+    suspend fun requestEmailLoginCode(email: String, name: String = "") {
+        val normalized = email.trim().lowercase()
         val body = JSONObject().apply {
-            put("email", email.trim())
-            put("password", password)
-            put("name", name.trim())
+            put("email", normalized)
+            if (name.isNotBlank()) put("name", name.trim())
             put("install_id", storage.getInstallId(context))
         }
-        val json = request("POST", "/auth/register", body, requiresAuth = false)
+        val json = request("POST", "/auth/email/request-code", body, requiresAuth = false)
+        if (json.optString("status") != "accepted") {
+            throw ApiError("INVALID_RESPONSE", "Email sign-in code was not accepted")
+        }
+    }
+
+    suspend fun verifyEmailLoginCode(email: String, code: String): AuthResponse {
+        val body = JSONObject().apply {
+            put("email", email.trim().lowercase())
+            put("code", code)
+        }
+        val json = request("POST", "/auth/email/verify-code", body, requiresAuth = false)
         val auth = ApiJsonParsers.parseAuthResponse(json)
         processAuthPayload(json, auth)
         return auth
     }
 
-    suspend fun login(email: String, password: String): AuthResponse {
-        val body = JSONObject().apply {
-            put("email", email.trim())
-            put("password", password)
-            put("install_id", storage.getInstallId(context))
-        }
-        val json = request("POST", "/auth/login", body, requiresAuth = false)
-        val auth = ApiJsonParsers.parseAuthResponse(json)
-        processAuthPayload(json, auth)
-        return auth
-    }
-
-    suspend fun requestPasswordReset(email: String) {
-        val response = request(
-            "POST", "/auth/password-reset/request",
-            JSONObject().put("email", email.trim()), requiresAuth = false
+    suspend fun resendEmailLoginCode(email: String) {
+        val json = request(
+            "POST",
+            "/auth/email/resend-code",
+            JSONObject().put("email", email.trim().lowercase()),
+            requiresAuth = false
         )
-        if (response.optString("status") != "accepted") {
-            throw ApiError("INVALID_RESPONSE", "Password reset request was not confirmed")
+        if (json.optString("status") != "accepted") {
+            throw ApiError("INVALID_RESPONSE", "Email code resend was not accepted")
         }
     }
 
@@ -159,6 +160,15 @@ class ByMeApiClient(private val context: Context) {
         return TelegramSessionResponse(
             sessionToken = json.optString("session_token"),
             botUrl = json.optString("bot_url")
+        )
+    }
+
+    suspend fun cancelTelegramSession(token: String) {
+        request(
+            "POST",
+            TelegramAuthRequest.CANCEL_SESSION_PATH,
+            TelegramAuthRequest.sessionBody(token),
+            requiresAuth = false
         )
     }
 

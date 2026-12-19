@@ -58,7 +58,6 @@ import com.example.bymevpn.components.RefreshIcon
 import com.example.bymevpn.components.ShieldLogo
 import com.example.bymevpn.components.WinterGarlandFrame
 import com.example.bymevpn.data.AccountRepository
-import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.data.subscription.SubscriptionPresentationPolicy
@@ -115,7 +114,6 @@ fun AccountScreen(
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
     var deletingAccount by remember { mutableStateOf(false) }
     var refreshingAccount by remember { mutableStateOf(false) }
-    var resettingPassword by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val accountSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dismissAccountSheet: (() -> Unit) -> Unit = { afterDismiss ->
@@ -542,32 +540,6 @@ fun AccountScreen(
                     }
 
                     ByMeCardGroup {
-                        if (currentUser?.isGoogle == false && currentUser?.email?.contains("@") == true && currentUser?.email != "user@bymevpn.app") {
-                            ByMeSettingRow(
-                                title = t("Сменить пароль", "Change password"),
-                                subtitle = t("Получить ссылку на почту", "Receive a reset link by email"),
-                                icon = { PersonProfileIcon(color = AppColors.SkyBlue, size = 20.dp) },
-                                trailing = { ChevronRightIcon(color = AppColors.TextMuted, size = 18.dp) },
-                                onClick = {
-                                    if (!resettingPassword) {
-                                        val email = currentUser?.email.orEmpty()
-                                        resettingPassword = true
-                                        scope.launch {
-                                            try {
-                                                ByMeApiClient(context).requestPasswordReset(email)
-                                                Toast.makeText(context, t("Если пароль доступен для этого аккаунта, ссылка придёт на почту.", "If password reset is available, a link will be sent to your email."), Toast.LENGTH_LONG).show()
-                                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                                throw e
-                                            } catch (e: Exception) {
-                                                Toast.makeText(context, t("Не удалось отправить запрос. Попробуйте позже.", "Could not send the request. Try again later."), Toast.LENGTH_LONG).show()
-                                            } finally {
-                                                resettingPassword = false
-                                            }
-                                        }
-                                    }
-                                }
-                            )
-                        }
                         ByMeSettingRow(
                             title = t("Помощь и поддержка", "Help and support"),
                             subtitle = t("Связаться с нами", "Contact our team"),
