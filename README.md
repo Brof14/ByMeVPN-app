@@ -1,60 +1,70 @@
 # ByMeVPN for Android
 
-An Android client for managing ByMeVPN subscriptions and VPN connections. The app is written in Kotlin with Jetpack Compose and integrates Xray through the `libv2ray.aar` runtime.
+Native Android client for ByMeVPN, built with Kotlin and Jetpack Compose. The app provides account sign-in, subscription management and an Android VPN tunnel powered by the bundled Xray runtime.
 
-> **Status:** Android client with automated signed releases. Unit tests, a successful APK build, and release signing do not prove end-to-end account, payment, or VPN traffic behavior on every device and network.
+## Product scope
 
-## Current capabilities
+- Email sign-in and registration through a six-digit, one-time email code.
+- Telegram sign-in for accounts whose existing subscriptions are linked to a Telegram ID.
+- Google sign-in when the production authentication endpoint and Google identity configuration are available.
+- Subscription, device and server data loaded from the ByMeVPN API.
+- VPN connection management through Android `VpnService` and the bundled `libv2ray.aar` runtime.
 
-- Import a compatible subscription and connect through Android `VpnService`.
-- VLESS Reality, VLESS TLS, Hysteria 2, and VLESS XHTTP configuration support. Unit tests cover parsing and generated configuration; real server interoperability depends on the deployed node and network.
-- Connection checks distinguish proxy reachability from proof that every Android app's traffic, DNS, and IPv6 are protected.
-- Select the welcome-screen language from the device language.
+An API response or successful build is not proof of successful email delivery, payment fulfilment, public VPN egress, or DNS/IPv6 leak protection. These require checks against the live service and supported physical devices.
 
-Support depends on server configuration, availability, and the user's network. Device-level checks are still needed for DNS, IPv6, network changes, reconnects, and background operation.
+## Project structure
 
-## Build
+| Path | Responsibility |
+| --- | --- |
+| `app/src/main/kotlin/.../screens` | Compose screens and screen-level state |
+| `app/src/main/kotlin/.../components` | Shared UI, icons and visual components |
+| `app/src/main/kotlin/.../data` | Account state, repositories and local persistence |
+| `app/src/main/kotlin/.../data/api` | HTTPS API client, models and error handling |
+| `app/src/main/kotlin/.../vpn` | Android VPN service, connection lifecycle and routing |
+| `app/libs/libv2ray.aar` | Native Xray runtime dependency |
+| `docs` | Current architecture, authentication and release documentation |
 
-The production application is the native Kotlin/Compose module at `app/`.
-The superseded Flutter prototype (`android/`, `lib/`, `web/`, and Dart build files)
-was removed from the working tree to avoid accidentally building a different client.
-Its history remains available in Git.
+## Requirements
 
+- JDK 17
+- Android SDK 36
+- Gradle 8.11.1 (the version used by CI)
+- Android device or emulator with API level 24 or later for runtime testing
 
-Requirements: JDK 17, Android SDK 36, and Gradle 8.11.1 (the version used by GitHub Actions).
+## Build and test
 
-```sh
-gradle :app:testDebugUnitTest :app:assembleDebug
+Run the following from the repository root:
+
+```bash
+gradle :app:testDebugUnitTest
+gradle :app:assembleDebug
 ```
 
-For a side-by-side debug build:
+The CI workflow runs Android unit tests, debug builds and emulator UI smoke tests. Emulator tests do not replace physical-device checks for VPN routing, network handover, background restrictions, DNS, IPv6 or OEM-specific behavior.
 
-```sh
-gradle :app:assembleDebug -PsideBySideDebug=true
-```
+## Authentication and email delivery
 
-The side-by-side build uses a separate application ID and app data. Debug builds use a local debug signing key and are not suitable for release distribution.
+The Android app does not connect to SMTP directly. It sends an HTTPS request to the ByMeVPN API; the backend generates the code and sends the email through its configured transactional SMTP provider.
 
-From release `v1.0.64` onward, every direct GitHub Release contains exactly one installable APK: `ByMeVPN.apk`, built exclusively for `arm64-v8a`. No `armeabi-v7a`, `x86`, `x86_64`, or universal APK is published. The Play-format AAB is a separate Google Play artifact, not another installer. The in-app updater only offers the ARM64 APK to compatible devices.
+The backend requires `EMAIL_SMTP_HOST`, `EMAIL_SMTP_PORT`, `EMAIL_SMTP_FROM`, `EMAIL_SMTP_USERNAME`, `EMAIL_SMTP_PASSWORD`, and an HMAC pepper (`EMAIL_CODE_PEPPER` or a `JWT_SECRET` of at least 32 bytes). The sender address must be verified with the provider and is not the same value as the SMTP username. Keep all credentials in the private server environment, never in this repository. See [Authentication and email delivery](docs/AUTHENTICATION.md).
 
-GitHub Actions runs unit tests, Android emulator smoke tests, debug and Play-variant builds, and dependency SBOM generation. A change to the Android version configuration merged to `main` triggers the signed release workflow. The app's public version remains `0.0.1` for ordinary updates; `versionCode` increases on every release, and the technical release tag is `android-<versionCode>`. The workflow verifies the signing certificate and publishes exactly one direct installer (`ByMeVPN.apk`, ARM64-v8a only), the separate Play-format AAB, checksums, SBOM, native-runtime provenance, and `update.json`. The in-app updater checks GitHub Releases and hands verified updates to Android's package installer; Android requires the user to confirm installation. The Play variant disables external YooKassa checkout and direct APK installation. Google Play Billing and server-side purchase-token verification are not implemented, so this AAB is not ready to sell subscriptions through Play. See [`docs/DIRECT_DISTRIBUTION.md`](docs/DIRECT_DISTRIBUTION.md).
+## Releases
 
-## Known release blockers
+A version bump in `app/build.gradle.kts` on `main` starts the signed Android release workflow. The workflow builds and verifies the production-signed ARM64-v8a APK, creates checksums and SBOM/provenance metadata, then publishes a GitHub Release. Release signing credentials are read from GitHub Actions secrets and must never be added to source code.
 
-- Payment, subscription renewal, and device-limit changes require provider-backed end-to-end verification. Do not infer correct live billing from unit tests or mock providers.
-- Google Play Billing and server-side purchase-token verification are not implemented. Play builds deliberately do not open the external YooKassa checkout.
-- Direct APK updates require a signed upgrade from an existing release APK and a verified HTTPS update manifest.
-- VPN release acceptance requires real traffic checks for DNS, IPv4/IPv6, reconnects, and clean shutdown on supported devices; source checks alone cannot establish leak-free routing.
-- The release build currently keeps R8/minification disabled. Enable it only after validating native Xray integration and upgrade behavior.
-- Release SBOMs list Gradle dependencies, but upstream source and build provenance for the checked-in native `libv2ray.aar` remain unknown.
-- Referral data shown by the bot is not yet connected to an app-side server API.
+- Android application ID: `com.bymevpn.app`
+- Minimum Android version: API 24
+- Current version: `0.0.24` (versionCode `86`)
+- Direct distribution: signed ARM64-v8a APK named `ByMeVPN.apk`
+- Google Play Billing is not implemented; do not treat a Play-format bundle as a commercial release.
 
-Do not present local UI state as proof of an authenticated account, completed payment, or active entitlement.
+See [Build, testing and releases](docs/BUILD_RELEASE.md).
 
 ## Security
 
-Do not commit passwords, signing keys, subscription links, or VPN credentials. Historical commits contained test VPN configuration; treat any real values previously committed as exposed and rotate them at the server. This warning is retained because changing current files does not remove values from Git history.
+Never commit SMTP keys, API tokens, signing keys, account credentials, VPN subscription URLs or private user data. Rotate any credential that has been exposed outside the private deployment environment. Do not copy production secrets into issue reports, build logs or screenshots.
 
-## Server implementation notes
+## Legal resources
 
-See [`docs/VPS_IMPLEMENTATION_PROMPT.md`](docs/VPS_IMPLEMENTATION_PROMPT.md) for the current server-side implementation brief. See [GitHub Actions](https://github.com/Brof14/ByMeVPN-app/actions) for build workflows.
+- [Privacy policy](docs/privacy-policy.html)
+- [Account deletion information](docs/delete-account.html)

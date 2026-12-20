@@ -61,6 +61,7 @@ import com.example.bymevpn.components.TelegramAuthButton
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.theme.AppColors
+import com.example.bymevpn.theme.AppGradients
 import kotlinx.coroutines.launch
 
 internal enum class EmailOtpScreenMode {
@@ -69,6 +70,7 @@ internal enum class EmailOtpScreenMode {
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 internal fun EmailOtpAuthContent(
     mode: EmailOtpScreenMode,
     onSwitchMode: () -> Unit,
@@ -78,7 +80,6 @@ internal fun EmailOtpAuthContent(
     val context = LocalContext.current
     val currentLanguage by LocaleManager.currentLanguage.collectAsState()
     val isRu = remember(currentLanguage) { LocaleManager.isRussian(language = currentLanguage) }
-    val googleSignInAvailable by AccountRepository.googleSignInAvailable.collectAsState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val compactScreen = LocalConfiguration.current.screenHeightDp < 700
@@ -222,32 +223,27 @@ internal fun EmailOtpAuthContent(
                     .fillMaxWidth()
                     .widthIn(max = 420.dp)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = if (compactScreen) 10.dp else 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                AuthBrandPanel(compact = compactScreen)
 
-                Spacer(Modifier.height(if (compactScreen) 18.dp else 24.dp))
-
-                Text(
-                    text = when {
-                        codeStep && isRu -> "Проверьте почту"
-                        codeStep -> "Check your email"
-                        mode == EmailOtpScreenMode.SIGN_UP && isRu -> "Создать аккаунт"
-                        mode == EmailOtpScreenMode.SIGN_UP -> "Create account"
-                        isRu -> "Вход в ByMeVPN"
-                        else -> "Sign in to ByMeVPN"
-                    },
-                    color = AppColors.TextPrimary,
-                    fontSize = if (compactScreen) 29.sp else 33.sp,
-                    lineHeight = if (compactScreen) 35.sp else 39.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.8).sp
+                AuthBrandPanel(
+                    compact = compactScreen,
+                    subtitle = if (isRu) "Вход или регистрация" else "Sign in or create an account"
                 )
 
-                Spacer(Modifier.height(if (compactScreen) 18.dp else 22.dp))
+                Spacer(Modifier.height(if (compactScreen) 14.dp else 24.dp))
 
                 if (codeStep) {
+                    Text(
+                        text = if (isRu) "Проверьте почту" else "Check your email",
+                        color = AppColors.TextPrimary,
+                        fontSize = 27.sp,
+                        lineHeight = 33.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.6).sp
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = if (isRu) {
                             "Введите шестизначный код, отправленный на $verificationEmail. Он действует 10 минут."
@@ -260,7 +256,7 @@ internal fun EmailOtpAuthContent(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                     )
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(18.dp))
                     OtpInputField(
                         value = code,
                         onValueChange = { value ->
@@ -273,13 +269,9 @@ internal fun EmailOtpAuthContent(
                         error = codeError != null,
                         keyboardType = KeyboardType.Number
                     )
-                    if (codeError != null) {
-                        AuthInlineMessage(codeError.orEmpty(), isError = true)
-                    }
-                    if (infoMessage != null) {
-                        AuthInlineMessage(infoMessage.orEmpty(), isError = false)
-                    }
-                    Spacer(Modifier.height(16.dp))
+                    if (codeError != null) AuthInlineMessage(codeError.orEmpty(), isError = true)
+                    if (infoMessage != null) AuthInlineMessage(infoMessage.orEmpty(), isError = false)
+                    Spacer(Modifier.height(14.dp))
                     AuthPrimaryButton(
                         text = if (isVerifyingCode) "…" else if (isRu) "Подтвердить и войти" else "Verify and sign in",
                         loading = isVerifyingCode,
@@ -287,7 +279,7 @@ internal fun EmailOtpAuthContent(
                         testTag = "verify_email_code_button",
                         onClick = { verifyEmailCode() }
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     AuthTextAction(
                         text = if (isResendingCode) "…" else if (isRu) "Отправить код повторно" else "Resend code",
                         enabled = !anyLoading,
@@ -305,41 +297,31 @@ internal fun EmailOtpAuthContent(
                         }
                     )
                 } else {
-                    TelegramAuthButton(
-                        isRu = isRu,
-                        onSuccess = onSuccess,
-                        enabled = !anyLoading,
-                        onAuthStateChanged = { isTelegramLoading = it }
-                    )
-                    Text(
-                        text = if (isRu) {
-                            "Подписка из Telegram-бота привязана к Telegram ID. Войдите через прежний Telegram-аккаунт."
-                        } else {
-                            "Subscriptions bought in the Telegram bot are linked to your Telegram ID. Use that Telegram account."
-                        },
-                        color = AppColors.TextMuted,
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)
-                    )
-
-                    if (googleSignInAvailable == true) {
-                        AuthDivider(
-                            text = if (isRu) "или продолжите через" else "or continue with",
-                            modifier = Modifier.padding(vertical = 13.dp)
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         AuthGoogleButton(
                             isRu = isRu,
                             loading = isGoogleLoading,
                             enabled = !anyLoading,
-                            onClick = { startGoogleSignIn() }
+                            onClick = { startGoogleSignIn() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        TelegramAuthButton(
+                            isRu = isRu,
+                            onSuccess = onSuccess,
+                            enabled = !anyLoading,
+                            onAuthStateChanged = { isTelegramLoading = it },
+                            modifier = Modifier.weight(1f),
+                            compact = true
                         )
                     }
 
                     AuthDivider(
-                        text = if (isRu) "или по email" else "or use email",
-                        modifier = Modifier.padding(vertical = 16.dp)
+                        text = if (isRu) "или" else "or",
+                        modifier = Modifier.padding(vertical = if (compactScreen) 14.dp else 18.dp)
                     )
 
                     OtpInputField(
@@ -354,49 +336,16 @@ internal fun EmailOtpAuthContent(
                         error = emailError != null,
                         keyboardType = KeyboardType.Email
                     )
-                    if (emailError != null) {
-                        AuthInlineMessage(emailError.orEmpty(), isError = true)
-                    }
-                    if (authError != null) {
-                        AuthInlineMessage(authError.orEmpty(), isError = true)
-                    }
-                    Spacer(Modifier.height(14.dp))
+                    if (emailError != null) AuthInlineMessage(emailError.orEmpty(), isError = true)
+                    if (authError != null) AuthInlineMessage(authError.orEmpty(), isError = true)
+                    Spacer(Modifier.height(if (compactScreen) 12.dp else 16.dp))
                     AuthPrimaryButton(
-                        text = if (isEmailLoading) "…" else if (isRu) "Получить код" else "Send sign-in code",
+                        text = if (isEmailLoading) "…" else if (isRu) "Получить код" else "Get code",
                         loading = isEmailLoading,
                         enabled = !anyLoading,
                         testTag = if (mode == EmailOtpScreenMode.SIGN_UP) "signup_button" else "login_button",
                         onClick = { startEmailCode() }
                     )
-                    Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = !anyLoading, role = Role.Button, onClick = onSwitchMode)
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (mode == EmailOtpScreenMode.SIGN_UP) {
-                                if (isRu) "Уже есть аккаунт? " else "Already have an account? "
-                            } else {
-                                if (isRu) "Новый пользователь? " else "New to ByMeVPN? "
-                            },
-                            color = AppColors.TextSecondary,
-                            fontSize = 14.sp
-                        )
-                        Text(
-                            text = if (mode == EmailOtpScreenMode.SIGN_UP) {
-                                if (isRu) "Войти" else "Sign in"
-                            } else {
-                                if (isRu) "Создать аккаунт" else "Create account"
-                            },
-                            color = AppColors.SkyBlue,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                 }
             }
         }
@@ -421,8 +370,8 @@ private fun OtpInputField(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(54.dp)
+            .clip(RoundedCornerShape(13.dp))
             .background(AppColors.BgInput)
             .border(1.dp, borderColor.copy(alpha = if (focused || error) 0.9f else 0.38f), RoundedCornerShape(16.dp))
             .padding(horizontal = 18.dp)
@@ -473,9 +422,9 @@ private fun AuthPrimaryButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(54.dp)
             .clip(RoundedCornerShape(17.dp))
-            .background(if (enabled) AppColors.White else AppColors.White.copy(alpha = 0.55f))
+            .background(if (enabled) AppGradients.PrimaryButton else AppGradients.DisabledButton, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(testTag)
             .semantics { contentDescription = text },
@@ -483,14 +432,14 @@ private fun AuthPrimaryButton(
     ) {
         if (loading) {
             CircularProgressIndicator(
-                color = AppColors.BgCanvas,
+                color = AppColors.White,
                 modifier = Modifier.size(21.dp),
                 strokeWidth = 2.dp
             )
         } else {
             Text(
                 text = text,
-                color = AppColors.BgCanvas,
+                color = AppColors.White,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -503,13 +452,14 @@ private fun AuthGoogleButton(
     isRu: Boolean,
     loading: Boolean,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .clip(RoundedCornerShape(17.dp))
+            .height(52.dp)
+            .clip(RoundedCornerShape(13.dp))
             .background(AppColors.BgSurface)
             .border(1.dp, AppColors.BorderDefault, RoundedCornerShape(17.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -529,7 +479,7 @@ private fun AuthGoogleButton(
                 Text(
                     "Google",
                     color = AppColors.TextPrimary,
-                    fontSize = 15.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium
                 )
             }

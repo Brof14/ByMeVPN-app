@@ -50,7 +50,8 @@ fun TelegramAuthButton(
     onSuccess: () -> Unit,
     enabled: Boolean = true,
     onAuthStateChanged: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -129,8 +130,8 @@ fun TelegramAuthButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(58.dp)
-            .clip(RoundedCornerShape(17.dp))
+            .height(if (compact) 52.dp else 58.dp)
+            .clip(RoundedCornerShape(if (compact) 13.dp else 17.dp))
             .background(AppColors.BgSurface)
             .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(17.dp))
             .clickable(enabled = enabled && !isStarting && session == null, role = Role.Button) {
@@ -169,7 +170,7 @@ fun TelegramAuthButton(
                 PaperPlaneIcon(color = AppColors.SkyBlue, size = 22.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = if (isRu) "Продолжить через Telegram" else "Continue with Telegram",
+                    text = if (compact) "Telegram" else if (isRu) "Продолжить через Telegram" else "Continue with Telegram",
                     color = AppColors.TextPrimary,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold
