@@ -3,6 +3,7 @@
 ## 0.0.25 — 2026-12-22
 
 - Fixed VPN startup checks: verify a successful SOCKS5 remote TCP connection instead of requiring a third-party TLS handshake and HTTP response.
+- Added bounded startup retries for the native SOCKS listener and initial least-latency observations.
 - Prevented incomplete or invalid secondary server configs from breaking the automatic least-latency pool.
 - Added native Xray SOCKS5 listener smoke coverage.
 

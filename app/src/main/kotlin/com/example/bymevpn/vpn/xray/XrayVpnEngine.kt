@@ -46,6 +46,8 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
 
     companion object {
         private const val TAG = "XrayVpnEngine"
+        private const val STARTUP_PROBE_ATTEMPTS = 3
+        private const val STARTUP_PROBE_RETRY_DELAY_MS = 750L
         private val connectivityProbeExecutor = Executors.newFixedThreadPool(
             ConnectivityProbePolicy.targets.size
         ) { runnable ->
@@ -207,7 +209,7 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
             startupStage = "probe"
             // A running core only means that the local listeners started. Verify a real
             // HTTPS request through its SOCKS inbound before reporting a VPN connection.
-            if (!probeAnyProxyTarget()) {
+            if (!probeStartupConnection()) {
                 val message = if (com.example.bymevpn.data.LocaleManager.isRussian(context))
                     "Не удалось проверить соединение через VPN. Попробуйте другой сервер."
                 else "Could not verify the VPN connection. Try another server."
@@ -241,6 +243,21 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
             }
             Result.failure(IllegalStateException(message))
         }
+    }
+
+    /**
+     * The native core may report isRunning just before the local SOCKS listener is ready.
+     * The least-ping balancer also needs a short window to complete its initial observations.
+     * Retry only during startup; regular health checks remain single-pass.
+     */
+    private suspend fun probeStartupConnection(): Boolean {
+        for (attempt in 0 until STARTUP_PROBE_ATTEMPTS) {
+            if (probeAnyProxyTarget()) return true
+            if (attempt < STARTUP_PROBE_ATTEMPTS - 1) {
+                delay(STARTUP_PROBE_RETRY_DELAY_MS)
+            }
+        }
+        return false
     }
 
     /**
@@ -286,7 +303,7 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
     private fun probeProxy(host: String, socket: Socket): Boolean {
         return try {
             socket.connect(InetSocketAddress("127.0.0.1", XrayConfigGenerator.SOCKS_LOCAL_PORT), 1_500)
-            socket.soTimeout = 6_000
+            socket.soTimeout = 4_500
             val input = socket.getInputStream()
             val output = socket.getOutputStream()
 
