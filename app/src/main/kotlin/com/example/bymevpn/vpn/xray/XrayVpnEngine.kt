@@ -30,8 +30,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
-import javax.net.ssl.SSLSocket
-import javax.net.ssl.SSLSocketFactory
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
@@ -48,6 +46,8 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
 
     companion object {
         private const val TAG = "XrayVpnEngine"
+        private const val STARTUP_PROBE_ATTEMPTS = 3
+        private const val STARTUP_PROBE_RETRY_DELAY_MS = 750L
         private val connectivityProbeExecutor = Executors.newFixedThreadPool(
             ConnectivityProbePolicy.targets.size
         ) { runnable ->
@@ -209,7 +209,7 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
             startupStage = "probe"
             // A running core only means that the local listeners started. Verify a real
             // HTTPS request through its SOCKS inbound before reporting a VPN connection.
-            if (!probeAnyProxyTarget()) {
+            if (!probeStartupConnection()) {
                 val message = if (com.example.bymevpn.data.LocaleManager.isRussian(context))
                     "Не удалось проверить соединение через VPN. Попробуйте другой сервер."
                 else "Could not verify the VPN connection. Try another server."
@@ -238,17 +238,32 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
                     "Не удалось запустить движок Xray или открыть TUN FD."
                 else "Could not start Xray core or open the TUN file descriptor."
                 else -> if (isRu)
-                    "Xray запущен, но проверка соединения через прокси не прошла. Возможны недоступность узла или ошибка TLS/Reality."
-                else "Xray started, but the proxy connectivity check failed. The node or TLS/Reality may be unavailable."
+                    "Xray запущен, но узел не смог открыть исходящее TCP-соединение. Попробуйте другой сервер."
+                else "Xray started, but the node could not open an outbound TCP connection. Try another server."
             }
             Result.failure(IllegalStateException(message))
         }
     }
 
     /**
-     * Test independent destinations concurrently. The first successful HTTPS probe
-     * is enough to confirm the tunnel; a slow or filtered first destination must not
-     * serialize the checks for every other destination.
+     * The native core may report isRunning just before the local SOCKS listener is ready.
+     * The least-ping balancer also needs a short window to complete its initial observations.
+     * Retry only during startup; regular health checks remain single-pass.
+     */
+    private suspend fun probeStartupConnection(): Boolean {
+        for (attempt in 0 until STARTUP_PROBE_ATTEMPTS) {
+            if (probeAnyProxyTarget()) return true
+            if (attempt < STARTUP_PROBE_ATTEMPTS - 1) {
+                delay(STARTUP_PROBE_RETRY_DELAY_MS)
+            }
+        }
+        return false
+    }
+
+    /**
+     * Probe independent destinations concurrently. A successful SOCKS CONNECT response
+     * confirms that Xray accepted and opened the requested remote TCP connection.
+     * Do not make startup depend on a remote site's TLS certificate or HTTP response.
      */
     private fun probeAnyProxyTarget(): Boolean {
         val activeSockets = ConcurrentHashMap.newKeySet<Socket>()
@@ -287,37 +302,27 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
 
     private fun probeProxy(host: String, socket: Socket): Boolean {
         return try {
-            socket.connect(InetSocketAddress("127.0.0.1", XrayConfigGenerator.SOCKS_LOCAL_PORT), 4000)
-            socket.soTimeout = 6000
+            socket.connect(InetSocketAddress("127.0.0.1", XrayConfigGenerator.SOCKS_LOCAL_PORT), 1_500)
+            socket.soTimeout = 4_500
             val input = socket.getInputStream()
             val output = socket.getOutputStream()
+
+            // SOCKS5 no-authentication negotiation.
             output.write(byteArrayOf(5, 1, 0))
             output.flush()
-            check(input.read() == 5 && input.read() == 0)
+            check(input.read() == 5 && input.read() == 0) { "SOCKS5 authentication negotiation failed" }
+
+            // Ask Xray to open a real remote TCP connection. REP=0 is the relevant
+            // signal; completing TLS/HTTP here creates avoidable false negatives.
             val hostBytes = host.toByteArray(Charsets.US_ASCII)
             output.write(byteArrayOf(5, 1, 0, 3, hostBytes.size.toByte()))
             output.write(hostBytes)
             output.write(byteArrayOf(1, 0xbb.toByte()))
             output.flush()
+
             val reply = ByteArray(4)
             java.io.DataInputStream(input).readFully(reply)
-            check(reply[0] == 5.toByte() && reply[1] == 0.toByte())
-            val addressLength = when (reply[3].toInt()) {
-                1 -> 4
-                3 -> input.read().also { check(it >= 0) }
-                4 -> 16
-                else -> error("Invalid SOCKS response")
-            }
-            java.io.DataInputStream(input).readFully(ByteArray(addressLength + 2))
-            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-            (factory.createSocket(socket, host, 443, true) as SSLSocket).use { tls ->
-                tls.soTimeout = 6000
-                tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-                tls.startHandshake()
-                tls.outputStream.write("HEAD / HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
-                tls.outputStream.flush()
-                tls.inputStream.bufferedReader(Charsets.US_ASCII).readLine()?.startsWith("HTTP/") == true
-            }
+            reply[0] == 5.toByte() && reply[1] == 0.toByte()
         } catch (e: Exception) {
             // Class only: exceptions can include addresses, tokens or raw config.
             if (!socket.isClosed && !Thread.currentThread().isInterrupted) {

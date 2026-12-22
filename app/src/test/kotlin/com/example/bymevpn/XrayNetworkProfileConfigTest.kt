@@ -23,6 +23,16 @@ class XrayNetworkProfileConfigTest {
     )
 
     @Test
+    fun invalidSecondarySessionsAreRejectedBeforeEnteringTheBalancer() {
+        val valid = config("tcp")
+        assertTrue(XrayConfigGenerator.isSessionConfigValid(valid))
+        assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(server = " ")))
+        assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(port = 0)))
+        assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(uuid = "")))
+        assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(publicKey = "")))
+    }
+
+    @Test
     fun onlyTunInboundUsesRouteOnlySniffing() {
         val inbounds = XrayConfigGenerator.generateJson(config("tcp")).getJSONArray("inbounds")
         assertEquals(3, inbounds.length())

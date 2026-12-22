@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.25 — 2026-12-22
+
+- Fixed VPN startup checks: verify a successful SOCKS5 remote TCP connection instead of requiring a third-party TLS handshake and HTTP response.
+- Added bounded startup retries for the native SOCKS listener and initial least-latency observations.
+- Prevented incomplete or invalid secondary server configs from breaking the automatic least-latency pool.
+- Added native Xray SOCKS5 listener smoke coverage.
+
 ## 0.0.24 — 2026-12-20
 
 - Rebuilt the authentication screen to match the supplied ByMeVPN reference: holiday lights, the shield with a Santa hat, a compact wordmark, side-by-side Google and Telegram buttons, email input and cyan-to-green primary action.

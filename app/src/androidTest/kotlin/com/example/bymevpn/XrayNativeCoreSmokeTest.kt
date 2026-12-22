@@ -9,11 +9,14 @@ import libv2ray.CoreCallbackHandler
 import libv2ray.Libv2ray
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.security.MessageDigest
 
 /** Real Android/JNI initialization smoke test; does not prove remote VPN connectivity. */
@@ -86,10 +89,15 @@ class XrayNativeCoreSmokeTest {
                 candidateConfigs = candidates,
                 useLeastPingBalancer = candidates.size > 1
             )
-            // Start the actual bundled core without binding Android's TUN or local
-            // SOCKS/HTTP ports. This validates native JSON/schema initialization,
-            // not live VPN egress, live failover or DNS leak behaviour.
-            generated.put("inbounds", JSONArray())
+            // Keep the real loopback SOCKS/HTTP listeners, but remove the Android TUN
+            // inbound so the smoke test does not claim to validate a system VPN route.
+            val originalInbounds = generated.getJSONArray("inbounds")
+            val localInbounds = JSONArray()
+            for (index in 0 until originalInbounds.length()) {
+                val inbound = originalInbounds.getJSONObject(index)
+                if (inbound.optString("tag") != "tun") localInbounds.put(inbound)
+            }
+            generated.put("inbounds", localInbounds)
             JSONObject(generated.toString())
 
             val callback = object : CoreCallbackHandler {
@@ -101,8 +109,18 @@ class XrayNativeCoreSmokeTest {
             try {
                 controller.startLoop(generated.toString(), 0)
                 assertTrue("Xray core did not start for $name", controller.isRunning)
+
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress("127.0.0.1", XrayConfigGenerator.SOCKS_LOCAL_PORT), 1_000)
+                    socket.soTimeout = 2_500
+                    socket.getOutputStream().write(byteArrayOf(5, 1, 0))
+                    socket.getOutputStream().flush()
+                    assertEquals("SOCKS5 version for $name", 5, socket.getInputStream().read())
+                    assertEquals("SOCKS5 no-auth method for $name", 0, socket.getInputStream().read())
+                }
             } finally {
                 if (controller.isRunning) controller.stopLoop()
+                Thread.sleep(100)
             }
         }
     }
