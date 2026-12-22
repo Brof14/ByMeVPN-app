@@ -15,6 +15,13 @@ The GitHub Actions Android checks workflow also runs Android emulator UI smoke t
 
 Use a test mailbox and the deployed backend. Confirm that the API accepts a valid address, a message arrives from the configured verified sender, the code verifies once, an expired/used code is rejected and resend cooldown/rate limiting behaves as expected. Do not place one-time codes, real addresses or SMTP credentials into test logs.
 
+## VPN runtime smoke test
+
+The native Xray instrumentation test starts the bundled core with its loopback SOCKS/HTTP
+inbounds and verifies the SOCKS5 no-auth handshake. It deliberately omits Android's TUN
+inbound, so it validates the native listener and startup configuration, not remote egress,
+the system VPN route or DNS leak behaviour.
+
 ## VPN physical-device checks
 
 A real device and a controlled endpoint are required to establish:

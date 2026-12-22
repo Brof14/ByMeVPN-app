@@ -14,6 +14,18 @@ object XrayConfigGenerator {
     const val HTTP_LOCAL_PORT = 10809
 
     /**
+     * Checks a session with the production generator before it is added to an automatic
+     * outbound pool. One incomplete secondary node must not invalidate the primary node.
+     */
+    fun isSessionConfigValid(config: VpnSessionConfig): Boolean = runCatching {
+        generateJson(
+            config = config,
+            candidateConfigs = listOf(config),
+            useLeastPingBalancer = false
+        )
+    }.isSuccess
+
+    /**
      * Generates a complete, valid Xray JSON client config object from VpnSessionConfig.
      */
     fun generateJson(
@@ -304,6 +316,11 @@ object XrayConfigGenerator {
                         }
                         put("tlsSettings", tlsSettings)
                     }
+
+                    // Reduce TCP connection setup latency when the Android kernel and
+                    // remote endpoint support TCP Fast Open. Unsupported kernels safely
+                    // fall back to the regular TCP handshake.
+                    put("sockopt", JSONObject().put("tcpFastOpen", true))
                 }
 
                 put("streamSettings", streamSettings)

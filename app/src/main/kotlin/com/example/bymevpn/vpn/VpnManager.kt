@@ -15,6 +15,7 @@ import com.example.bymevpn.data.settings.SettingsRepository
 import com.example.bymevpn.data.storage.SecureTokenStorage
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.data.subscription.ProfileApiRoutingPolicy
+import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import com.example.bymevpn.vpn.xray.XrayVpnEngine
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -334,7 +335,10 @@ class VpnManager private constructor(private val context: Context) {
 
         val primaryKey = configIdentity(primaryConfig)
         val pool = resolved.mapNotNull { (node, candidate) ->
-            candidate?.takeIf { configSupportsProfile(it, mode, node.network) }
+            candidate?.takeIf {
+                configSupportsProfile(it, mode, node.network) &&
+                    XrayConfigGenerator.isSessionConfigValid(it)
+            }
         }
             .distinctBy(::configIdentity)
             .filterNot { configIdentity(it) == primaryKey }
