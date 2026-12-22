@@ -4,7 +4,6 @@
 
 - Fixed VPN startup checks: verify a successful SOCKS5 remote TCP connection instead of requiring a third-party TLS handshake and HTTP response.
 - Prevented incomplete or invalid secondary server configs from breaking the automatic least-latency pool.
-- Enabled TCP Fast Open for VLESS transports where the device kernel and remote endpoint support it.
 - Added native Xray SOCKS5 listener smoke coverage.
 
 ## 0.0.24 — 2026-12-20

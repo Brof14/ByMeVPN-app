@@ -317,10 +317,6 @@ object XrayConfigGenerator {
                         put("tlsSettings", tlsSettings)
                     }
 
-                    // Reduce TCP connection setup latency when the Android kernel and
-                    // remote endpoint support TCP Fast Open. Unsupported kernels safely
-                    // fall back to the regular TCP handshake.
-                    put("sockopt", JSONObject().put("tcpFastOpen", true))
                 }
 
                 put("streamSettings", streamSettings)

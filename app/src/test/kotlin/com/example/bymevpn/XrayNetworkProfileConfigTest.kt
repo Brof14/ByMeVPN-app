@@ -23,19 +23,13 @@ class XrayNetworkProfileConfigTest {
     )
 
     @Test
-    fun vlessSessionsEnableTcpFastOpenAndInvalidSecondarySessionsAreRejected() {
+    fun invalidSecondarySessionsAreRejectedBeforeEnteringTheBalancer() {
         val valid = config("tcp")
         assertTrue(XrayConfigGenerator.isSessionConfigValid(valid))
         assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(server = " ")))
         assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(port = 0)))
         assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(uuid = "")))
         assertFalse(XrayConfigGenerator.isSessionConfigValid(valid.copy(publicKey = "")))
-
-        val streamSettings = XrayConfigGenerator.generateJson(valid)
-            .getJSONArray("outbounds")
-            .getJSONObject(0)
-            .getJSONObject("streamSettings")
-        assertTrue(streamSettings.getJSONObject("sockopt").getBoolean("tcpFastOpen"))
     }
 
     @Test
