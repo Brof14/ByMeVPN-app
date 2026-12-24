@@ -26,7 +26,6 @@ data class AppSettings(
     val language: String = "system", // ru | en | system
     val showSpeedInNotification: Boolean = true,
     val connectionNotifications: Boolean = true,
-    val subscriptionReminders: Boolean = true,
     val dnsMode: String = "cloudflare", // cloudflare | adguard | google
     val adBlockingEnabled: Boolean = true
 )
@@ -46,7 +45,6 @@ class SettingsRepository(private val context: Context) {
         private val KEY_LANGUAGE = stringPreferencesKey("language")
         private val KEY_SHOW_SPEED = booleanPreferencesKey("show_speed")
         private val KEY_NOTIF_ENABLED = booleanPreferencesKey("notif_enabled")
-        private val KEY_SUBSCRIPTION_REMINDERS = booleanPreferencesKey("subscription_reminders")
         private val KEY_DNS_MODE = stringPreferencesKey("dns_mode")
         private val KEY_AD_BLOCKING = booleanPreferencesKey("ad_blocking_enabled")
 
@@ -72,7 +70,6 @@ class SettingsRepository(private val context: Context) {
             language = prefs[KEY_LANGUAGE] ?: "system",
             showSpeedInNotification = prefs[KEY_SHOW_SPEED] ?: true,
             connectionNotifications = prefs[KEY_NOTIF_ENABLED] ?: true,
-            subscriptionReminders = prefs[KEY_SUBSCRIPTION_REMINDERS] ?: true,
             dnsMode = prefs[KEY_DNS_MODE] ?: "cloudflare",
             adBlockingEnabled = prefs[KEY_AD_BLOCKING] ?: true
         )
@@ -120,10 +117,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateNotifications(enabled: Boolean) {
         context.dataStore.edit { it[KEY_NOTIF_ENABLED] = enabled }
-    }
-
-    suspend fun updateSubscriptionReminders(enabled: Boolean) {
-        context.dataStore.edit { it[KEY_SUBSCRIPTION_REMINDERS] = enabled }
     }
 
     val bypassRussianSites: Flow<Boolean> = settingsFlow.map { it.bypassRussianTraffic }
