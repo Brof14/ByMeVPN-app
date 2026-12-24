@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.data.api.ServerNode
 import com.example.bymevpn.theme.AppColors
-import com.example.bymevpn.theme.AppGradients
 import com.example.bymevpn.vpn.VpnProfileMode
 import kotlinx.coroutines.launch
 
@@ -203,8 +202,8 @@ fun ServerSelectionSheet(
                 VpnProfileMode.values().forEach { mode ->
                     val modeSelected = isAutoSelected && selectedProfileMode == mode
                     val title = when (mode) {
-                        VpnProfileMode.FASTEST -> if (isRu) "🇪🇺 Авто · Самый быстрый" else "🇪🇺 Auto · Fastest"
-                        VpnProfileMode.MOBILE -> if (isRu) "🇪🇺 Авто · Мобильный интернет" else "🇪🇺 Auto · Mobile Internet"
+                        VpnProfileMode.FASTEST -> if (isRu) "Авто · Самый быстрый" else "Auto · Fastest"
+                        VpnProfileMode.MOBILE -> if (isRu) "Авто · Мобильный интернет" else "Auto · Mobile Internet"
                     }
                     val description = when (mode) {
                         VpnProfileMode.FASTEST -> selectedServer?.let { server ->
@@ -227,10 +226,10 @@ fun ServerSelectionSheet(
                             .fillMaxWidth()
                             .height(68.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(AppGradients.ActivePlanCard)
+                            .background(AppColors.BgSurface)
                             .border(
                                 width = if (modeSelected) 1.5.dp else 1.dp,
-                                color = if (modeSelected) AppColors.BrandMint else AppColors.BorderAccent,
+                                color = if (modeSelected) AppColors.BrandMint else AppColors.BorderDefault,
                                 shape = RoundedCornerShape(16.dp)
                             )
                             .selectable(selected = modeSelected, role = Role.RadioButton) {
@@ -244,16 +243,17 @@ fun ServerSelectionSheet(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AppColors.BgSurfaceElevated)
-                                .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(12.dp)),
+                                .size(21.dp)
+                                .clip(CircleShape)
+                                .background(if (modeSelected) AppColors.BrandMint else Color.Transparent)
+                                .border(
+                                    1.2.dp,
+                                    if (modeSelected) AppColors.BrandMint else AppColors.TextMuted,
+                                    CircleShape
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            SparkleStarIcon(
-                                color = if (modeSelected) AppColors.BrandMintBright else AppColors.SkyBlue,
-                                size = 19.dp
-                            )
+                            if (modeSelected) CheckmarkIcon(color = AppColors.BrandMintDark, size = 13.dp)
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
@@ -331,12 +331,10 @@ fun ServerSelectionSheet(
                 items(servers, key = { it.id }) { server ->
                     val isSelected = !isAutoSelected && selectedServer?.id == server.id
 
-                    WinterGarlandFrame(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(6.dp)
-                                .height(72.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(72.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (isSelected) AppColors.BgSurfaceElevated else AppColors.BgSurface)
                             .border(
@@ -460,7 +458,6 @@ fun ServerSelectionSheet(
                             }
                         }
                     }
-                    }
                 }
             }
 
@@ -474,7 +471,6 @@ fun ServerSelectionSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            WinterSnowfall(modifier = Modifier.matchParentSize())
         }
     }
 }

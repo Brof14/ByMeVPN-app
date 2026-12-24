@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -32,22 +31,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.bymevpn.components.BottomNavTab
 import com.example.bymevpn.components.ByMeBottomNav
 import com.example.bymevpn.components.ByMeCardGroup
 import com.example.bymevpn.components.ByMeSettingRow
 import com.example.bymevpn.components.ByMeToggle
 import com.example.bymevpn.components.ByMeTopBar
-import com.example.bymevpn.components.CheckmarkIcon
 import com.example.bymevpn.components.ChevronRightIcon
-import com.example.bymevpn.components.GlobeIcon
 import com.example.bymevpn.components.LockIcon
 import com.example.bymevpn.components.ShieldSecurityIcon
 import com.example.bymevpn.components.SmartphoneIcon
@@ -58,38 +52,6 @@ import com.example.bymevpn.data.settings.AppSettings
 import com.example.bymevpn.data.settings.SettingsRepository
 import com.example.bymevpn.theme.AppColors
 import kotlinx.coroutines.launch
-
-private data class DnsOption(
-    val id: String,
-    val nameRu: String,
-    val nameEn: String,
-    val descRu: String,
-    val descEn: String
-)
-
-private val DNS_OPTIONS = listOf(
-    DnsOption(
-        id = "cloudflare",
-        nameRu = "Cloudflare (1.1.1.1)",
-        nameEn = "Cloudflare (1.1.1.1)",
-        descRu = "Быстрый, приватный, по умолчанию",
-        descEn = "Fast, privacy-focused, default"
-    ),
-    DnsOption(
-        id = "adguard",
-        nameRu = "AdGuard DNS",
-        nameEn = "AdGuard DNS",
-        descRu = "Блокирует рекламу и фишинговые сайты",
-        descEn = "Blocks ads and malicious trackers"
-    ),
-    DnsOption(
-        id = "google",
-        nameRu = "Google (8.8.8.8)",
-        nameEn = "Google (8.8.8.8)",
-        descRu = "Высокая глобальная стабильность",
-        descEn = "High global availability"
-    )
-)
 
 @Composable
 fun AdvancedSettingsScreen(
@@ -108,94 +70,6 @@ fun AdvancedSettingsScreen(
     val isRu = LocaleManager.isRussian(language = language)
     val scope = rememberCoroutineScope()
     val haptics = rememberByMeHaptics()
-
-    var showDnsDialog by remember { mutableStateOf(false) }
-
-    if (showDnsDialog) {
-        Dialog(
-            onDismissRequest = { showDnsDialog = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(0.92f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(AppColors.BgSurface)
-                    .border(1.dp, AppColors.BorderDefault, RoundedCornerShape(24.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = if (isRu) "DNS-сервер" else "DNS Provider",
-                    color = AppColors.TextPrimary,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (isRu) "Выберите DNS для разрешения доменных имён внутри туннеля."
-                    else "Choose which DNS resolver to use inside the VPN tunnel.",
-                    color = AppColors.TextSecondary,
-                    fontSize = 13.sp
-                )
-
-                DNS_OPTIONS.forEach { option ->
-                    val selected = settings.dnsMode == option.id
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(if (selected) AppColors.BgSurfaceElevated else AppColors.BgInput)
-                            .border(
-                                1.dp,
-                                if (selected) AppColors.BrandMint else AppColors.BorderDefault,
-                                RoundedCornerShape(15.dp)
-                            )
-                            .clickable {
-                                haptics.selection()
-                                scope.launch {
-                                    settingsRepo.updateDnsMode(option.id)
-                                    showDnsDialog = false
-                                }
-                                Toast.makeText(
-                                    context,
-                                    if (isRu) "DNS применится при следующем подключении" else "DNS applied on next connection",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) AppColors.BrandMint else Color.Transparent)
-                                .border(1.5.dp, if (selected) AppColors.BrandMint else AppColors.TextMuted, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (selected) {
-                                CheckmarkIcon(color = AppColors.BrandMintDark, size = 14.dp)
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isRu) option.nameRu else option.nameEn,
-                                color = AppColors.TextPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = if (isRu) option.descRu else option.descEn,
-                                color = AppColors.TextSecondary,
-                                fontSize = 11.5.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     Box(
         modifier = modifier
@@ -226,18 +100,6 @@ fun AdvancedSettingsScreen(
                 )
 
                 ByMeCardGroup {
-                    val currentDns = DNS_OPTIONS.find { it.id == settings.dnsMode }
-                    ByMeSettingRow(
-                        title = if (isRu) "DNS-сервер" else "DNS Provider",
-                        subtitle = if (isRu) currentDns?.nameRu ?: settings.dnsMode else currentDns?.nameEn ?: settings.dnsMode,
-                        icon = { GlobeIcon(color = AppColors.SkyBlue, size = 20.dp) },
-                        trailing = { ChevronRightIcon(color = AppColors.TextMuted, size = 18.dp) },
-                        onClick = {
-                            haptics.tap()
-                            showDnsDialog = true
-                        },
-                        showBottomDivider = true
-                    )
                     ByMeSettingRow(
                         title = if (isRu) "Блокировка рекламы" else "Ad blocking",
                         subtitle = if (isRu)
@@ -316,24 +178,6 @@ fun AdvancedSettingsScreen(
                                 onCheckedChange = { checked ->
                                     haptics.selection()
                                     scope.launch { settingsRepo.updateNotifications(checked) }
-                                }
-                            )
-                        },
-                        showBottomDivider = false
-                    )
-                    ByMeSettingRow(
-                        title = if (isRu) "Напоминания о подписке" else "Subscription reminders",
-                        subtitle = if (isRu)
-                            "Одно тихое уведомление за сутки, если автопродление выключено. Нужно разрешение Android."
-                        else
-                            "One quiet reminder 24 hours before expiry when auto-renew is off. Android notification permission required.",
-                        icon = { SmartphoneIcon(color = AppColors.SkyBlue, size = 20.dp) },
-                        trailing = {
-                            ByMeToggle(
-                                checked = settings.subscriptionReminders,
-                                onCheckedChange = { checked ->
-                                    haptics.selection()
-                                    scope.launch { settingsRepo.updateSubscriptionReminders(checked) }
                                 }
                             )
                         },

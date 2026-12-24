@@ -562,35 +562,43 @@ class VpnManager private constructor(private val context: Context) {
     fun setServers(servers: List<ServerNode>) {
         // Server refreshes recreate ServerNode objects. Rehydrate their recent
         // measurements locally so a refresh/connect cannot erase the ping UI.
-        val sorted = servers.map { node ->
+        val cachedNodes = storage.getServerNodes()
+        val sourceNodes = if (cachedNodes.size > servers.size) cachedNodes else servers
+        val sorted = sourceNodes.map { node ->
             cachedPing(node.nodeCode)?.let { node.copy(pingMs = it) } ?: node
         }
         _availableServers.value = sorted
         val savedCode = storage.getSelectedServerCode()
-        val preferred = if (!automaticSelection && !savedCode.isNullOrBlank()) {
+        val manualSelection = !automaticSelection
+        val preferred = if (manualSelection && !savedCode.isNullOrBlank()) {
             sorted.firstOrNull { it.nodeCode == savedCode }
         } else null
-        if (!automaticSelection && preferred == null && !savedCode.isNullOrBlank()) {
-            automaticSelection = true
-            _isAutomaticServerSelected.value = true
-            storage.setAutomaticServerSelectionEnabled(true)
-            storage.saveSelectedServerCode(null)
-        }
         val defaultCandidates = profileCandidates(sorted)
-        val defaultServer = preferred ?: PingSelectionPolicy.pickBestServer(defaultCandidates) ?: sorted.firstOrNull()
-        val currentCode = _currentServer.value?.nodeCode
+        val defaultServer = when {
+            manualSelection && !savedCode.isNullOrBlank() -> preferred
+            else -> preferred ?: PingSelectionPolicy.pickBestServer(defaultCandidates) ?: sorted.firstOrNull()
+        }
+        val previousServer = _currentServer.value
+        val currentCode = if (manualSelection) {
+            savedCode ?: previousServer?.nodeCode
+        } else {
+            previousServer?.nodeCode
+        }
         val tunnelInTransitionOrActive = _state.value in setOf(
             VpnConnectionState.CONNECTING,
             VpnConnectionState.CONNECTED,
             VpnConnectionState.DISCONNECTING
         )
-        _currentServer.value = PingSelectionPolicy.chooseCurrentServer(
+        val resolvedServer = PingSelectionPolicy.chooseCurrentServer(
             servers = sorted,
             currentCode = currentCode,
             defaultServer = defaultServer,
             automaticSelection = automaticSelection,
             tunnelActive = tunnelInTransitionOrActive
-        ) ?: defaultServer
+        )
+        _currentServer.value = resolvedServer ?: previousServer?.takeIf {
+            manualSelection && tunnelInTransitionOrActive && it.nodeCode == currentCode
+        }
 
         // Probe in the background without blocking the UI. Keep this job alive when
         // a connection starts so the connection flow can consume the best measurements
@@ -788,11 +796,31 @@ class VpnManager private constructor(private val context: Context) {
     }
 
     fun selectServer(server: ServerNode) {
+        val previousMode = _selectedProfileMode.value
+        val previousServerCode = _currentServer.value?.nodeCode
+        val shouldRebuildSameNode = previousMode != VpnProfileMode.FASTEST &&
+            previousServerCode == server.nodeCode &&
+            _state.value in setOf(VpnConnectionState.CONNECTED, VpnConnectionState.CONNECTING)
+
         automaticSelection = false
         _isAutomaticServerSelected.value = false
         storage.setAutomaticServerSelectionEnabled(false)
         storage.saveSelectedServerCode(server.nodeCode)
+
+        // Manual choices are TCP/Reality nodes. Do not retain the mobile XHTTP
+        // profile, which disables QUIC and is not applicable to these nodes.
+        _selectedProfileMode.value = VpnProfileMode.FASTEST
+        profileModePrefs.edit().putString("selected_mode", VpnProfileMode.FASTEST.storageId).apply()
+
         applyServerSelection(server)
+        if (shouldRebuildSameNode) {
+            switchJob?.cancel()
+            switchJob = scope.launch {
+                disconnectInternal()
+                disconnectJob?.join()
+                if (_currentServer.value?.nodeCode == server.nodeCode) connect()
+            }
+        }
     }
 
     private fun applyServerSelection(server: ServerNode) {
@@ -915,23 +943,46 @@ class VpnManager private constructor(private val context: Context) {
                     }
                 }
 
-                // 2. Ensure server is selected
+                // 2. Resolve the saved manual node before considering any automatic fallback.
                 var targetServer = _currentServer.value
                 if (targetServer == null) {
                     val servers = loadServers().getOrThrow()
-                    val selectableServers = if (automaticSelection) profileCandidates(servers) else servers
-                    targetServer = selectableServers.firstOrNull()
-                        ?: throw IllegalStateException(
-                            if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
-                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
-                                    "Нет доступных XHTTP-узлов для мобильного режима"
-                                else "Нет доступных TCP Reality-узлов для автоматического режима"
-                            } else {
-                                if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
-                                    "No XHTTP nodes are available for Mobile Internet mode"
-                                else "No TCP Reality nodes are available for Fastest mode"
+                    val savedManualCode = storage.getSelectedServerCode().takeIf { !automaticSelection }
+                    if (!savedManualCode.isNullOrBlank()) {
+                        targetServer = servers.firstOrNull { it.nodeCode == savedManualCode }
+                            ?: storage.getServerNodes().firstOrNull { it.nodeCode == savedManualCode }
+
+                        // A cached /servers summary may contain only one node while the
+                        // panel subscription contains the full list. Force that full feed
+                        // once before reporting the selected node as unavailable.
+                        if (targetServer == null && !externalProfile) {
+                            val refreshed = apiClient.getServers(awaitSubscriptionRefresh = true)
+                            if (refreshed.isNotEmpty()) {
+                                setServers(refreshed)
+                                targetServer = refreshed.firstOrNull { it.nodeCode == savedManualCode }
                             }
+                        }
+                        targetServer ?: throw IllegalStateException(
+                            if (com.example.bymevpn.data.LocaleManager.isRussian(context))
+                                "Выбранный сервер временно недоступен. Выберите другой сервер или обновите список."
+                            else
+                                "The selected server is temporarily unavailable. Choose another server or refresh the list."
                         )
+                    } else {
+                        val selectableServers = if (automaticSelection) profileCandidates(servers) else servers
+                        targetServer = selectableServers.firstOrNull()
+                            ?: throw IllegalStateException(
+                                if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
+                                    if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                        "Нет доступных XHTTP-узлов для мобильного режима"
+                                    else "Нет доступных TCP Reality-узлов для автоматического режима"
+                                } else {
+                                    if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
+                                        "No XHTTP nodes are available for Mobile Internet mode"
+                                    else "No TCP Reality nodes are available for Fastest mode"
+                                }
+                            )
+                    }
                     _currentServer.value = targetServer
                 }
 
@@ -959,7 +1010,12 @@ class VpnManager private constructor(private val context: Context) {
                 coroutineContext.ensureActive()
                 if (latestServers.isNotEmpty()) {
                     val subUrlPresent = !storage.getSubscriptionUrl().isNullOrBlank()
-                    val existingOrSaved = _availableServers.value.ifEmpty { storage.getServerNodes() }
+                    val currentSnapshot = _availableServers.value
+                    val cachedSubscriptionNodes = storage.getServerNodes()
+                    val existingOrSaved = if (
+                        cachedSubscriptionNodes.isNotEmpty() &&
+                        cachedSubscriptionNodes.size > currentSnapshot.size
+                    ) cachedSubscriptionNodes else currentSnapshot.ifEmpty { cachedSubscriptionNodes }
                     val mergedServers = if (externalProfile) {
                         latestServers
                     } else {

@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -65,6 +66,21 @@ class PingSelectionPolicyTest {
         )
 
         assertEquals("fastest", selected?.nodeCode)
+    }
+
+    @Test
+    fun manualSelectionDoesNotFallBackWhenSavedNodeIsMissingFromPartialResponse() {
+        val summaryNode = node("api-summary", pingMs = 20)
+
+        val selected = PingSelectionPolicy.chooseCurrentServer(
+            servers = listOf(summaryNode),
+            currentCode = "selected-from-full-subscription",
+            defaultServer = summaryNode,
+            automaticSelection = false,
+            tunnelActive = false
+        )
+
+        assertNull(selected)
     }
 
     @Test

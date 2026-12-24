@@ -45,7 +45,13 @@ internal object PingSelectionPolicy {
         tunnelActive: Boolean
     ): ServerNode? {
         val current = servers.firstOrNull { it.nodeCode == currentCode }
-        return if (current != null && (!automaticSelection || tunnelActive)) current else defaultServer
+        return if (!automaticSelection) {
+            current ?: defaultServer.takeIf { currentCode.isNullOrBlank() }
+        } else if (current != null && tunnelActive) {
+            current
+        } else {
+            defaultServer
+        }
     }
 
     fun pickBestServer(
