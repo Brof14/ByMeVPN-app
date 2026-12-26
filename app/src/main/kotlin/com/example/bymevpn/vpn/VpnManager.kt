@@ -287,62 +287,35 @@ class VpnManager private constructor(private val context: Context) {
         externalProfile: Boolean
     ): List<VpnSessionConfig> {
         val mode = _selectedProfileMode.value
-        if (!automaticSelection || !configSupportsProfile(primaryConfig, mode, primaryNode.network)) return listOf(primaryConfig)
+        if (!automaticSelection || !configSupportsProfile(primaryConfig, mode, primaryNode.network)) {
+            return listOf(primaryConfig)
+        }
 
+        // Secondary outbounds are optional. Never call /vpn/session for them while
+        // the user is waiting for the primary tunnel to start: use only configurations
+        // already cached by prior server loading or latency checks.
         val candidates = profileCandidates(servers)
             .filterNot { it.nodeCode == primaryNode.nodeCode }
             .take(MAX_LEAST_PING_OUTBOUNDS - 1)
         if (candidates.isEmpty()) return listOf(primaryConfig)
 
-        val accountToken = storage.getAccessToken().orEmpty()
-        val accountId = storage.getCachedUser()?.id.orEmpty()
-        val semaphore = Semaphore(3)
-        val resolved = coroutineScope {
-            candidates.map { node ->
-                async {
-                    semaphore.withPermit {
-                        val existing = storage.getServerConfig(
-                            node.nodeCode,
-                            allowStaleImportedConfig = externalProfile
-                        )
-                        val candidateConfig = if (existing != null) {
-                            existing
-                        } else if (externalProfile || accountToken.isBlank()) {
-                            null
-                        } else {
-                            try {
-                                val fresh = apiClient.createVpnSession(node.nodeCode)
-                                val saved = storage.withCurrentAccount(accountToken) {
-                                    if (storage.getCachedUser()?.id != accountId) false
-                                    else {
-                                        storage.saveServerConfig(node.nodeCode, fresh)
-                                        true
-                                    }
-                                }
-                                fresh.takeIf { saved == true }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (error: Exception) {
-                                Log.w(TAG, "Skipping unavailable balancer candidate (" + error.javaClass.simpleName + ")")
-                                null
-                            }
-                        }
-                        node to candidateConfig
-                    }
+        val cachedPool = withContext(Dispatchers.IO) {
+            candidates.mapNotNull { node ->
+                storage.getServerConfig(
+                    node.nodeCode,
+                    allowStaleImportedConfig = externalProfile
+                )?.takeIf { candidate ->
+                    configSupportsProfile(candidate, mode, node.network) &&
+                        XrayConfigGenerator.isSessionConfigValid(candidate)
                 }
-            }.awaitAll()
+            }
         }
 
         val primaryKey = configIdentity(primaryConfig)
-        val pool = resolved.mapNotNull { (node, candidate) ->
-            candidate?.takeIf {
-                configSupportsProfile(it, mode, node.network) &&
-                    XrayConfigGenerator.isSessionConfigValid(it)
-            }
-        }
+        val secondary = cachedPool
             .distinctBy(::configIdentity)
             .filterNot { configIdentity(it) == primaryKey }
-        return listOf(primaryConfig) + pool
+        return (listOf(primaryConfig) + secondary).take(MAX_LEAST_PING_OUTBOUNDS)
     }
 
     private fun configIdentity(config: VpnSessionConfig): String =
@@ -600,15 +573,15 @@ class VpnManager private constructor(private val context: Context) {
             manualSelection && tunnelInTransitionOrActive && it.nodeCode == currentCode
         }
 
-        // Probe in the background without blocking the UI. Keep this job alive when
-        // a connection starts so the connection flow can consume the best measurements
-        // already available instead of cancelling the work and using the first node.
+        // Ping scans run only while idle. Cached and already completed measurements
+        // remain available to automatic selection, while a connection start is never
+        // delayed or slowed by unfinished background probes.
         if (sorted.isNotEmpty() && automaticSelection &&
-            _state.value !in setOf(VpnConnectionState.CONNECTED, VpnConnectionState.DISCONNECTING)
+            _state.value == VpnConnectionState.DISCONNECTED
         ) {
             automaticPingJob?.cancel()
             automaticPingJob = scope.launch {
-                val pings = refreshAllPings(allowWhileConnecting = true)
+                val pings = refreshAllPings()
                 if (automaticSelection && _state.value == VpnConnectionState.DISCONNECTED) {
                     val winner = PingSelectionPolicy.pickBestServer(profileCandidates(_availableServers.value), pings)
                     if (winner != null) applyServerSelection(winner)
@@ -875,6 +848,11 @@ class VpnManager private constructor(private val context: Context) {
         if (_state.value == VpnConnectionState.CONNECTING || _state.value == VpnConnectionState.CONNECTED || _state.value == VpnConnectionState.DISCONNECTING) {
             return
         }
+        // A user-requested tunnel start takes priority over background latency scans.
+        // Completed measurements remain cached; unfinished probes must not compete
+        // with Xray startup for CPU, sockets, or radio time.
+        automaticPingJob?.cancel()
+        automaticPingJob = null
         activeReconnectLoop = false
         reconnectJob?.cancel()
         reconnectJob = null
@@ -990,8 +968,25 @@ class VpnManager private constructor(private val context: Context) {
                 // Existing devices can use configurations returned directly by
                 // /servers; only a first-device bootstrap must wait for the feed
                 // fetch that registers its HWID with the panel.
+                val subscriptionSnapshot = subscriptionManager.subscriptionStatus.value
+                val cachedEndpoint = storage.getServerConfig(
+                    targetServer.nodeCode,
+                    allowStaleImportedConfig = externalProfile
+                )
+                val canUseCachedEndpoint = !externalProfile &&
+                    ConnectionCachePolicy.canUseCachedEndpoint(
+                        hasFreshEndpoint = cachedEndpoint != null,
+                        hasUsableSubscription = subscriptionSnapshot?.isUsable == true,
+                        requiresDeviceBootstrap = subscriptionSnapshot?.entitlementBootstrap == true
+                    )
                 val latestServers = if (!ProfileApiRoutingPolicy.useAccountApi(externalProfile)) {
                     storage.getServerNodes()
+                } else if (canUseCachedEndpoint) {
+                    // The cached endpoint is signed/validated and within its six-hour
+                    // cache window. Avoid a blocking /servers round-trip on every reconnect.
+                    // The normal server-list refresh on app launch keeps this cache current.
+                    Log.d(TAG, "Using fresh cached endpoint for fast VPN startup")
+                    emptyList()
                 } else try {
                     val needsPanelRegistration =
                         subscriptionManager.subscriptionStatus.value?.entitlementBootstrap == true
