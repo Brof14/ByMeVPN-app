@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.27 — 2026-12-26
+
+- Prewarm the native Xray runtime immediately after Android VPN permission is granted.
+- Reuse a fresh cached VPN endpoint for eligible reconnects instead of waiting for a redundant server-list request; preserve first-device entitlement bootstrap.
+- Keep optional secondary balancer endpoints off the connection critical path.
+- Run automatic latency probes only while disconnected and cancel them when the user starts connecting.
+- Separate email OTP connect and response timeouts to accommodate SMTP delivery without a long TCP connection timeout.
+
+
 ## 0.0.25 — 2026-12-22
 
 - Fixed VPN startup checks: verify a successful SOCKS5 remote TCP connection instead of requiring a third-party TLS handshake and HTTP response.
