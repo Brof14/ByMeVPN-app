@@ -91,6 +91,7 @@ import com.example.bymevpn.data.update.AppUpdateManager
 import com.example.bymevpn.theme.AppColors
 import com.example.bymevpn.theme.AppGradients
 import com.example.bymevpn.vpn.VpnConnectionState
+import com.example.bymevpn.vpn.ByMeVpnService
 import com.example.bymevpn.vpn.VpnManager
 import com.example.bymevpn.vpn.VpnProfileMode
 import com.example.bymevpn.vpn.xray.XrayVpnEngine
@@ -253,11 +254,18 @@ fun HomeScreen(
         scope.launch { vpnManager.loadServers() }
     }
 
+    fun startVpnAfterPermission() {
+        // Prewarm Xray while account and endpoint checks run; this work only starts
+        // after the user explicitly initiates a VPN connection.
+        ByMeVpnService.prepareForConnect(context)
+        VpnManager.startVpn(context)
+    }
+
     val vpnPrepareLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            VpnManager.startVpn(context)
+            startVpnAfterPermission()
         } else {
             Toast.makeText(
                 context,
@@ -272,7 +280,7 @@ fun HomeScreen(
         if (prepareIntent != null) {
             vpnPrepareLauncher.launch(prepareIntent)
         } else {
-            VpnManager.startVpn(context)
+            startVpnAfterPermission()
         }
     }
 
