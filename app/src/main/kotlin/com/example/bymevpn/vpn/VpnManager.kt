@@ -860,9 +860,8 @@ class VpnManager private constructor(private val context: Context) {
     }
 
     private fun connectInternal(fromReconnect: Boolean) {
-        // Do not cancel the in-flight latency probe here: it is the only source of
-        // fresh comparative measurements when the user connects immediately after
-        // the server list becomes available.
+        // Use the latest completed/cached measurements. A pending automatic scan has
+        // already been cancelled by connect() so it cannot delay native startup.
         connectionRequested = true
         _state.value = VpnConnectionState.CONNECTING
         if (!fromReconnect) _errorMessage.value = null
