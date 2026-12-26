@@ -38,8 +38,9 @@ class ByMeApiClient(private val context: Context) {
         private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private const val TAG = "ByMeApiClient"
         private const val TIMEOUT_MS = 15000
-        // The API waits for the transactional SMTP provider before acknowledging an OTP.
-        private const val EMAIL_AUTH_TIMEOUT_MS = 35000
+        // Connect quickly, but allow enough time for the backend's transactional SMTP send.
+        private const val EMAIL_AUTH_CONNECT_TIMEOUT_MS = 8_000
+        private const val EMAIL_AUTH_READ_TIMEOUT_MS = 60_000
         private const val PLAN_CATALOG_PREFS = "bymevpn_plan_catalog"
         private const val PLAN_CATALOG_DISPLAY_MAX_AGE_MS = 14L * 24 * 60 * 60 * 1000
         private const val PLAN_CATALOG_REFRESH_INTERVAL_MS = 24L * 60 * 60 * 1000
@@ -104,7 +105,7 @@ class ByMeApiClient(private val context: Context) {
             if (name.isNotBlank()) put("name", name.trim())
             put("install_id", storage.getInstallId(context))
         }
-        val json = request("POST", "/auth/email/request-code", body, requiresAuth = false, timeoutMs = EMAIL_AUTH_TIMEOUT_MS)
+        val json = request("POST", "/auth/email/request-code", body, requiresAuth = false, timeoutMs = EMAIL_AUTH_READ_TIMEOUT_MS, connectTimeoutMs = EMAIL_AUTH_CONNECT_TIMEOUT_MS)
         if (json.optString("status") != "accepted") {
             throw ApiError("INVALID_RESPONSE", "Email sign-in code was not accepted")
         }
@@ -127,7 +128,8 @@ class ByMeApiClient(private val context: Context) {
             "/auth/email/resend-code",
             JSONObject().put("email", email.trim().lowercase()),
             requiresAuth = false,
-            timeoutMs = EMAIL_AUTH_TIMEOUT_MS
+            timeoutMs = EMAIL_AUTH_READ_TIMEOUT_MS,
+            connectTimeoutMs = EMAIL_AUTH_CONNECT_TIMEOUT_MS
         )
         if (json.optString("status") != "accepted") {
             throw ApiError("INVALID_RESPONSE", "Email code resend was not accepted")
@@ -730,7 +732,8 @@ class ByMeApiClient(private val context: Context) {
         authTokenOverride: String? = null,
         confirmAccountDeletion: Boolean = false,
         expectedSessionId: String? = null,
-        timeoutMs: Int = TIMEOUT_MS
+        timeoutMs: Int = TIMEOUT_MS,
+        connectTimeoutMs: Int = timeoutMs
     ): JSONObject = withContext(Dispatchers.IO) {
         val fullUrl = "${ApiConfig.BASE_URL}$endpoint"
         if (!URL(fullUrl).protocol.equals("https", ignoreCase = true)) {
@@ -748,7 +751,7 @@ class ByMeApiClient(private val context: Context) {
         val connection = try {
             (URL(fullUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
-                connectTimeout = timeoutMs
+                connectTimeout = connectTimeoutMs
                 readTimeout = timeoutMs
                 doInput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
@@ -833,7 +836,7 @@ class ByMeApiClient(private val context: Context) {
             if (refreshSuccess) {
                 return@withContext request(method, endpoint, body, requiresAuth, isRetry = true,
                     confirmAccountDeletion = confirmAccountDeletion, expectedSessionId = sessionAtRequest,
-                    timeoutMs = timeoutMs)
+                    timeoutMs = timeoutMs, connectTimeoutMs = connectTimeoutMs)
             } else {
                 if (storage.getAccessToken() == tokenAtRequest) storage.clearExpiredAccountSession()
                 throw ApiError("UNAUTHORIZED", "Session expired. Please log in again.")
