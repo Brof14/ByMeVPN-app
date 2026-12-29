@@ -260,7 +260,10 @@ val downloadXrayRoutingAssets = tasks.register("downloadXrayRoutingAssets") {
 
 // Asset merge tasks must package the pinned databases into every Android variant.
 tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("Assets")) {
+    val consumesRoutingAssets =
+        (name.startsWith("merge") && name.endsWith("Assets")) ||
+            name.endsWith("LintVitalReportModel")
+    if (consumesRoutingAssets) {
         dependsOn(downloadXrayRoutingAssets)
     }
 }
