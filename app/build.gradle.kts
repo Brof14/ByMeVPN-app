@@ -262,7 +262,7 @@ val downloadXrayRoutingAssets = tasks.register("downloadXrayRoutingAssets") {
 tasks.configureEach {
     val consumesRoutingAssets =
         (name.startsWith("merge") && name.endsWith("Assets")) ||
-            name.endsWith("LintVitalReportModel")
+            name.contains("LintVital", ignoreCase = true)
     if (consumesRoutingAssets) {
         dependsOn(downloadXrayRoutingAssets)
     }
