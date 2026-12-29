@@ -13,6 +13,25 @@ object XrayConfigGenerator {
     const val SOCKS_LOCAL_PORT = 10808
     const val HTTP_LOCAL_PORT = 10809
 
+    // Country-code domains are direct even when a service is missing from GeoSite.
+    // Financial hosts on global TLDs cover common Russian banking/API endpoints.
+    private val russianDirectDomainMatchers = listOf(
+        "geosite:category-ru",
+        "domain:ru",
+        "domain:xn--p1ai",
+        "domain:su",
+        "domain:moscow",
+        "domain:xn--80adxhks",
+        "domain:xn--p1acf",
+        "domain:sberbank.com",
+        "domain:tinkoff.com",
+        "domain:tbank.tech",
+        "domain:vtb.com",
+        "domain:alfabank.com",
+        "domain:moex.com",
+        "domain:spbexchange.com"
+    )
+
     /**
      * Checks a session with the production generator before it is added to an automatic
      * outbound pool. One incomplete secondary node must not invalidate the primary node.
@@ -30,7 +49,7 @@ object XrayConfigGenerator {
      */
     fun generateJson(
         config: VpnSessionConfig,
-        bypassRussianTraffic: Boolean = false,
+        bypassRussianTraffic: Boolean = true,
         dnsMode: String = "cloudflare",
         adBlockingEnabled: Boolean = true,
         blockQuic: Boolean = false,
@@ -66,14 +85,18 @@ object XrayConfigGenerator {
         }
         root.put("dns", JSONObject().apply {
             put("servers", JSONArray().apply {
-                listOf("77.88.8.8", "77.88.8.1").forEach { resolver ->
-                    put(JSONObject().apply {
-                        put("address", resolver)
-                        put("domains", JSONArray().put("geosite:category-ru"))
-                        // Xray's JSON field is named expectedIPs (not expectIPs).
-                        put("expectedIPs", JSONArray().put("geoip:ru"))
-                        put("tag", "ru-dns")
-                    })
+                if (bypassRussianTraffic) {
+                    listOf("77.88.8.8", "77.88.8.1").forEach { resolver ->
+                        put(JSONObject().apply {
+                            put("address", resolver)
+                            put("domains", JSONArray().apply {
+                                russianDirectDomainMatchers.forEach { put(it) }
+                            })
+                            // Xray's JSON field is named expectedIPs (not expectIPs).
+                            put("expectedIPs", JSONArray().put("geoip:ru"))
+                            put("tag", "ru-dns")
+                        })
+                    }
                 }
                 put(JSONObject().apply {
                     put("address", remoteDoh)
@@ -425,13 +448,15 @@ object XrayConfigGenerator {
                 routeViaProxy(this)
             })
 
-            // Russian domains and destination IP ranges are direct by default.
-            // Keep these exceptions ahead of ad blocking so Russian website traffic
-            // does not unexpectedly traverse the proxy or get blocked by ad rules.
+            // Russian country domains, GeoSite entries and financial API hosts are
+            // direct. This also covers .ru, .рф, .su and regional Russian TLDs.
+            // Keep these exceptions ahead of ad blocking and QUIC filtering.
             if (bypassRussianTraffic) {
                 put(JSONObject().apply {
                     put("type", "field")
-                    put("domain", JSONArray().put("geosite:category-ru"))
+                    put("domain", JSONArray().apply {
+                        russianDirectDomainMatchers.forEach { put(it) }
+                    })
                     put("outboundTag", "direct")
                 })
                 put(JSONObject().apply {
@@ -482,7 +507,9 @@ object XrayConfigGenerator {
         }
 
         root.put("routing", JSONObject().apply {
-            put("domainStrategy", "IPIfNonMatch")
+            // Resolve otherwise-unmatched domains when the GeoIP rule is reached;
+            // this applies the Russian IP bypass before the final proxy catch-all.
+            put("domainStrategy", "IPOnDemand")
             put("rules", rulesArray)
             if (balancingActive) {
                 put("balancers", JSONArray().put(JSONObject().apply {
@@ -542,7 +569,7 @@ object XrayConfigGenerator {
      */
     fun generateString(
         config: VpnSessionConfig,
-        bypassRussianTraffic: Boolean = false,
+        bypassRussianTraffic: Boolean = true,
         indentSpaces: Int = 2,
         dnsMode: String = "cloudflare",
         adBlockingEnabled: Boolean = true,

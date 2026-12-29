@@ -39,6 +39,10 @@ class XrayNativeCoreSmokeTest {
         android.util.Log.i("XrayNativeCoreSmokeTest", "Native runtime: $version")
 
         val embeddedAssetsDir = context.getDir("assets", android.content.Context.MODE_PRIVATE)
+        val expectedRoutingAssetHashes = mapOf(
+            "geoip.dat" to "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc",
+            "geosite.dat" to "ec84273c9e8512618f0d0afd3b582034b35748b64d903990ba48eb7e9af694dd"
+        )
         listOf("geoip.dat", "geosite.dat").forEach { assetName ->
             val assetFile = File(embeddedAssetsDir, assetName)
             assertTrue(
@@ -46,11 +50,24 @@ class XrayNativeCoreSmokeTest {
                 assetFile.isFile && assetFile.length() > 0L
             )
             val digest = MessageDigest.getInstance("SHA-256")
-                .digest(assetFile.readBytes())
-                .joinToString("") { byte -> "%02x".format(byte) }
+            assetFile.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            val actualSha256 = digest.digest()
+                .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            assertEquals(
+                "Unexpected or stale $assetName routing database",
+                expectedRoutingAssetHashes[assetName],
+                actualSha256
+            )
             android.util.Log.i(
                 "XrayNativeCoreSmokeTest",
-                "Embedded $assetName: bytes=${assetFile.length()}, sha256=$digest"
+                "Embedded $assetName: bytes=${assetFile.length()}, sha256=$actualSha256"
             )
         }
 

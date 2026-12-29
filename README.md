@@ -42,6 +42,16 @@ gradle :app:assembleDebug
 
 The CI workflow runs Android unit tests, debug builds and emulator UI smoke tests. Emulator tests do not replace physical-device checks for VPN routing, network handover, background restrictions, DNS, IPv6 or OEM-specific behavior.
 
+## Routing
+
+- Russian destination domains and IP addresses are routed directly; other internet traffic uses the VPN.
+- The direct route combines the current `geosite:category-ru` list, Russian country-code domains (`.ru`, `.рф`, `.su` and regional TLDs), explicit financial API hosts, and `geoip:ru`.
+- Xray uses `IPOnDemand` so the GeoIP rule can classify otherwise-unmatched domain destinations before the final proxy rule.
+- GeoIP/GeoSite files are pinned to a dated upstream release and SHA-256 verified during Android builds. Existing private copies are refreshed before native Xray initialization.
+- Instagram/Facebook exceptions remain proxied before the Russian direct rules. The setting can be disabled under **Russian sites directly**.
+
+A Russian app can still call third-party infrastructure outside Russia. Those endpoints remain proxied unless they match the Russian domain list, a direct financial host, or a Russian destination IP range.
+
 ## Authentication and email delivery
 
 The Android app does not connect to SMTP directly. It sends an HTTPS request to the ByMeVPN API; the backend generates the code and sends the email through its configured transactional SMTP provider.
@@ -54,7 +64,7 @@ A version bump in `app/build.gradle.kts` on `main` starts the signed Android rel
 
 - Android application ID: `com.bymevpn.app`
 - Minimum Android version: API 24
-- Current version: `0.0.24` (versionCode `86`)
+- Current version: `0.0.28` (versionCode `90`)
 - Direct distribution: signed ARM64-v8a APK named `ByMeVPN.apk`
 - Google Play Billing is not implemented; do not treat a Play-format bundle as a commercial release.
 
