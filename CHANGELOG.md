@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.28 — 2026-12-29
+
+- Replaced reliance on unpinned GeoIP/GeoSite data inside the native AAR with app-owned routing databases from Loyalsoldier release `202612290344`, verified by SHA-256 during Android asset builds.
+- Refresh the runtime GeoIP/GeoSite files before initializing Xray, preventing stale app-private copies from surviving updates.
+- Route Russian country-code domains, GeoSite entries, explicit financial API hosts and Russian destination IP ranges directly; use Xray `IPOnDemand` so GeoIP fallback is evaluated before the proxy catch-all.
+- Keep Meta domain exceptions ahead of Russian direct rules; ad and optional QUIC blocking remain after explicit routing exceptions.
+
 ## 0.0.27 — 2026-12-26
 
 - Prewarm the native Xray runtime immediately after Android VPN permission is granted.

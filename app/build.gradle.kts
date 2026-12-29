@@ -1,4 +1,7 @@
 import java.util.Base64
+import java.io.File
+import java.net.URL
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -29,6 +32,32 @@ require(!signedEntitlementsEnabled ||
     "Set enableSignedEntitlements=true and provide a PEM SERVER_ES256_PUBLIC_KEY to opt in."
 }
 
+// Pin GeoIP/GeoSite data independently from the opaque libv2ray AAR payload.
+// Release tags and SHA-256 values make Android builds reproducible.
+val xrayRoutingDataRelease = "202612290344"
+val xrayRoutingAssets = listOf(
+    Triple("geoip.dat", "bymevpn-geoip.dat", "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc"),
+    Triple("geosite.dat", "bymevpn-geosite.dat", "ec84273c9e8512618f0d0afd3b582034b35748b64d903990ba48eb7e9af694dd")
+)
+val generatedXrayRoutingAssets = layout.buildDirectory.dir(
+    "generated/xray-routing-assets/$xrayRoutingDataRelease"
+)
+
+fun sha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString("") { byte ->
+        "%02x".format(byte.toInt() and 0xff)
+    }
+}
+
 android {
     namespace = "com.example.bymevpn"
     compileSdk = 36
@@ -38,8 +67,8 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 89
-        versionName = "0.0.27"
+        versionCode = 90
+        versionName = "0.0.28"
         buildConfigField("String", "SERVER_ES256_PUBLIC_KEY", "\"$escapedEntitlementPublicKey\"")
     }
 
@@ -129,6 +158,8 @@ android {
     }
     sourceSets.getByName("debug").java.srcDir("src/direct/kotlin")
     sourceSets.getByName("release").java.srcDir("src/direct/kotlin")
+    // Unique asset names avoid collisions with the native AAR's geoip.dat/geosite.dat.
+    sourceSets.getByName("main").assets.srcDir(generatedXrayRoutingAssets)
     if (!hasLibv2rayAar) {
         sourceSets.getByName("main").java.srcDir("src/stub/kotlin")
     }
@@ -150,6 +181,87 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+    }
+}
+
+val downloadXrayRoutingAssets = tasks.register("downloadXrayRoutingAssets") {
+    outputs.files(
+        *xrayRoutingAssets.map { asset ->
+            generatedXrayRoutingAssets.map { directory -> directory.file(asset.second) }
+        }.toTypedArray()
+    )
+
+    doLast {
+        val outputDirectory = generatedXrayRoutingAssets.get().asFile
+        if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
+            throw GradleException("Could not create Xray routing asset directory")
+        }
+
+        xrayRoutingAssets.forEach { (upstreamName, packagedName, expectedSha256) ->
+            val outputFile = File(outputDirectory, packagedName)
+            if (outputFile.isFile && sha256(outputFile) == expectedSha256) {
+                logger.lifecycle("Using verified Xray routing database: $packagedName")
+                return@forEach
+            }
+
+            val temporaryFile = File(outputDirectory, "$packagedName.download")
+            val sources = listOf(
+                "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/$xrayRoutingDataRelease/$upstreamName",
+                "https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@$xrayRoutingDataRelease/$upstreamName"
+            )
+            var downloaded = false
+            var lastFailure: Exception? = null
+
+            for (source in sources) {
+                try {
+                    val connection = URL(source).openConnection().apply {
+                        connectTimeout = 30_000
+                        readTimeout = 180_000
+                        setRequestProperty("User-Agent", "ByMeVPN-Android-Build")
+                    }
+                    connection.getInputStream().use { input ->
+                        temporaryFile.outputStream().buffered().use { output -> input.copyTo(output) }
+                    }
+
+                    val actualSha256 = sha256(temporaryFile)
+                    if (actualSha256 != expectedSha256) {
+                        throw GradleException(
+                            "SHA-256 mismatch for $upstreamName: expected $expectedSha256, got $actualSha256"
+                        )
+                    }
+
+                    if (outputFile.exists() && !outputFile.delete()) {
+                        throw GradleException("Could not replace stale Xray routing asset $packagedName")
+                    }
+                    if (!temporaryFile.renameTo(outputFile)) {
+                        temporaryFile.copyTo(outputFile, overwrite = true)
+                        temporaryFile.delete()
+                    }
+
+                    downloaded = true
+                    logger.lifecycle("Downloaded and SHA-256 verified $upstreamName ($actualSha256)")
+                    break
+                } catch (failure: Exception) {
+                    temporaryFile.delete()
+                    lastFailure = failure
+                    logger.warn("Failed to fetch $upstreamName from $source: ${failure.javaClass.simpleName}")
+                }
+            }
+
+            if (!downloaded) {
+                throw GradleException(
+                    "Could not download verified $upstreamName from Loyalsoldier release $xrayRoutingDataRelease",
+                    lastFailure
+                )
+            }
+        }
+    }
+}
+
+// Asset merge tasks must package the pinned databases into every Android variant.
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Assets")) {
+        dependsOn(downloadXrayRoutingAssets)
     }
 }
 

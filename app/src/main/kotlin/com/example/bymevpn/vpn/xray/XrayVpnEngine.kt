@@ -105,19 +105,41 @@ class XrayVpnEngine private constructor(private val context: Context) : VpnEngin
 
     private fun copyAssetsToStorage(context: Context, destDir: File) {
         val assetManager = context.assets
-        listOf("geoip.dat", "geosite.dat").forEach { assetName ->
+        // App-owned assets have unique names to avoid collisions with the native AAR.
+        // Install them under canonical names before Libv2ray.initCoreEnv reads them.
+        val assetMappings = listOf(
+            "bymevpn-geoip.dat" to "geoip.dat",
+            "bymevpn-geosite.dat" to "geosite.dat"
+        )
+
+        assetMappings.forEach { (bundledAssetName, runtimeAssetName) ->
+            val outputFile = File(destDir, runtimeAssetName)
+            val temporaryFile = File(destDir, "$runtimeAssetName.new")
             try {
-                val outFile = File(destDir, assetName)
-                if (!outFile.exists() || outFile.length() == 0L) {
-                    assetManager.open(assetName).use { input ->
-                        FileOutputStream(outFile).use { output ->
-                            input.copyTo(output)
-                        }
+                assetManager.open(bundledAssetName).use { input ->
+                    FileOutputStream(temporaryFile).use { output ->
+                        input.copyTo(output)
+                        output.fd.sync()
                     }
-                    Log.d(TAG, "Extracted asset: $assetName to ${outFile.absolutePath}")
                 }
+                check(temporaryFile.isFile && temporaryFile.length() > 0L) {
+                    "Bundled routing database is empty"
+                }
+
+                // Always replace an existing private copy so app upgrades cannot keep
+                // stale GeoIP/GeoSite data from an older libv2ray release.
+                if (outputFile.exists() && !outputFile.delete()) {
+                    throw IllegalStateException("Could not replace stale $runtimeAssetName")
+                }
+                if (!temporaryFile.renameTo(outputFile)) {
+                    temporaryFile.copyTo(outputFile, overwrite = true)
+                    temporaryFile.delete()
+                }
+                Log.i(TAG, "Installed current routing database: $runtimeAssetName (${outputFile.length()} bytes)")
             } catch (e: Exception) {
-                Log.d(TAG, "Asset $assetName was not extracted: ${e.javaClass.simpleName}")
+                temporaryFile.delete()
+                Log.e(TAG, "Packaged routing database $bundledAssetName was not installed: ${e.javaClass.simpleName}")
+                throw IllegalStateException("Could not install current Xray routing data", e)
             }
         }
     }

@@ -172,7 +172,7 @@ jobs:
               "download_url": arm64_asset["download_url"],
               "sha256": arm64_asset["sha256"],
               "abi_downloads": {"arm64-v8a": arm64_asset},
-              "release_notes": f"ByMeVPN {version_name} — подписанный ARM64-v8a APK. Вход по email с одноразовым кодом; вход через Telegram сохранён для доступа к подпискам, привязанным к Telegram. Новогоднее оформление сохранено. AAB в прямой релиз не входит."
+              "release_notes": f"ByMeVPN {version_name} — подписанный ARM64-v8a APK. Российские домены и IP-адреса, включая банковские API, направляются напрямую; остальные направления идут через VPN. Геобазы GeoIP/GeoSite обновлены и проверяются по SHA-256. AAB в прямой релиз не входит."
           }
           Path("dist/update.json").write_text(
               json.dumps(manifest, ensure_ascii=False, separators=(",", ":")) + "\n",
@@ -193,6 +193,8 @@ jobs:
           **Версия:** ByMeVPN ${VERSION} · Android versionCode ${CODE}.
 
           **Авторизация:** вход по email с одноразовым шестизначным кодом. Вход через Telegram сохранён, чтобы пользователи могли получить доступ к подпискам, ранее привязанным к Telegram-аккаунту.
+
+          **Маршрутизация:** российские домены и IP-адреса, включая банковские API, направляются напрямую; остальные направления идут через VPN. Базы GeoIP/GeoSite обновлены и проверяются по SHA-256.
 
           **Распространение:** в релиз входит только подписанный ARM64-v8a APK. AAB не собирается и не публикуется.
 

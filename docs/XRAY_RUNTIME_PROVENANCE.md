@@ -40,6 +40,27 @@ GeoIP/GeoSite database release, revision, generation date, and SHA-256 values
 inside this AAR are **not established**. Do not infer them from the AndroidLib
 release date.
 
+## App-owned, pinned routing databases
+
+ByMeVPN 0.0.28 packages current routing data separately from the native AAR.
+The build pins the official Loyalsoldier `v2ray-rules-dat` release
+`202612290344` (2026-12-29) and verifies both files before Android asset
+merging:
+
+| Packaged APK asset | Upstream file | SHA-256 |
+| --- | --- | --- |
+| `bymevpn-geoip.dat` | `geoip.dat` | `ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc` |
+| `bymevpn-geosite.dat` | `geosite.dat` | `ec84273c9e8512618f0d0afd3b582034b35748b64d903990ba48eb7e9af694dd` |
+
+Gradle downloads from the immutable release-tag URL, with jsDelivr as a
+fallback, and rejects any asset whose SHA-256 does not match the pinned value.
+The APK asset names are intentionally prefixed to avoid collisions with the
+same-named files inside `libv2ray.aar`. Before native Xray initialization,
+`XrayVpnEngine` copies these packaged files to the runtime names
+`geoip.dat` and `geosite.dat`, replacing any old app-private copies on every
+new process start. The unknown databases embedded in the AAR therefore do not
+control routing when the app-owned assets are present.
+
 ## Feature compatibility
 
 The pinned Xray-core source revision includes the XHTTP `XmuxConfig` schema.
@@ -71,16 +92,16 @@ not live egress, live failover or DNS leak behaviour.
 
 The following still require independent verification:
 
-- Presence of the `geosite:category-ru`, `geosite:category-ads-all`,
-  `geosite:instagram`, and `geosite:facebook` entries in the embedded
-  GeoSite database.
-- Presence and freshness of `geoip:ru` in the embedded GeoIP database.
+- Live DNS and routing behaviour on physical Android devices, including
+  Wi-Fi, LTE/4G, dual-stack, IPv6-only networks, captive portals and
+  bank-app endpoints that may use third-party infrastructure.
 - End-to-end split-DNS leak behaviour on Wi-Fi, LTE/4G, dual-stack and IPv6-only
   networks.
 
-JSON unit tests validate generation, field placement and routing precedence;
-they do not prove that the native core accepts a config or that DNS traffic is
-leak-free on a live network.
+JSON unit tests validate generation, field placement and routing precedence.
+The Android native smoke test additionally checks the exact packaged database
+hashes and starts the native core with the generated routing rules; it still
+does not prove live egress or DNS leak behaviour on a physical device.
 
 ## Reproducibility limits
 
@@ -95,4 +116,8 @@ The Android Gradle SBOM does not enumerate every Go package statically linked
 inside `libv2ray.aar`; an exhaustive native Go SBOM remains outside the current
 evidence.
 
-**Disposition:** upstream release identity, Xray-core dependency revision, AAR integrity fingerprint and native startup of the generated profile/balancer configurations are verified. Geo-database revisions/hashes and live DNS/failover behaviour remain **NOT VERIFIED**.
+**Disposition:** upstream release identity, Xray-core dependency revision,
+AAR integrity fingerprint, app-owned GeoIP/GeoSite release hashes and native
+startup of generated routing configurations are independently recorded.
+Real-world bank-app connectivity, live egress, live DNS/IPv6 leak behaviour and
+network-specific failover still require physical-device testing.

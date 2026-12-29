@@ -59,12 +59,38 @@ class XrayConfigGeneratorTest {
     }
 
     @Test
-    fun russianBypassRulesFollowSetting() {
+    fun russianBypassRulesAreEnabledByDefaultAndRespectTheUserOverride() {
         val config = VpnSessionConfig(server = "example.org", port = 443, uuid = "test", serverName = "example.org", publicKey = "test")
-        val enabled = XrayConfigGenerator.generateJson(config, bypassRussianTraffic = true).getJSONObject("routing").getJSONArray("rules").toString()
-        val disabled = XrayConfigGenerator.generateJson(config, bypassRussianTraffic = false).getJSONObject("routing").getJSONArray("rules").toString()
-        org.junit.Assert.assertTrue(enabled.contains("geosite:category-ru") && enabled.contains("geoip:ru"))
-        org.junit.Assert.assertFalse(disabled.contains("geosite:category-ru") || disabled.contains("geoip:ru"))
+        val defaultRules = XrayConfigGenerator.generateJson(config)
+            .getJSONObject("routing").getJSONArray("rules").toString()
+        val enabled = XrayConfigGenerator.generateJson(config, bypassRussianTraffic = true)
+            .getJSONObject("routing").getJSONArray("rules").toString()
+        val disabled = XrayConfigGenerator.generateJson(config, bypassRussianTraffic = false)
+            .getJSONObject("routing").getJSONArray("rules").toString()
+
+        assertTrue("Russian bypass must be enabled by default", defaultRules.contains("geosite:category-ru"))
+        assertTrue(defaultRules.contains("domain:ru") && defaultRules.contains("geoip:ru"))
+        assertTrue(enabled.contains("geosite:category-ru") && enabled.contains("geoip:ru"))
+        assertFalse(disabled.contains("geosite:category-ru") || disabled.contains("geoip:ru"))
+        assertFalse(disabled.contains("domain:ru"))
+    }
+
+    @Test
+    fun geoIpFallbackResolvesDomainsBeforeTheFinalProxyRule() {
+        val config = VpnSessionConfig(server = "example.org", port = 443, uuid = "test", serverName = "example.org", publicKey = "test")
+        val json = XrayConfigGenerator.generateJson(config)
+        val routing = json.getJSONObject("routing")
+        val rules = routing.getJSONArray("rules")
+
+        assertEquals("IPOnDemand", routing.getString("domainStrategy"))
+        val geoIpRule = (0 until rules.length()).first {
+            rules.getJSONObject(it).optJSONArray("ip")?.toString()?.contains("geoip:ru") == true
+        }
+        val proxyFallbackRule = (0 until rules.length()).first {
+            rules.getJSONObject(it).optString("network") == "tcp,udp"
+        }
+        assertTrue(geoIpRule < proxyFallbackRule)
+        assertEquals("direct", rules.getJSONObject(geoIpRule).optString("outboundTag"))
     }
 
     @Test
@@ -105,6 +131,11 @@ class XrayConfigGeneratorTest {
         assertEquals("proxy", rules.getJSONObject(metaIndex).optString("outboundTag"))
         assertEquals("direct", rules.getJSONObject(russianDomainIndex).optString("outboundTag"))
         assertEquals("direct", rules.getJSONObject(russianIpIndex).optString("outboundTag"))
+        val russianDomains = rules.getJSONObject(russianDomainIndex).getJSONArray("domain").toString()
+        assertTrue(russianDomains.contains("domain:ru"))
+        assertTrue(russianDomains.contains("domain:xn--p1ai"))
+        assertTrue(russianDomains.contains("domain:sberbank.com"))
+        assertTrue(russianDomains.contains("domain:tbank.tech"))
     }
 
     @Test
@@ -123,6 +154,9 @@ class XrayConfigGeneratorTest {
             .first { it.optString("tag") == "ru-dns" }
         assertEquals("77.88.8.8", ruDns.getString("address"))
         assertEquals("geoip:ru", ruDns.getJSONArray("expectedIPs").getString(0))
+        val ruDnsDomains = ruDns.getJSONArray("domains").toString()
+        assertTrue(ruDnsDomains.contains("domain:ru"))
+        assertTrue(ruDnsDomains.contains("domain:xn--p1ai"))
 
         val rules = json.getJSONObject("routing").getJSONArray("rules")
         fun routeForInbound(tag: String) = (0 until rules.length())
