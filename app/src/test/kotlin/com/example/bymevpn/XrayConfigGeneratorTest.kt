@@ -3,6 +3,7 @@ package com.example.bymevpn
 import com.example.bymevpn.data.api.VpnSessionConfig
 import com.example.bymevpn.vpn.xray.XrayConfigGenerator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
