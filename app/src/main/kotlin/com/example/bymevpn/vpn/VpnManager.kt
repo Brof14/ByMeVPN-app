@@ -54,7 +54,7 @@ class VpnManager private constructor(private val context: Context) {
     companion object {
         private const val TAG = "VpnManager"
         private const val PING_CACHE_PREFS = "vpn_latency_cache"
-        private const val PING_CACHE_PREFIX = "probe_"
+        private const val PING_CACHE_PREFIX = "tcp_probe_"
         private const val MAX_LEAST_PING_OUTBOUNDS = 8
 
         @Volatile
@@ -204,7 +204,7 @@ class VpnManager private constructor(private val context: Context) {
         val previousServerCode = _currentServer.value?.nodeCode
         val pings = refreshAllPings(force = true)
         val latestServers = _availableServers.value.ifEmpty { servers }
-        val winner = PingSelectionPolicy.pickBestServer(profileCandidates(latestServers), pings)
+        val winner = pickAutomaticServer(profileCandidates(latestServers), pings)
 
         if (winner != null && (pings[winner.nodeCode] ?: winner.pingMs) <= 0) {
             Log.i(TAG, "Profile selection used fallback node because latency probes did not produce a positive result")
@@ -269,6 +269,15 @@ class VpnManager private constructor(private val context: Context) {
         return node.protocol.contains("Reality", ignoreCase = true) && network in setOf("tcp", "raw")
     }
 
+    private fun pickAutomaticServer(
+        servers: List<ServerNode>,
+        measuredPings: Map<String, Int> = emptyMap()
+    ): ServerNode? = PingSelectionPolicy.pickBalancedServer(
+        servers = servers,
+        measuredPings = measuredPings,
+        installSeed = storage.getInstallId(context)
+    )
+
     private fun profileCandidates(servers: List<ServerNode>): List<ServerNode> =
         when (_selectedProfileMode.value) {
             VpnProfileMode.FASTEST -> servers.filter(::supportsTcpReality)
@@ -294,10 +303,50 @@ class VpnManager private constructor(private val context: Context) {
         // Secondary outbounds are optional. Never call /vpn/session for them while
         // the user is waiting for the primary tunnel to start: use only configurations
         // already cached by prior server loading or latency checks.
-        val candidates = profileCandidates(servers)
+        val profileServers = profileCandidates(servers)
+            .filter { it.connectionCheck >= 0 }
+            .ifEmpty { profileCandidates(servers) }
+        if (profileServers.isEmpty()) return listOf(primaryConfig)
+
+        // Keep the outbound pool installation-specific as well as the primary node.
+        // Otherwise Xray's leastPing balancer can make every installation converge
+        // on the same lowest-latency endpoint even after primary selection was balanced.
+        val hasMeasuredLatency = profileServers.any { it.pingMs > 0 }
+        val ordered = if (hasMeasuredLatency) {
+            profileServers.sortedWith(
+                compareBy<ServerNode>(
+                    { it.pingMs.takeIf { value -> value > 0 } ?: Int.MAX_VALUE },
+                    { it.loadPercent.takeIf { value -> value in 0..100 } ?: Int.MAX_VALUE },
+                    { it.nodeCode }
+                )
+            )
+        } else {
+            profileServers.sortedWith(
+                compareBy<ServerNode>(
+                    { it.loadPercent.takeIf { value -> value in 0..100 } ?: Int.MAX_VALUE },
+                    { it.countryCode },
+                    { it.nodeCode }
+                )
+            )
+        }
+
+        val bestPing = ordered.first().pingMs.takeIf { it > 0 }
+        val fastCluster = if (bestPing != null) {
+            val tolerance = maxOf(25, bestPing / 4)
+            ordered.filter { it.pingMs > 0 && it.pingMs <= bestPing + tolerance }
+        } else {
+            ordered
+        }
+        if (fastCluster.isEmpty()) return listOf(primaryConfig)
+
+        val shardCount = minOf(3, fastCluster.size)
+        val shard = Math.floorMod(storage.getInstallId(context).hashCode(), shardCount)
+        val selectedNodes = fastCluster.filterIndexed { index, _ ->
+            index % shardCount == shard
+        }
+        val candidates = selectedNodes
             .filterNot { it.nodeCode == primaryNode.nodeCode }
             .take(MAX_LEAST_PING_OUTBOUNDS - 1)
-        if (candidates.isEmpty()) return listOf(primaryConfig)
 
         val cachedPool = withContext(Dispatchers.IO) {
             candidates.mapNotNull { node ->
@@ -446,19 +495,8 @@ class VpnManager private constructor(private val context: Context) {
                     if (node.nodeCode in targetCodes) node.copy(pingMs = -4) else node
                 }
             }
-            try {
-                engine.initCoreEnv()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) {
-                    _availableServers.value = _availableServers.value.map { node ->
-                        if (node.nodeCode in targetCodes) node.copy(pingMs = -5) else node
-                    }
-                }
-                return@withContext cachedPings + targets.associate { it.first to -1 }
-            }
             val pings = com.example.bymevpn.data.PingTester.measureTunnelDelays(
+                context = context.applicationContext,
                 targets = targets,
                 onChecking = { nodeCode ->
                     withContext(Dispatchers.Main) {
@@ -549,7 +587,7 @@ class VpnManager private constructor(private val context: Context) {
         val defaultCandidates = profileCandidates(sorted)
         val defaultServer = when {
             manualSelection && !savedCode.isNullOrBlank() -> preferred
-            else -> preferred ?: PingSelectionPolicy.pickBestServer(defaultCandidates) ?: sorted.firstOrNull()
+            else -> preferred ?: pickAutomaticServer(defaultCandidates) ?: sorted.firstOrNull()
         }
         val previousServer = _currentServer.value
         val currentCode = if (manualSelection) {
@@ -581,9 +619,9 @@ class VpnManager private constructor(private val context: Context) {
         ) {
             automaticPingJob?.cancel()
             automaticPingJob = scope.launch {
-                val pings = refreshAllPings()
+                val pings = refreshAllPings(allowWhileConnecting = true)
                 if (automaticSelection && _state.value == VpnConnectionState.DISCONNECTED) {
-                    val winner = PingSelectionPolicy.pickBestServer(profileCandidates(_availableServers.value), pings)
+                    val winner = pickAutomaticServer(profileCandidates(_availableServers.value), pings)
                     if (winner != null) applyServerSelection(winner)
                 }
             }
@@ -851,14 +889,30 @@ class VpnManager private constructor(private val context: Context) {
         if (_state.value == VpnConnectionState.CONNECTING || _state.value == VpnConnectionState.CONNECTED || _state.value == VpnConnectionState.DISCONNECTING) {
             return
         }
-        // A user-requested tunnel start takes priority over background latency scans.
-        // Completed measurements remain cached; unfinished probes must not compete
-        // with Xray startup for CPU, sockets, or radio time.
-        automaticPingJob?.cancel()
-        automaticPingJob = null
         activeReconnectLoop = false
         reconnectJob?.cancel()
         reconnectJob = null
+
+        val pendingPingJob = automaticPingJob
+        val currentPing = _currentServer.value?.pingMs ?: -1
+        if (automaticSelection && currentPing <= 0 && pendingPingJob?.isActive == true) {
+            // The replacement TCP probe is deliberately short. Give it a bounded
+            // window to pick a measured fastest node before falling back to the
+            // stable, installation-balanced pool.
+            _state.value = VpnConnectionState.CONNECTING
+            scope.launch {
+                withTimeoutOrNull(1_100L) { pendingPingJob.join() }
+                if (pendingPingJob.isActive) pendingPingJob.cancel()
+                if (automaticPingJob === pendingPingJob) automaticPingJob = null
+                if (_state.value == VpnConnectionState.CONNECTING && !connectionRequested) {
+                    connectInternal(fromReconnect = false)
+                }
+            }
+            return
+        }
+
+        automaticPingJob?.cancel()
+        automaticPingJob = null
         connectInternal(fromReconnect = false)
     }
 
@@ -950,7 +1004,11 @@ class VpnManager private constructor(private val context: Context) {
                         )
                     } else {
                         val selectableServers = if (automaticSelection) profileCandidates(servers) else servers
-                        targetServer = selectableServers.firstOrNull()
+                        targetServer = if (automaticSelection) {
+                            pickAutomaticServer(selectableServers)
+                        } else {
+                            selectableServers.firstOrNull()
+                        }
                             ?: throw IllegalStateException(
                                 if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
                                     if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
@@ -1025,7 +1083,7 @@ class VpnManager private constructor(private val context: Context) {
                     val preferredCode = targetServer.nodeCode
                     val selectableServers = if (automaticSelection) profileCandidates(mergedServers) else mergedServers
                     targetServer = (if (automaticSelection) {
-                        PingSelectionPolicy.pickBestServer(selectableServers)
+                        pickAutomaticServer(selectableServers)
                     } else {
                         selectableServers.firstOrNull { it.nodeCode == preferredCode }
                     }) ?: throw IllegalStateException(
@@ -1047,7 +1105,7 @@ class VpnManager private constructor(private val context: Context) {
                 // even when the API refresh failed and the cached endpoint list is used.
                 if (automaticSelection && profileCandidates(_availableServers.value).none { it.nodeCode == targetServer.nodeCode }) {
                     val compatibleServers = profileCandidates(_availableServers.value)
-                    targetServer = PingSelectionPolicy.pickBestServer(compatibleServers)
+                    targetServer = pickAutomaticServer(compatibleServers)
                         ?: throw IllegalStateException(
                             if (com.example.bymevpn.data.LocaleManager.isRussian(context)) {
                                 if (_selectedProfileMode.value == VpnProfileMode.MOBILE)
@@ -1066,7 +1124,7 @@ class VpnManager private constructor(private val context: Context) {
                     // Latency probes are diagnostics, not a prerequisite for connecting.
                     // Use measurements already available and never delay tunnel startup
                     // while a background probe is still running.
-                    val measuredBest = PingSelectionPolicy.pickBestServer(
+                    val measuredBest = pickAutomaticServer(
                         profileCandidates(_availableServers.value)
                     )
                     if (measuredBest != null && measuredBest.pingMs > 0) {

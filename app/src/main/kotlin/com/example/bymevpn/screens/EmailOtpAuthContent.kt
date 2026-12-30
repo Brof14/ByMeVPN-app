@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.example.bymevpn.components.GoogleLogoIcon
 import com.example.bymevpn.components.MailIcon
 import com.example.bymevpn.components.TelegramAuthButton
+import com.example.bymevpn.components.WinterSnowfall
 import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.LocaleManager
 import com.example.bymevpn.theme.AppColors
@@ -128,12 +129,23 @@ internal fun EmailOtpAuthContent(
                 infoMessage = null
                 codeStep = true
             } else {
-                authError = cleanAuthError(
-                    result.exceptionOrNull()?.message,
-                    isRu,
-                    "Не удалось отправить код. Попробуйте позже.",
-                    "Could not send the code. Try again later."
-                )
+                val failureMessage = result.exceptionOrNull()?.message.orEmpty()
+                authError = if (
+                    failureMessage.contains("Отправка письма временно недоступна", ignoreCase = true)
+                ) {
+                    if (isRu) {
+                        "Сервер не смог отправить письмо. Попробуйте войти через Telegram или повторите попытку позже."
+                    } else {
+                        "The server could not send the email. Use Telegram sign-in or try again later."
+                    }
+                } else {
+                    cleanAuthError(
+                        failureMessage,
+                        isRu,
+                        "Не удалось отправить код. Попробуйте позже.",
+                        "Could not send the code. Try again later."
+                    )
+                }
             }
         }
     }
@@ -218,6 +230,9 @@ internal fun EmailOtpAuthContent(
                 .navigationBarsPadding(),
             contentAlignment = Alignment.Center
         ) {
+            // Snow stays behind the form and is limited to authentication screens.
+            WinterSnowfall(Modifier.fillMaxSize())
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -297,25 +312,24 @@ internal fun EmailOtpAuthContent(
                         }
                     )
                 } else {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         AuthGoogleButton(
                             isRu = isRu,
                             loading = isGoogleLoading,
                             enabled = !anyLoading,
                             onClick = { startGoogleSignIn() },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
                         TelegramAuthButton(
                             isRu = isRu,
                             onSuccess = onSuccess,
                             enabled = !anyLoading,
                             onAuthStateChanged = { isTelegramLoading = it },
-                            modifier = Modifier.weight(1f),
-                            compact = true
+                            modifier = Modifier.fillMaxWidth(),
+                            compact = false
                         )
                     }
 

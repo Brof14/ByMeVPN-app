@@ -5,8 +5,8 @@ import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +41,7 @@ import com.example.bymevpn.data.AccountRepository
 import com.example.bymevpn.data.auth.TelegramAuthPollPolicy
 import com.example.bymevpn.data.api.ApiError
 import com.example.bymevpn.data.api.TelegramSessionResponse
-import com.example.bymevpn.theme.AppColors
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -136,10 +136,9 @@ fun TelegramAuthButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(if (compact) 52.dp else 58.dp)
-            .clip(RoundedCornerShape(if (compact) 13.dp else 17.dp))
-            .background(AppColors.BgSurface)
-            .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(17.dp))
+            .height(if (compact) 52.dp else 56.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Color(0xFF229ED9))
             .clickable(enabled = enabled && !isStarting && session == null, role = Role.Button) {
                 isStarting = true
                 onAuthStateChanged(true)
@@ -161,24 +160,27 @@ fun TelegramAuthButton(
             }
             .semantics {
                 role = Role.Button
-                contentDescription = if (isRu) "Продолжить через Telegram" else "Continue with Telegram"
+                contentDescription = if (isRu) "Войти через Telegram" else "Sign in with Telegram"
             },
         contentAlignment = Alignment.Center
     ) {
         if (isStarting) {
             CircularProgressIndicator(
-                color = AppColors.SkyBlue,
+                color = Color.White,
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp
             )
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PaperPlaneIcon(color = AppColors.SkyBlue, size = 22.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                PaperPlaneIcon(color = Color.White, size = 21.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = if (compact) "Telegram" else if (isRu) "Продолжить через Telegram" else "Continue with Telegram",
-                    color = AppColors.TextPrimary,
-                    fontSize = 15.5.sp,
+                    text = if (isRu) "Войти через Telegram" else "Continue with Telegram",
+                    color = Color.White,
+                    fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }

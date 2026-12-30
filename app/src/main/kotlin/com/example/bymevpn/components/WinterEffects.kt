@@ -117,7 +117,23 @@ private val SnowParticles = listOf(
     SnowParticle(0.76f, 0.08f, 1.65f, 8.5f, 0.39f, 21f, 2.5f, 0.38f, 0.41f, true),
     SnowParticle(0.86f, 0.58f, 0.90f, 5.0f, 0.28f, 34f, 4.0f, -0.26f, 0.29f, false),
     SnowParticle(0.96f, 0.27f, 1.25f, 6.5f, 0.34f, 27f, 1.1f, 0.29f, 0.36f, true)
-)
+) + List(56) { index ->
+    val seed = index + 35
+    val depth = ((seed * 29 + 17) % 100) / 100f
+    val spin = 0.08f + depth * 0.34f
+    SnowParticle(
+        xFraction = ((seed * 37 + 11) % 101) / 100f,
+        startOffset = ((seed * 61 + 23) % 97) / 97f,
+        radiusDp = 0.55f + depth * 1.65f,
+        driftDp = 3.0f + depth * 13.0f,
+        alpha = 0.15f + depth * 0.34f,
+        fallSpeedDpPerSecond = 16f + depth * 38f,
+        initialRotation = (seed % 31) * 0.202f,
+        spinRadiansPerSecond = if (seed % 2 == 0) spin else -spin,
+        swayFrequency = 0.20f + ((seed * 7) % 29) / 100f,
+        isCrystal = seed % 5 == 0
+    )
+}
 
 private const val SNOW_FRAME_INTERVAL_NANOS = 33_333_333L
 
@@ -186,6 +202,13 @@ private fun WinterSnowCanvas(modifier: Modifier, elapsedSeconds: Float) {
             val color = Color(0xFFF2F7FC).copy(alpha = flake.alpha)
 
             if (flake.isCrystal) {
+                if (radius >= 1.6.dp.toPx()) {
+                    drawCircle(
+                        color = color.copy(alpha = color.alpha * 0.10f),
+                        radius = radius * 2.1f,
+                        center = Offset(x, y)
+                    )
+                }
                 drawNaturalSnowflake(
                     center = Offset(x, y),
                     radius = radius,
@@ -194,6 +217,15 @@ private fun WinterSnowCanvas(modifier: Modifier, elapsedSeconds: Float) {
                     stroke = crystalStroke
                 )
             } else {
+                // A few larger, closer flakes get a very soft halo and varied size,
+                // creating foreground depth without turning the whole screen white.
+                if (radius >= 1.45.dp.toPx()) {
+                    drawCircle(
+                        color = color.copy(alpha = color.alpha * 0.14f),
+                        radius = radius * 2.4f,
+                        center = Offset(x, y)
+                    )
+                }
                 drawCircle(
                     color = color,
                     radius = radius * 0.72f,

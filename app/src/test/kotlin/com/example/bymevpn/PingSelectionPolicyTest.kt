@@ -37,10 +37,10 @@ class PingSelectionPolicyTest {
 
     @Test
     fun cacheTtlDistinguishesSuccessFromFailure() {
-        assertTrue(PingSelectionPolicy.shouldUseCachedPing(65, 5 * 60 * 1000L))
-        assertFalse(PingSelectionPolicy.shouldUseCachedPing(65, 11 * 60 * 1000L))
-        assertTrue(PingSelectionPolicy.shouldUseCachedPing(-1, 15 * 1000L))
-        assertFalse(PingSelectionPolicy.shouldUseCachedPing(-2, 45 * 1000L))
+        assertTrue(PingSelectionPolicy.shouldUseCachedPing(65, 45 * 1000L))
+        assertFalse(PingSelectionPolicy.shouldUseCachedPing(65, 95 * 1000L))
+        assertTrue(PingSelectionPolicy.shouldUseCachedPing(-1, 5 * 1000L))
+        assertFalse(PingSelectionPolicy.shouldUseCachedPing(-2, 15 * 1000L))
         assertFalse(PingSelectionPolicy.shouldUseCachedPing(50, -1L))
     }
 
@@ -118,6 +118,62 @@ class PingSelectionPolicyTest {
 
         val picked = PingSelectionPolicy.pickBestServer(listOf(loaded, lightlyLoaded))
         assertEquals("n2", picked?.nodeCode)
+    }
+
+    @Test
+    fun balancedAutoSelectionDistributesInstallationsInsideFastLatencyCluster() {
+        val servers = listOf(
+            node("de-fast", pingMs = 30, loadPercent = 20),
+            node("nl-fast", pingMs = 34, loadPercent = 15),
+            node("se-near", pingMs = 44, loadPercent = 5),
+            node("us-slow", pingMs = 180, loadPercent = 1)
+        )
+        val choices = (0 until 40).map { index ->
+            PingSelectionPolicy.pickBalancedServer(
+                servers = servers,
+                installSeed = "install-$index"
+            )!!.nodeCode
+        }
+
+        assertTrue(choices.toSet().size >= 2)
+        assertFalse("us-slow" in choices)
+        assertEquals(
+            PingSelectionPolicy.pickBalancedServer(servers, installSeed = "install-7")?.nodeCode,
+            PingSelectionPolicy.pickBalancedServer(servers, installSeed = "install-7")?.nodeCode
+        )
+    }
+
+    @Test
+    fun balancedAutoSelectionUsesFastestClusterAndStableInstallSeed() {
+        val servers = listOf(
+            node("first", pingMs = 50),
+            node("second", pingMs = 55),
+            node("third", pingMs = 250)
+        )
+
+        val picked = PingSelectionPolicy.pickBalancedServer(
+            servers = servers,
+            installSeed = "stable-device-id"
+        )
+
+        assertTrue(picked?.nodeCode in setOf("first", "second"))
+    }
+
+    @Test
+    fun balancedAutoSelectionFallsBackToLowLoadHealthyNodesWhenPingsAreUnknown() {
+        val servers = listOf(
+            node("de", pingMs = -1, loadPercent = 75),
+            node("nl", pingMs = -1, loadPercent = 12),
+            node("se", pingMs = -1, loadPercent = 22),
+            node("us", pingMs = -1, loadPercent = 4)
+        )
+
+        val selected = PingSelectionPolicy.pickBalancedServer(
+            servers = servers,
+            installSeed = "install-42"
+        )
+
+        assertTrue(selected?.nodeCode in setOf("us", "nl", "se"))
     }
 
     @Test

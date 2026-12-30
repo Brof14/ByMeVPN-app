@@ -248,7 +248,7 @@ fun HomeScreen(
             vpnManager.loadServers()
             if (vpnManager.availableServers.value.isNotEmpty()) break
             attempt++
-            if (attempt < 3) delay(if (attempt == 1) 8_000L else 30_000L)
+            if (attempt < 3) delay(if (attempt == 1) 1_500L else 4_000L)
         }
     }
 

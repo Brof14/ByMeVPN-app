@@ -3,8 +3,8 @@ package com.example.bymevpn.vpn
 import com.example.bymevpn.data.api.ServerNode
 
 internal object PingSelectionPolicy {
-    const val SUCCESS_CACHE_TTL_MS = 10 * 60 * 1000L
-    const val FAILURE_CACHE_TTL_MS = 30 * 1000L
+    const val SUCCESS_CACHE_TTL_MS = 90 * 1000L
+    const val FAILURE_CACHE_TTL_MS = 10 * 1000L
 
     fun shouldUseCachedPing(pingMs: Int, ageMs: Long): Boolean {
         if (ageMs < 0L) return false
@@ -52,6 +52,60 @@ internal object PingSelectionPolicy {
         } else {
             defaultServer
         }
+    }
+
+    /**
+     * Spreads installations across the fastest practical cluster instead of sending
+     * every new client to the first node in the API response.
+     *
+     * A node may be selected only when it is close to the best measured latency.
+     * With no successful probes yet, the lowest-load healthy nodes form the fallback
+     * pool. The install-specific seed keeps one device stable while distributing
+     * different installations across that pool.
+     */
+    fun pickBalancedServer(
+        servers: List<ServerNode>,
+        measuredPings: Map<String, Int> = emptyMap(),
+        installSeed: String
+    ): ServerNode? {
+        if (servers.isEmpty()) return null
+
+        fun ping(node: ServerNode): Int =
+            measuredPings[node.nodeCode] ?: node.pingMs
+
+        val healthy = servers.filter { it.connectionCheck >= 0 }.ifEmpty { servers }
+        val measured = healthy
+            .filter { ping(it) > 0 }
+            .sortedWith(
+                compareBy<ServerNode>(
+                    { ping(it) },
+                    { it.loadPercent.coerceAtLeast(0) },
+                    { it.nodeCode }
+                )
+            )
+
+        val pool = if (measured.isNotEmpty()) {
+            val bestPing = ping(measured.first())
+            val toleranceMs = maxOf(25, bestPing / 4)
+            measured
+                .filter { ping(it) <= bestPing + toleranceMs }
+                .take(3)
+        } else {
+            healthy
+                .sortedWith(
+                    compareBy<ServerNode>(
+                        { it.loadPercent.takeIf { value -> value in 0..100 } ?: Int.MAX_VALUE },
+                        { it.countryCode },
+                        { it.nodeCode }
+                    )
+                )
+                .take(3)
+        }
+
+        if (pool.size == 1) return pool.first()
+        val seed = installSeed.ifBlank { "bymevpn-auto" }
+        val index = Math.floorMod(seed.hashCode(), pool.size)
+        return pool[index]
     }
 
     fun pickBestServer(

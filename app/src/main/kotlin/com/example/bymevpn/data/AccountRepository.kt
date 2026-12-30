@@ -88,11 +88,20 @@ object AccountRepository {
         val appContext = context.applicationContext
         repoScope.launch { refreshDevices(appContext) }
         repoScope.launch {
+            // Constructing the manager starts its cached/server-list warmup immediately.
+            // Do this before the status request so first login does not serialize the
+            // entire /servers fetch behind another round trip.
+            val vpnManager = com.example.bymevpn.vpn.VpnManager.getInstance(appContext)
             val subscriptionManager = SubscriptionManager.getInstance(appContext)
-            val statusResult = subscriptionManager.refreshStatus(forceBackend = true)
-            val status = statusResult.getOrNull()
-            if (status?.isUsable == true) {
-                com.example.bymevpn.vpn.VpnManager.getInstance(appContext).loadServers()
+            val status = subscriptionManager.refreshStatus(forceBackend = true).getOrNull()
+
+            // The constructor may already have an initial request in flight. Retry only
+            // when that warmup completed without producing nodes.
+            if (status?.isUsable == true &&
+                vpnManager.availableServers.value.isEmpty() &&
+                !vpnManager.isLoadingServers.value
+            ) {
+                vpnManager.loadServers()
             }
         }
     }

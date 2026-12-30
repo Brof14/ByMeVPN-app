@@ -1,9 +1,15 @@
 package com.example.bymevpn.data
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.os.SystemClock
 import com.example.bymevpn.data.api.VpnSessionConfig
-import com.example.bymevpn.vpn.PingSelectionPolicy
 import com.example.bymevpn.vpn.VpnProfileMode
-import com.example.bymevpn.vpn.xray.XrayConfigGenerator
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -14,56 +20,82 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.util.concurrent.Future
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
-import java.util.concurrent.TimeUnit
-import libv2ray.Libv2ray
-import org.json.JSONArray
-import org.json.JSONObject
 
+/**
+ * Fast server reachability measurement.
+ *
+ * Measure the TCP handshake to each configured VPN endpoint over the underlying
+ * physical network. This avoids starting a complete temporary Xray core for each
+ * node, which was incorrectly being killed by a sub-second Future timeout.
+ */
 object PingTester {
     internal const val MAX_CONCURRENT_PROBES = 8
-    private const val PER_URL_TIMEOUT_MS = 850L
-    private val probeUrls = listOf(
-        "https://www.gstatic.com/generate_204",
-        "https://cp.cloudflare.com/generate_204"
-    )
-    private val nativeProbeExecutor = ThreadPoolExecutor(
-        MAX_CONCURRENT_PROBES * probeUrls.size,
-        MAX_CONCURRENT_PROBES * probeUrls.size,
-        30L,
-        TimeUnit.SECONDS,
-        LinkedBlockingQueue(),
-        { task -> Thread(task, "bymevpn-ping").apply { isDaemon = true } }
-    ).apply {
-        allowCoreThreadTimeOut(true)
+    internal const val CONNECT_TIMEOUT_MS = 850
+    private const val MAX_ADDRESSES_PER_HOST = 2
+
+    private fun findUnderlyingNetwork(context: Context): Network? {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return null
+        val active = manager.activeNetwork
+        val candidates = buildList {
+            if (active != null) add(active)
+            addAll(manager.allNetworks)
+        }
+        return candidates.distinct().firstOrNull { network ->
+            val capabilities = manager.getNetworkCapabilities(network) ?: return@firstOrNull false
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }
     }
 
-    private fun measureSingleUrl(probeConfig: String, url: String): Int {
-        val future: Future<Int> = try {
-            nativeProbeExecutor.submit<Int> {
-                Libv2ray.measureOutboundDelay(probeConfig, url)
-                    .takeIf { it > 0 }
-                    ?.coerceAtMost(Int.MAX_VALUE.toLong())
-                    ?.toInt()
-                    ?: -1
-            }
+    private suspend fun measureTcpConnectLatency(
+        config: VpnSessionConfig,
+        network: Network?
+    ): Int = withContext(Dispatchers.IO) {
+        if (config.server.isBlank() || config.port !in 1..65535) return@withContext -1
+
+        val addresses = try {
+            (network?.getAllByName(config.server) ?: InetAddress.getAllByName(config.server))
+                .take(MAX_ADDRESSES_PER_HOST)
         } catch (_: Exception) {
-            return -1
+            return@withContext -1
         }
-        return try {
-            future.get(PER_URL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-        } catch (_: java.util.concurrent.TimeoutException) {
-            future.cancel(true)
-            -1
-        } catch (_: Exception) {
-            -1
+        if (addresses.isEmpty()) return@withContext -1
+
+        coroutineScope {
+            addresses.map { address ->
+                async(Dispatchers.IO) {
+                    currentCoroutineContext().ensureActive()
+                    val socket = try {
+                        network?.socketFactory?.createSocket() ?: Socket()
+                    } catch (_: Exception) {
+                        return@async -1
+                    }
+
+                    try {
+                        val startedAt = SystemClock.elapsedRealtimeNanos()
+                        socket.connect(
+                            InetSocketAddress(address, config.port),
+                            CONNECT_TIMEOUT_MS
+                        )
+                        ((SystemClock.elapsedRealtimeNanos() - startedAt) / 1_000_000L)
+                            .coerceAtLeast(1L)
+                            .coerceAtMost(Int.MAX_VALUE.toLong())
+                            .toInt()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        -1
+                    } finally {
+                        runCatching { socket.close() }
+                    }
+                }
+            }.awaitAll().filter { it > 0 }.minOrNull() ?: -1
         }
     }
 
     internal suspend fun probeTargetUrlsConcurrently(
-        urls: List<String> = probeUrls,
+        urls: List<String>,
         probeBlock: suspend (String) -> Int
     ): List<Int> = coroutineScope {
         urls.map { url ->
@@ -74,40 +106,33 @@ object PingTester {
         }.awaitAll()
     }
 
+    @Suppress("UNUSED_PARAMETER")
     suspend fun measureTunnelDelays(
+        context: Context,
         targets: List<Pair<String, VpnSessionConfig>>,
         onChecking: suspend (String) -> Unit = {},
         onMeasured: suspend (String, Int) -> Unit = { _, _ -> },
         profileMode: VpnProfileMode = VpnProfileMode.FASTEST
     ): Map<String, Int> = withContext(Dispatchers.IO) {
+        if (targets.isEmpty()) return@withContext emptyMap()
+        val network = findUnderlyingNetwork(context.applicationContext)
         val semaphore = Semaphore(MAX_CONCURRENT_PROBES)
+
         coroutineScope {
             targets.map { (nodeCode, config) ->
                 async {
                     semaphore.withPermit {
                         currentCoroutineContext().ensureActive()
                         onChecking(nodeCode)
-                        val delay = try {
-                            // Probe through the configured proxy outbound; never start a second TUN.
-                            val generated = XrayConfigGenerator.generateJson(
-                                config = config,
-                                adBlockingEnabled = true,
-                                blockQuic = profileMode == VpnProfileMode.MOBILE,
-                                mobileMode = profileMode == VpnProfileMode.MOBILE
-                            )
-                            val outbound = generated.getJSONArray("outbounds").getJSONObject(0)
-                            val probeConfig = JSONObject().put("outbounds", JSONArray().put(outbound)).toString()
-                            val samples = probeTargetUrlsConcurrently { url ->
-                                measureSingleUrl(probeConfig, url)
-                            }
-                            PingSelectionPolicy.aggregateLatencySamples(samples)
-                        } catch (e: CancellationException) {
-                            throw e
+                        val latency = try {
+                            measureTcpConnectLatency(config, network)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
                         } catch (_: Exception) {
                             -1
                         }
-                        onMeasured(nodeCode, delay)
-                        nodeCode to delay
+                        onMeasured(nodeCode, latency)
+                        nodeCode to latency
                     }
                 }
             }.awaitAll().toMap()
