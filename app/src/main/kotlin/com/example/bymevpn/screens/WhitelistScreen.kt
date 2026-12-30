@@ -328,30 +328,14 @@ fun WhitelistScreen(
                     else t("Проверить оплату", "Check payment"),
                     enabled = !isCheckingPayment,
                     onClick = {
-                        scope.launch {
-                            isCheckingPayment = true
-                            error = null
-                            try {
-                                val result = withContext(Dispatchers.IO) {
-                                    api.checkWhitelistPayment(activeOrderId!!)
-                                }
-                                paymentStatus = result.status
-                                deliveredProfileUrl = result.subscriptionUrl
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (e: Exception) {
-                                error = e.message ?: t("Не удалось проверить оплату.", "Could not check payment.")
-                            } finally {
-                                isCheckingPayment = false
-                            }
-                        }
+                        scope.launch { checkActivePayment(showErrors = true) }
                     }
                 )
                 Text(
                     text = when (paymentStatus) {
                         "fulfilled" -> t("Пакет оплачен и активирован.", "Package paid and activated.")
                         "reconciliation_required" -> t("Платёж проверяется поддержкой. Не оплачивайте повторно.", "Payment is under review. Do not pay again.")
-                        else -> t("После оплаты вернитесь сюда и проверьте статус.", "Return here after payment and check its status.")
+                        else -> t("Проверяем оплату автоматически после возврата в приложение.", "Payment is checked automatically when you return to the app.")
                     },
                     color = if (paymentStatus == "fulfilled") AppColors.BrandMint else AppColors.TextSecondary,
                     fontSize = 12.sp,
