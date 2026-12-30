@@ -321,19 +321,31 @@ class VpnManager private constructor(private val context: Context) {
                 )
             )
         } else {
-            profileServers.sortedWith(
+            val loadRanked = profileServers.sortedWith(
                 compareBy<ServerNode>(
                     { it.loadPercent.takeIf { value -> value in 0..100 } ?: Int.MAX_VALUE },
                     { it.countryCode },
                     { it.nodeCode }
                 )
             )
+            val uniqueCountries = loadRanked.distinctBy {
+                it.countryCode.ifBlank { it.nodeCode }
+            }
+            uniqueCountries + loadRanked.filterNot { node ->
+                uniqueCountries.any { it.nodeCode == node.nodeCode }
+            }
         }
 
         val bestPing = ordered.first().pingMs.takeIf { it > 0 }
         val fastCluster = if (bestPing != null) {
             val tolerance = maxOf(25, bestPing / 4)
-            ordered.filter { it.pingMs > 0 && it.pingMs <= bestPing + tolerance }
+            val close = ordered.filter { it.pingMs > 0 && it.pingMs <= bestPing + tolerance }
+            val uniqueCountries = close.distinctBy {
+                it.countryCode.ifBlank { it.nodeCode }
+            }
+            uniqueCountries + close.filterNot { node ->
+                uniqueCountries.any { it.nodeCode == node.nodeCode }
+            }
         } else {
             ordered
         }

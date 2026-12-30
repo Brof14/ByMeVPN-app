@@ -87,19 +87,30 @@ internal object PingSelectionPolicy {
         val pool = if (measured.isNotEmpty()) {
             val bestPing = ping(measured.first())
             val toleranceMs = maxOf(25, bestPing / 4)
-            measured
-                .filter { ping(it) <= bestPing + toleranceMs }
-                .take(3)
+            val close = measured.filter { ping(it) <= bestPing + toleranceMs }
+            val uniqueCountries = close.distinctBy {
+                it.countryCode.ifBlank { it.nodeCode }
+            }
+            (uniqueCountries + close.filterNot { node ->
+                uniqueCountries.any { it.nodeCode == node.nodeCode }
+            }).take(3)
         } else {
-            healthy
-                .sortedWith(
+            run {
+                val loadRanked = healthy.sortedWith(
                     compareBy<ServerNode>(
                         { it.loadPercent.takeIf { value -> value in 0..100 } ?: Int.MAX_VALUE },
                         { it.countryCode },
                         { it.nodeCode }
                     )
                 )
-                .take(3)
+                // Prefer one node per country before filling the remaining slots.
+                val uniqueCountries = loadRanked.distinctBy {
+                    it.countryCode.ifBlank { it.nodeCode }
+                }
+                (uniqueCountries + loadRanked.filterNot { node ->
+                    uniqueCountries.any { it.nodeCode == node.nodeCode }
+                }).take(3)
+            }
         }
 
         if (pool.size == 1) return pool.first()

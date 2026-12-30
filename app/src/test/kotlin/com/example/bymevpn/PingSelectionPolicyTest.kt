@@ -144,6 +144,45 @@ class PingSelectionPolicyTest {
     }
 
     @Test
+    fun balancedAutoFallbackDoesNotFillAllSlotsFromOneCountry() {
+        val servers = listOf(
+            node("de-1", pingMs = -1, loadPercent = 1).copy(countryCode = "DE"),
+            node("de-2", pingMs = -1, loadPercent = 2).copy(countryCode = "DE"),
+            node("fi-1", pingMs = -1, loadPercent = 3).copy(countryCode = "FI"),
+            node("nl-1", pingMs = -1, loadPercent = 4).copy(countryCode = "NL")
+        )
+
+        val selected = PingSelectionPolicy.pickBalancedServer(
+            servers = servers,
+            installSeed = "install-diversity"
+        )
+
+        assertFalse(selected?.nodeCode == "de-2")
+    }
+
+    @Test
+    fun balancedAutoSelectionIncludesDifferentCountriesAmongSimilarPingNodes() {
+        val servers = listOf(
+            node("de-1", pingMs = 20).copy(countryCode = "DE"),
+            node("de-2", pingMs = 21).copy(countryCode = "DE"),
+            node("fi-1", pingMs = 24).copy(countryCode = "FI"),
+            node("nl-1", pingMs = 27).copy(countryCode = "NL"),
+            node("us-1", pingMs = 180).copy(countryCode = "US")
+        )
+
+        val choices = (0 until 36).map { index ->
+            PingSelectionPolicy.pickBalancedServer(
+                servers = servers,
+                installSeed = "country-shard-$index"
+            )!!.nodeCode
+        }
+
+        assertTrue(choices.toSet().size >= 3)
+        assertFalse("de-2" in choices)
+        assertFalse("us-1" in choices)
+    }
+
+    @Test
     fun balancedAutoSelectionUsesFastestClusterAndStableInstallSeed() {
         val servers = listOf(
             node("first", pingMs = 50),
@@ -156,7 +195,7 @@ class PingSelectionPolicyTest {
             installSeed = "stable-device-id"
         )
 
-        assertTrue(picked?.nodeCode in setOf("first", "second"))
+        assertTrue(picked != null && picked.nodeCode in setOf("first", "second"))
     }
 
     @Test
@@ -173,7 +212,7 @@ class PingSelectionPolicyTest {
             installSeed = "install-42"
         )
 
-        assertTrue(selected?.nodeCode in setOf("us", "nl", "se"))
+        assertTrue(selected != null && selected.nodeCode in setOf("us", "nl", "se"))
     }
 
     @Test
