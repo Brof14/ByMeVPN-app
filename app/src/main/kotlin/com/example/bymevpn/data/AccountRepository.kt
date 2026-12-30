@@ -179,32 +179,40 @@ object AccountRepository {
     suspend fun initAsync(context: Context) {
         if (_isInitialized.value) return
         val appContext = context.applicationContext
-        val cachedUser = withContext(Dispatchers.IO) {
+        val (cachedUser, languageCode) = withContext(Dispatchers.IO) {
             coroutineScope {
-                val userDeferred = async { SecureTokenStorage.getInstance(appContext).getCachedUser() }
-                val langDeferred = async {
+                val userDeferred = async {
+                    SecureTokenStorage.getInstance(appContext).getCachedUser()
+                }
+                val languageDeferred = async {
                     runCatching {
                         com.example.bymevpn.data.settings.SettingsRepository.getInstance(appContext)
                             .settingsFlow.first().language
                     }.getOrNull()
                 }
-                val subWarm = async { runCatching { SubscriptionManager.getInstance(appContext) } }
-                val user = userDeferred.await()
-                langDeferred.await()?.let { code ->
-                    LocaleManager.setLanguage(AppLanguage.fromCode(code))
-                }
-                subWarm.await()
-                if (user != null) {
-                    runCatching { com.example.bymevpn.vpn.VpnManager.getInstance(appContext) }
-                }
-                user
+                userDeferred.await() to languageDeferred.await()
             }
+        }
+
+        languageCode?.let { code ->
+            LocaleManager.setLanguage(AppLanguage.fromCode(code))
         }
         if (cachedUser != null) {
             _currentUser.value = cachedUser
         }
         isInitializedFlag = true
         _isInitialized.value = true
+
+        // These are local-only warmups. Do not keep the first frame waiting for
+        // VPN/service initialization after the cached identity is already known.
+        repoScope.launch {
+            runCatching { SubscriptionManager.getInstance(appContext) }
+        }
+        if (cachedUser != null) {
+            repoScope.launch {
+                runCatching { com.example.bymevpn.vpn.VpnManager.getInstance(appContext) }
+            }
+        }
     }
 
     suspend fun requestEmailLoginCode(

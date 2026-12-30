@@ -13,9 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.bymevpn.R
 
-/**
- * Transparent shield artwork shared by the connect control and app branding.
- */
+/** Current ByMeVPN mascot mark shared by app branding and connection controls. */
 @Composable
 fun ShieldLogo(
     modifier: Modifier = Modifier,
