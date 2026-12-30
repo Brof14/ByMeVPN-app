@@ -2,6 +2,7 @@ package com.example.bymevpn.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -25,11 +26,12 @@ fun ShieldLogo(
 ) {
     val activeAlpha = (if (isActive) 1f else 0.75f) * pulseAlpha.coerceIn(0f, 1f)
     Image(
-        painter = painterResource(id = R.drawable.byme_connect_shield_transparent),
+        painter = painterResource(id = R.drawable.byme_new_logo),
         contentDescription = "ByMeVPN",
-        contentScale = ContentScale.Fit,
+        contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
+            .clip(CircleShape)
             .alpha(if (isConnecting) activeAlpha * 0.9f else activeAlpha)
     )
 }

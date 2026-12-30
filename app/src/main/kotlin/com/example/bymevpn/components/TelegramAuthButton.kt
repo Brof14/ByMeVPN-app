@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.bymevpn.data.AccountRepository
+import com.example.bymevpn.data.auth.TelegramAuthPollPolicy
 import com.example.bymevpn.data.api.ApiError
 import com.example.bymevpn.data.api.TelegramSessionResponse
 import com.example.bymevpn.theme.AppColors
@@ -87,8 +88,13 @@ fun TelegramAuthButton(
         val activeToken = session?.sessionToken ?: return@LaunchedEffect
         startedAt = SystemClock.elapsedRealtime()
         statusText = if (isRu) "Ожидаем подтверждение в Telegram…" else "Waiting for Telegram confirmation…"
+        var pollAttempts = 0
         while (true) {
-            delay(2_500)
+            delay(
+                if (pollAttempts < 8) TelegramAuthPollPolicy.POLL_INTERVAL_MS
+                else 2_400L
+            )
+            pollAttempts++
             val remaining = (600L - (SystemClock.elapsedRealtime() - startedAt) / 1000L)
                 .coerceAtLeast(0L).toInt()
             waitSeconds = remaining

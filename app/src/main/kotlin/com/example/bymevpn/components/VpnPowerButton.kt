@@ -166,10 +166,11 @@ fun VpnPowerButton(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(R.drawable.byme_connect_shield_transparent),
+            painter = painterResource(R.drawable.byme_new_logo),
             contentDescription = null,
             modifier = Modifier
                 .fillMaxSize(0.92f)
+                .clip(CircleShape)
                 .graphicsLayer {
                     alpha = 0.72f + 0.28f * progress
                     scaleX = 0.96f + 0.04f * progress

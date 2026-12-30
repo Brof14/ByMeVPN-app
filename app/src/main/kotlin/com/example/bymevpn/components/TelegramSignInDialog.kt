@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,10 +42,11 @@ fun TelegramSignInDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(AppColors.BgSurfaceElevated)
-                .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(20.dp))
-                .padding(20.dp)
+                .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(22.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -58,128 +58,93 @@ fun TelegramSignInDialog(
                 ) {
                     PaperPlaneIcon(color = Color.White, size = 20.dp)
                 }
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
                         text = if (isRu) "Вход через Telegram" else "Telegram sign-in",
                         color = AppColors.TextPrimary,
-                        fontSize = 16.5.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (isRu) "Подтвердите вход в боте" else "Confirm sign-in in the bot",
+                        text = if (isRu) "Подтвердите вход в боте" else "Confirm in the bot",
                         color = AppColors.TextSecondary,
                         fontSize = 12.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            TelegramStep(1, if (isRu) "Откройте @ByMeVPNBot в Telegram" else "Open @ByMeVPNBot in Telegram")
-            TelegramStep(2, if (isRu) "Нажмите «Старт» в чате с ботом" else "Tap Start in the bot chat")
-            TelegramStep(3, if (isRu) "Вернитесь в приложение — вход подтвердится сам" else "Return to the app — sign-in completes automatically")
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = if (isRu) {
+                    "Перейдите в Telegram и нажмите «Старт». Вернитесь сюда — вход завершится автоматически."
+                } else {
+                    "Open Telegram and tap Start. Return here — sign-in will complete automatically."
+                },
+                color = AppColors.TextSecondary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp
+            )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(13.dp))
                     .background(AppColors.BgSurfaceAccent)
-                    .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .border(1.dp, AppColors.BorderAccent, RoundedCornerShape(13.dp))
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
             ) {
                 CircularProgressIndicator(
                     color = AppColors.SkyBlue,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(19.dp),
                     strokeWidth = 2.dp
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = statusText ?: (if (isRu) "Ожидаем подтверждение…" else "Waiting for confirmation…"),
+                        text = statusText ?: if (isRu) "Ожидаем подтверждение…" else "Waiting for confirmation…",
                         color = AppColors.TextPrimary,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = if (isRu) "Проверяем автоматически · ${waitSeconds} с" else "Checking automatically · ${waitSeconds}s",
-                        color = AppColors.TextSecondary,
+                        text = if (isRu) "Осталось ${waitSeconds} с" else "${waitSeconds}s remaining",
+                        color = AppColors.TextMuted,
                         fontSize = 11.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(13.dp))
                     .background(AppGradients.PrimaryButton)
                     .clickable(onClick = onOpenTelegramAgain),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (isRu) "Открыть Telegram снова" else "Open Telegram again",
+                    text = if (isRu) "Открыть Telegram" else "Open Telegram",
                     color = AppColors.BrandMintDarkText,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .height(32.dp)
                     .clickable(onClick = onCancel),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = if (isRu) "Отмена" else "Cancel",
-                    color = AppColors.TextSecondary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                    color = AppColors.TextMuted,
+                    fontSize = 12.sp
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun TelegramStep(number: Int, text: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(AppColors.BgSurfaceAccent),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "$number",
-                color = AppColors.SkyBlue,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = text,
-            color = AppColors.TextSecondary,
-            fontSize = 12.5.sp,
-            lineHeight = 17.sp
-        )
     }
 }

@@ -23,8 +23,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object PingTester {
-    internal const val MAX_CONCURRENT_PROBES = 4
-    private const val PER_URL_TIMEOUT_MS = 2_400L
+    internal const val MAX_CONCURRENT_PROBES = 8
+    private const val PER_URL_TIMEOUT_MS = 850L
     private val probeUrls = listOf(
         "https://www.gstatic.com/generate_204",
         "https://cp.cloudflare.com/generate_204"

@@ -1,5 +1,7 @@
 package com.example.bymevpn.screens
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -19,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,8 +45,14 @@ import com.example.bymevpn.data.api.ByMeApiClient
 import com.example.bymevpn.data.api.WhitelistPackageItem
 import com.example.bymevpn.data.subscription.SubscriptionManager
 import com.example.bymevpn.theme.AppColors
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,6 +64,7 @@ fun WhitelistScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = remember(context) { context.findLifecycleOwner() }
     val scope = rememberCoroutineScope()
     val language by LocaleManager.currentLanguage.collectAsState()
     val isRu = LocaleManager.isRussian(language = language)
@@ -77,9 +87,16 @@ fun WhitelistScreen(
     var deliveredProfileUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        subManager.refreshStatus(forceBackend = true)
         try {
-            val catalog = withContext(Dispatchers.IO) { api.getWhitelistPackages() }
+            val catalog = coroutineScope {
+                val catalogRequest = async(Dispatchers.IO) { api.getWhitelistPackages() }
+                val statusRequest = async(Dispatchers.IO) {
+                    subManager.refreshStatus(forceBackend = true)
+                }
+                val loadedCatalog = catalogRequest.await()
+                statusRequest.await()
+                loadedCatalog
+            }
             packages = catalog.packages
             purchaseEnabled = catalog.purchaseEnabled
             if (packages.none { it.packageGb == selectedPackage }) {
@@ -91,6 +108,49 @@ fun WhitelistScreen(
             error = e.message ?: t("Не удалось загрузить пакеты.", "Could not load packages.")
         } finally {
             isLoading = false
+        }
+    }
+
+    suspend fun checkActivePayment(showErrors: Boolean) {
+        val orderId = activeOrderId ?: return
+        if (isCheckingPayment) return
+        isCheckingPayment = true
+        if (showErrors) error = null
+        try {
+            val result = withContext(Dispatchers.IO) {
+                api.checkWhitelistPayment(orderId)
+            }
+            paymentStatus = result.status
+            deliveredProfileUrl = result.subscriptionUrl
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            if (showErrors) {
+                error = e.message ?: t("Не удалось проверить оплату.", "Could not check payment.")
+            }
+        } finally {
+            isCheckingPayment = false
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, activeOrderId) {
+        val owner = lifecycleOwner
+        if (owner == null || activeOrderId.isNullOrBlank()) {
+            onDispose {}
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    scope.launch {
+                        repeat(6) { attempt ->
+                            checkActivePayment(showErrors = false)
+                            if (paymentStatus != null && paymentStatus != "pending") return@launch
+                            if (attempt < 5) delay(1_500L)
+                        }
+                    }
+                }
+            }
+            owner.lifecycle.addObserver(observer)
+            onDispose { owner.lifecycle.removeObserver(observer) }
         }
     }
 
@@ -337,4 +397,14 @@ fun WhitelistScreen(
             Spacer(Modifier.height(12.dp))
         }
     }
+}
+
+
+private fun Context.findLifecycleOwner(): LifecycleOwner? {
+    var current: Context? = this
+    while (current != null) {
+        if (current is LifecycleOwner) return current
+        current = (current as? ContextWrapper)?.baseContext
+    }
+    return null
 }

@@ -96,6 +96,8 @@ import com.example.bymevpn.vpn.VpnManager
 import com.example.bymevpn.vpn.VpnProfileMode
 import com.example.bymevpn.vpn.xray.XrayVpnEngine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -251,7 +253,18 @@ fun HomeScreen(
     }
 
     fun refreshServers() {
-        scope.launch { vpnManager.loadServers() }
+        scope.launch {
+            coroutineScope {
+                val statusRefresh = async {
+                    ${managerName}.refreshStatus(forceBackend = true)
+                }
+                val serverRefresh = async {
+                    vpnManager.loadServers(forceRefresh = true)
+                }
+                statusRefresh.await()
+                serverRefresh.await()
+            }
+        }
     }
 
     fun startVpnAfterPermission() {
@@ -941,7 +954,7 @@ private fun WinterCountdown(isRu: Boolean) {
     LaunchedEffect(Unit) { while (true) { delay(1_000L); nowMillis = System.currentTimeMillis() } }
     val local = java.util.Calendar.getInstance().apply { timeInMillis = nowMillis }
     if (WinterCalendarPolicy.isNewYearDay(nowMillis)) {
-        WinterNewYearCelebration(isRu, local.get(java.util.Calendar.YEAR), WinterCalendarPolicy.isNewYearCelebrationWindow(nowMillis), Modifier.fillMaxWidth().height(62.dp))
+        WinterNewYearCelebration(isRu, local.get(java.util.Calendar.YEAR), WinterCalendarPolicy.isNewYearCelebrationWindow(nowMillis), Modifier.fillMaxWidth().height(124.dp))
         return
     }
     val next = (local.clone() as java.util.Calendar).apply {

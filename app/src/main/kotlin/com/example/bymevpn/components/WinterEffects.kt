@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
@@ -1316,33 +1317,42 @@ fun WinterNewYearCelebration(
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center
+            ) {
                 Text(
                     text = if (isRussian) "С Новым годом!" else "Happy New Year!",
                     color = Color(0xFFFFE7B0),
-                    fontSize = 14.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
                 Text(
                     text = if (activeWindow) {
-                        if (isRussian) "Пусть этот год начнётся ярко." else "Let the year begin with a little magic."
+                        if (isRussian) "Пусть этот год будет ярким." else "Let this year shine."
                     } else {
                         if (isRussian) "Спасибо, что вы с ByMeVPN." else "Thank you for being with ByMeVPN."
                     },
                     color = Color(0xFFE7F1F4),
-                    fontSize = 10.5.sp,
-                    maxLines = 1
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 2
+                )
+                Text(
+                    text = year.toString(),
+                    color = Color(0xFF8EF0A9),
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp
                 )
             }
-            Text(
-                text = year.toString(),
-                color = Color(0xFF8EF0A9),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold
+            ShieldLogo(
+                modifier = Modifier.padding(start = 12.dp),
+                size = 82.dp
             )
         }
     }

@@ -590,16 +590,17 @@ class VpnManager private constructor(private val context: Context) {
         }
     }
 
-    suspend fun loadServers(): Result<List<ServerNode>> {
-        // Login, Activity.onResume and HomeScreen can all request the same initial
-        // server list. Do not queue duplicate network refreshes behind the first one:
-        // the in-flight request owns the loading state and will publish its result.
-        if (!serverLoadMutex.tryLock()) {
+    suspend fun loadServers(forceRefresh: Boolean = false): Result<List<ServerNode>> {
+        // Startup requests share an in-flight load. An explicit refresh waits for
+        // that load, then performs one fresh request instead of returning its cache.
+        if (forceRefresh) {
+            serverLoadMutex.lock()
+        } else if (!serverLoadMutex.tryLock()) {
             return Result.success(_availableServers.value)
         }
         _isLoadingServers.value = true
         return try {
-            loadServersLocked()
+            loadServersLocked(forceRefresh)
         } finally {
             _isLoadingServers.value = false
             serverLoadMutex.unlock()
@@ -615,7 +616,7 @@ class VpnManager private constructor(private val context: Context) {
         return Result.failure(cause ?: IllegalStateException(message))
     }
 
-    private suspend fun loadServersLocked(): Result<List<ServerNode>> = withContext(Dispatchers.IO) {
+    private suspend fun loadServersLocked(forceRefresh: Boolean): Result<List<ServerNode>> = withContext(Dispatchers.IO) {
         try {
             if (!ProfileApiRoutingPolicy.useAccountApi(storage.isExternalProfileMode())) {
                 val importedNodes = storage.getServerNodes()
@@ -646,21 +647,23 @@ class VpnManager private constructor(private val context: Context) {
                 if (saved.isNotEmpty()) {
                     setServers(saved)
                     _serversError.value = null
-                    scope.launch {
-                        try {
-                            val refreshed = apiClient.getServers()
-                            if (refreshed.isNotEmpty()) {
-                                setServers(refreshed)
-                                _serversError.value = null
+                    if (!forceRefresh) {
+                        scope.launch {
+                            try {
+                                val refreshed = apiClient.getServers()
+                                if (refreshed.isNotEmpty()) {
+                                    setServers(refreshed)
+                                    _serversError.value = null
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Background server refresh failed: ${e.javaClass.simpleName}")
                             }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Background server refresh failed: ${e.javaClass.simpleName}")
                         }
+                        Log.d(TAG, "Serving saved subscription list (${saved.size} nodes)")
+                        return@withContext Result.success(saved)
                     }
-                    Log.d(TAG, "Serving saved subscription list (${saved.size} nodes)")
-                    return@withContext Result.success(saved)
                 }
                 // No local panel list exists yet. The /servers request below waits for
                 // the first complete subscription feed instead of racing it in the background.
@@ -672,7 +675,7 @@ class VpnManager private constructor(private val context: Context) {
             if (apiCache != null) {
                 setServers(apiCache.nodes)
                 _serversError.value = null
-                if (subUrl.isNullOrBlank() && isServerCacheFresh(apiCache.savedAt, System.currentTimeMillis())) {
+                if (!forceRefresh && subUrl.isNullOrBlank() && isServerCacheFresh(apiCache.savedAt, System.currentTimeMillis())) {
                     Log.d(TAG, "Serving fresh cached API list (${apiCache.nodes.size} nodes)")
                     return@withContext Result.success(apiCache.nodes)
                 }
