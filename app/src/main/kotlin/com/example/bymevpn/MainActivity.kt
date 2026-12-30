@@ -272,7 +272,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        VpnManager.getInstance(applicationContext).syncWithServiceState()
+        // The manager can initialize its service observers and local state on IO;
+        // never block the first resumed frame on singleton construction.
+        lifecycleScope.launch(Dispatchers.IO) {
+            VpnManager.getInstance(applicationContext).syncWithServiceState()
+        }
         // An unreachable update host must not delay account and server refresh.
         lifecycleScope.launch(Dispatchers.IO) {
             AppUpdateManager.checkForUpdates(applicationContext)
