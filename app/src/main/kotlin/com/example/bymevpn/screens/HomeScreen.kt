@@ -256,7 +256,7 @@ fun HomeScreen(
         scope.launch {
             coroutineScope {
                 val statusRefresh = async {
-                    ${managerName}.refreshStatus(forceBackend = true)
+                    subManager.refreshStatus(forceBackend = true)
                 }
                 val serverRefresh = async {
                     vpnManager.loadServers(forceRefresh = true)
